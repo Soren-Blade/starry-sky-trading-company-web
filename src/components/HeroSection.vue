@@ -18,21 +18,33 @@
             <span aria-hidden="true">↓</span>
           </button>
         </div>
-
-        <ul class="hero-features u-enter" :style="{ '--i': 4 }">
-          <li v-for="feature in HERO.features" :key="feature.text" class="hero-feature">
-            <AppIcon class="hero-feature-icon" :name="feature.icon" />
-            <span>{{ feature.text }}</span>
-          </li>
-        </ul>
       </div>
 
-      <!-- 视觉面板：纯排版 + 一个品牌标记，不含装饰性渐变与光斑 -->
+      <!--
+        右侧面板 = 「可核验的承诺 + 会员事实」，不再是纯品牌标记。
+
+        旧版左栏放标题/导语/CTA/三条承诺，右栏只放星标 + 店名 + 一句口号，
+        于是同一块 844px 高的首屏里：左栏文字挤到一行，右栏 365×208 的白卡
+        装着一句顶栏已经说过的品牌名 —— 面板看似「留白」，实际是**没内容**。
+        现在承诺条搬进面板承担信息，左栏只负责「这是哪家店 + 下一步做什么」，
+        一屏一个动作、一屏一个主张。
+      -->
       <div class="hero-visual u-enter" :style="{ '--i': 2 }">
         <div class="hero-panel">
-          <AppIcon class="hero-panel-mark" :name="SITE.logo" />
-          <p class="hero-panel-text">{{ SITE.name }}</p>
-          <p class="hero-panel-tagline">{{ SITE.tagline }}</p>
+          <div class="hero-panel-head">
+            <AppIcon class="hero-panel-mark" :name="SITE.logo" />
+            <div class="hero-panel-brand">
+              <p class="hero-panel-text">{{ SITE.name }}</p>
+              <p class="hero-panel-tagline">{{ SITE.tagline }}</p>
+            </div>
+          </div>
+
+          <ul class="hero-features">
+            <li v-for="feature in HERO.features" :key="feature.text" class="hero-feature">
+              <AppIcon class="hero-feature-icon" :name="feature.icon" />
+              <span>{{ feature.text }}</span>
+            </li>
+          </ul>
 
           <!--
             会员速览（1.6.0，契约 §4.22 `GET /heroApi/getHeroPersona`）。
@@ -93,6 +105,15 @@
  *   - 标题的彩色渐变文字
  * 这些都属于规范明确排除的「装饰性渐变 / 多余光效 / 夸张动画」，
  * 且每套风格都要重新适配一次。现在视觉重量由排版、间距与一个表面面板承担。
+ *
+ * 首屏高度与字号（4.34.0）：
+ *   - 高度从 `100vh - navbar` 改成 clamp(440px, 62vh, 620px)。整屏高度的首屏
+ *     在 1440×900 上会吃掉 844px，把「商品分类」推到折线以下、把「热门商品」
+ *     推到第二屏 —— 一个目录型首页最不该发生的事。62vh 让首屏仍然占主体，
+ *     但留出 1~2 行分类卡的位置。
+ *   - 标题从 32px（= --fs-display，全站最大档）提到 --fs-hero（桌面 48）。
+ *     首屏标题是全站唯一允许超过 display 的地方，否则「探索星辰之美」和
+ *     区块标题「商品分类」只差 12px，层级读不出来。
  */
 import { computed, onMounted } from 'vue'
 
@@ -149,22 +170,21 @@ const handleLearnMore = () => {
 
 .hero-inner {
   display: grid;
-  grid-template-columns: 1.1fr 0.9fr;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
   align-items: center;
-  gap: calc(var(--space-unit) * 6);
+  gap: var(--ec-space-12);
   max-width: var(--container-max);
-  /* 顶栏是 sticky、已参与文档流，因此只减去它的高度即可。
-   * 该值是按桌面顶栏算的：移动端顶栏更矮（Navbar 内部按 --mobile-nav-scale
-   * 缩放），这里的富余只会多留一点空间，不会遮住内容 —— 因此不重复扣减。 */
-  min-height: calc(100vh - var(--navbar-height));
+  /* 见 <script> 顶部说明：首屏占 62vh，上下各留 40–96 的呼吸区，
+   * 但不再吃满视口 —— 折线之下要能露出分类区。 */
+  min-height: clamp(440px, 62vh, 620px);
   margin: 0 auto;
-  padding: calc(var(--section-gap) * 0.8) var(--container-padding);
+  padding: clamp(40px, 6vh, 96px) var(--container-padding);
 }
 
 .hero-content {
   display: flex;
   flex-direction: column;
-  gap: calc(var(--space-unit) * 3);
+  gap: var(--ec-space-4);
   min-width: 0;
 }
 
@@ -180,19 +200,19 @@ const handleLearnMore = () => {
 
 .hero-title {
   font-family: var(--font-display);
-  font-size: var(--fs-display);
+  font-size: var(--fs-hero);
   font-weight: var(--fw-display);
   letter-spacing: var(--tracking-display);
   text-transform: var(--heading-transform);
-  line-height: 1.05;
+  line-height: 1.12;
   color: var(--text-primary);
   margin: 0;
 }
 
 .hero-subtitle {
-  max-width: 46ch;
-  font-size: var(--fs-body);
-  line-height: var(--leading-body);
+  max-width: 42ch;
+  font-size: var(--fs-hero-lead);
+  line-height: 1.6;
   color: var(--text-secondary);
   margin: 0;
 }
@@ -201,60 +221,47 @@ const handleLearnMore = () => {
 .hero-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: calc(var(--space-unit) * 1.5);
+  gap: var(--ec-space-4);
+  margin-top: var(--ec-space-2);
 }
 
-.hero-features {
-  display: flex;
-  flex-wrap: wrap;
-  gap: calc(var(--space-unit) * 3);
-  padding-top: calc(var(--space-unit) * 3);
-  border-top: var(--stroke-width) solid var(--divider);
-}
-
-.hero-feature {
-  display: flex;
-  align-items: center;
-  gap: calc(var(--space-unit));
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-label);
-  letter-spacing: var(--tracking-label);
-  color: var(--text-secondary);
-}
-
-.hero-feature-icon {
-  font-size: var(--fs-h3);
-  line-height: 1;
-}
-
-/* ── 视觉面板：一块表面 + 品牌标记，不含装饰性渐变 ────────────── */
+/* ── 右侧面板：承诺 + 会员事实，一块表面，不含装饰性渐变 ────────── */
 .hero-visual {
   display: flex;
   justify-content: center;
+  min-width: 0;
 }
 
 .hero-panel {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: calc(var(--space-unit) * 1.5);
+  gap: var(--ec-space-4);
   width: 100%;
-  max-width: calc(var(--container-narrow) * 0.38);
-  /* 用 min-height 而不是 aspect-ratio：1.6.0 起面板里会长出「会员速览」
-   * 列表（行数取决于服务端下发几个键），固定宽高比会把多出来的行挤出去。 */
-  min-height: calc(var(--space-unit) * 26);
+  max-width: 340px;
   padding: var(--card-padding-lg);
-  text-align: center;
+  text-align: left;
   background: var(--bg-surface);
   border: var(--stroke-width) solid var(--border);
   border-radius: var(--radius-panel);
   box-shadow: var(--shadow-card);
 }
 
+.hero-panel-head {
+  display: flex;
+  align-items: center;
+  gap: var(--ec-space-3);
+  min-width: 0;
+}
+
 .hero-panel-mark {
-  font-size: calc(var(--fs-display) * 0.8);
+  flex: none;
+  font-size: var(--fs-h1);
   line-height: 1;
+  color: var(--accent);
+}
+
+.hero-panel-brand {
+  min-width: 0;
 }
 
 .hero-panel-text {
@@ -274,17 +281,42 @@ const handleLearnMore = () => {
   margin: 0;
 }
 
+/* 三条承诺：面板内的行式列表（图标 + 短语），承担「凭什么信你」 */
+.hero-features {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ec-space-3);
+  margin: 0;
+  padding: var(--ec-space-4) 0 0;
+  border-top: var(--stroke-width) solid var(--divider);
+  list-style: none;
+}
+
+.hero-feature {
+  display: flex;
+  align-items: center;
+  gap: var(--ec-space-3);
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+}
+
+.hero-feature-icon {
+  flex: none;
+  font-size: var(--fs-h3);
+  line-height: 1;
+  color: var(--accent);
+}
+
 /* ── 会员速览（1.6.0）：面板内的一个列表，数值全部来自服务端 ────── */
 .hero-panel-stats {
   display: flex;
   flex-direction: column;
   gap: calc(var(--space-unit) * 0.75);
   width: 100%;
-  margin: calc(var(--space-unit)) 0 0;
-  padding: calc(var(--space-unit) * 1.5) 0 0;
+  margin: 0;
+  padding: var(--ec-space-4) 0 0;
   border-top: var(--stroke-width) solid var(--divider);
   list-style: none;
-  text-align: left;
 }
 .hero-panel-stat {
   display: flex;
@@ -310,35 +342,53 @@ const handleLearnMore = () => {
 /* ── 响应式：断点统一 1199 / 991 / 767 / 575 ────────────────── */
 @media (max-width: 991px) {
   .hero-inner {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     min-height: auto;
-    gap: calc(var(--space-unit) * 5);
+    gap: var(--ec-space-8);
   }
 
+  /* 单栏时面板不再需要限宽，让两条承诺与会员行横向排开，少占 1/3 高度 */
   .hero-panel {
     max-width: none;
-    /* 同样不再钉死宽高比（见上方说明）：这里只保留一个较矮的下限 */
-    min-height: calc(var(--space-unit) * 20);
-  }
-}
-
-/* 移动端：区块留白 ×--mobile-section-scale，标题字号 ×--mobile-title-scale */
-@media (max-width: 767px) {
-  .hero-inner {
-    padding: calc(var(--section-gap) * 0.5 * var(--mobile-section-scale))
-      calc(var(--container-padding) * var(--mobile-padding-scale));
-  }
-
-  .hero-title {
-    font-size: calc(var(--fs-display) * var(--mobile-title-scale));
-  }
-
-  .hero-subtitle {
-    font-size: calc(var(--fs-body) * var(--mobile-body-scale));
   }
 
   .hero-features {
-    gap: calc(var(--space-unit) * 2);
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--ec-space-4);
+  }
+
+  .hero-panel-stats {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: var(--ec-space-3) var(--ec-space-6);
+  }
+}
+
+/* 移动端：区块留白 ×--mobile-section-scale，两侧 ×--mobile-padding-scale */
+@media (max-width: 767px) {
+  .hero-inner {
+    gap: var(--ec-space-6);
+    padding: calc(var(--space-unit) * 4)
+      calc(var(--container-padding) * var(--mobile-padding-scale));
+  }
+
+  .hero-panel {
+    padding: var(--ec-space-4) var(--ec-space-5);
+    gap: var(--ec-space-3);
+  }
+
+  /* 手机上承诺条必须一行三条竖排才读得动，横排会挤成两行半 */
+  .hero-features {
+    flex-direction: column;
+    gap: var(--ec-space-2);
+    padding-top: var(--ec-space-3);
+  }
+
+  .hero-panel-stats {
+    flex-direction: column;
+    gap: var(--ec-space-2);
   }
 }
 
@@ -348,13 +398,27 @@ const handleLearnMore = () => {
     align-items: stretch;
   }
 
-  .hero-visual {
-    display: none;
+  /*
+   * 手机上主次 CTA 必须读得出主次。
+   *
+   * 两条同样高的满宽按钮（一条实心、一条描边）在 390 宽下看起来是「两个并列的
+   * 主按钮」，用户要在两个等重的东西里做选择 —— 而「了解更多」本来只是
+   * 「继续往下看」的弱动作。这里把它退成文字链：主按钮留在原位并且是唯一的
+   * 实心块，次动作靠颜色与下划线表达可点。
+   */
+  .hero-actions .u-btn-secondary {
+    height: auto;
+    padding: var(--ec-space-1) 0;
+    border-color: transparent;
+    background: transparent;
+    justify-content: flex-start;
+    font-size: var(--fs-sm);
+    color: var(--accent);
   }
 
-  .hero-features {
-    flex-direction: column;
-    gap: calc(var(--space-unit) * 1.5);
+  .hero-actions .u-btn-secondary:hover:not(:disabled) {
+    background: transparent;
+    text-decoration: underline;
   }
 }
 </style>

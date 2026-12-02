@@ -34,14 +34,17 @@ export default {
       title: 'Shop by Category',
       description: 'Explore a world of goods and find the perfect fit for you',
       empty: 'No categories yet',
+      viewAll: 'View all categories',
     },
     hot: {
       title: 'Trending Now',
       description: 'Hand-picked best sellers for a better everyday',
+      viewAll: 'View all products',
     },
     hotTools: {
       title: 'Popular Tools',
       description: 'The most-saved practical tools',
+      viewAll: 'View all tools',
     },
     tools: {
       title: 'Tools',

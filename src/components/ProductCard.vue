@@ -73,7 +73,7 @@
       <div class="ec-product__cta">
         <button
           type="button"
-          class="ec-icon-btn product-card__icon"
+          class="ec-icon-btn product-card__icon product-card__fav"
           :class="{ 'is-active': isFavorited }"
           :aria-pressed="isFavorited"
           :aria-label="isFavorited ? translate('productGrid.unfavorite', PRODUCT_GRID.unfavorite, { title }) : translate('productGrid.favorite', PRODUCT_GRID.favorite, { title })"
@@ -371,5 +371,60 @@ async function onToggleFavorite() {
 .product-card__buy {
   flex: 1;
   min-width: 0;
+}
+
+/*
+ * ── 窄卡（≤575）：首页移动端是 2 列网格，卡片只有 ≈173px ──────────────
+ *
+ * 173 宽减去左右内边距后，一行里要同时放「收藏 44 + 加购 44 + 主按钮」：
+ * 两个 44 的命中区（EC 在 640 以下把 .ec-icon-btn 抬到 44 是移动端点击区下限，
+ * 不能私自缩小）就已经吃掉 96px，主按钮只剩 20px —— 「立即购买」四个字放不下。
+ * 与其把命中区压到 28 换一个「按钮能看但点不准」的界面，不如**按主路径删减**：
+ * 窄卡只保留「加入购物车 + 立即购买」，收藏仍在详情页与收藏夹可用。
+ *
+ * 价格同理：`¥15,999.00` 与划线原价并排在 149px 内必然溢出（nowrap），
+ * 窄卡只显示现价，折扣信息交给封面已有的 -50% 角标。
+ */
+@media (max-width: 575px) {
+  .product-card .ec-product__body {
+    gap: var(--ec-space-1);
+    padding: var(--ec-space-3);
+  }
+
+  .product-card .product-card__fav {
+    display: none;
+  }
+
+  .product-card .product-card__sub,
+  .product-card .product-card__meta {
+    display: none;
+  }
+
+  .ec-product__cta {
+    gap: var(--ec-space-1);
+    margin-block-start: var(--ec-space-1);
+  }
+
+  /* 320 宽时卡内只有 ≈110px：加购 44 + 间距 4 + 主按钮（≈59）。
+   * 主按钮内边距压到 4、字号取 EC 的 caption 档（12，等同 .ec-btn--sm），
+   * 四个汉字 = 48 + 8，仍能整句显示（实测 320 下 scrollWidth 不再溢出）。 */
+  .product-card__buy {
+    padding-inline: var(--ec-space-1);
+    font-size: var(--ec-caption-size);
+  }
+
+  /* 价格的内部三段由 PriceTag 渲染，scoped 需要 :deep 才能命中 */
+  .product-card :deep(.ec-price__origin) {
+    display: none;
+  }
+
+  .product-card :deep(.ec-price__int) {
+    font-size: var(--ec-price-int-sm);
+  }
+
+  .product-card :deep(.ec-price__sym),
+  .product-card :deep(.ec-price__dec) {
+    font-size: var(--ec-caption-size);
+  }
 }
 </style>

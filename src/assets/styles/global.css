@@ -1010,9 +1010,17 @@ button.u-tag:focus-visible {
   padding: 0 var(--container-padding);
 }
 
+/*
+ * 区块头与下方内容的距离 = 组级间距（section-gap × 0.5 = 32px）。
+ *
+ * 这里曾是整档 --section-gap（64px）。区块自己上下各留 64、区块头再留 64，
+ * 首页三个区块之间就出现了 ~190px 的连续空白带 —— 页面读起来像被切成几段，
+ * 首屏更是连一个商品都看不到。间距要成阶：**块间 64 / 组间 32 / 元素间 8·16**，
+ * 同一关系在首页重复 4 次以上才构成节奏（taste-criteria §2）。
+ */
 .section-header {
   text-align: center;
-  margin-bottom: var(--section-gap);
+  margin-bottom: calc(var(--section-gap) * 0.5);
   animation: enterUp var(--enter-duration) var(--enter-ease) both;
 }
 
@@ -1042,6 +1050,40 @@ button.u-tag:focus-visible {
   font-size: var(--ec-body-size);
   line-height: var(--ec-body-lh);
   color: var(--ec-text-secondary);
+}
+
+/*
+ * 区块出口（「查看全部 →」）：首页每个区块都只是长列表的预览，
+ * 没有出口时用户滚到底只能回头找顶部导航。放在说明文字下面一行，
+ * 与标题同级居中 —— 它是区块的一部分，不是飘在角落的次要链接。
+ */
+.section-action {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--ec-space-3);
+}
+
+.section-action-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ec-space-1);
+  padding: var(--ec-space-1) var(--ec-space-2);
+  border-radius: var(--radius-pill);
+  font-size: var(--ec-body-size);
+  font-weight: var(--fw-label);
+  /* 文字链接用 --ec-text-link（light 下是 blue-600，白底 5.47:1）；
+     --ec-action-primary（blue-500）当 14px 文字用只有 4.17:1，过不了 AA */
+  color: var(--ec-text-link);
+  text-decoration: none;
+}
+
+.section-action-link:hover {
+  text-decoration: underline;
+}
+
+.section-action-link:focus-visible {
+  outline: none;
+  box-shadow: var(--ec-ring);
 }
 
 /* ────────────────────────────────────────────────────────────
@@ -1257,12 +1299,6 @@ button.u-tag:focus-visible {
  * 统一断点：575 / 767 / 991 / 1199（与 variables.css 末尾的文档注释一致）
  * ──────────────────────────────────────────────────────────── */
 
-@media (max-width: 1199px) {
-  .section-header {
-    margin-bottom: calc(var(--section-gap) * 0.75);
-  }
-}
-
 @media (max-width: 991px) {
   .ui-card-media {
     height: calc(var(--card-image-height) * 0.9);
@@ -1372,12 +1408,20 @@ button.u-tag:focus-visible {
   }
 
   .section-header {
-    margin-bottom: calc(var(--section-gap) * var(--mobile-section-scale));
+    margin-bottom: calc(var(--section-gap) * 0.5 * var(--mobile-section-scale));
   }
 
+  /*
+   * 移动端区块标题 = 20 × 0.9 = 18px。
+   *
+   * 这里曾是 20 × --mobile-title-scale(0.7) = 14px —— 正好等于卡片标题
+   * （分类名 14 / 商品名 14），于是「商品分类」「热门商品」在手机上读起来
+   * 只是又一个卡片标签，区块层级整层消失。标题缩放不能和卡片同级一起缩：
+   * 卡片标题靠**行数**省空间，区块标题靠**字号**分层次，两者不能共用一个系数。
+   */
   .section-title,
   .title-icon {
-    font-size: calc(var(--ec-h2-size) * var(--mobile-title-scale));
+    font-size: calc(var(--ec-h2-size) * 0.9);
   }
 
   /* 事务页：区块留白 ×0.6、两侧内边距 ×0.8、标题 ×0.7、正文 ×0.95、

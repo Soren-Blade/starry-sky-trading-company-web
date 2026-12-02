@@ -6,7 +6,14 @@
   >
     <div class="section-inner">
       <!-- 索引版不渲染区块头：分类页的开场已经承担了标题职能 -->
-      <SectionHeader v-if="!isIndex" v-bind="SECTIONS.categories" />
+      <SectionHeader v-if="!isIndex" v-bind="SECTIONS.categories">
+        <template #action>
+          <router-link class="section-action-link" to="/categories">
+            {{ SECTIONS.categories.viewAll }}
+            <AppIcon name="chevron-right" />
+          </router-link>
+        </template>
+      </SectionHeader>
 
       <ul :class="isIndex ? 'category-index' : 'categories-grid'">
         <li v-for="(category, index) in shopClass" :key="category.id" class="categories-cell">
@@ -128,7 +135,9 @@ const handleCategoryClick = (category) => {
  */
 .categories-section {
   width: 100%;
-  padding: var(--section-gap) 0;
+  /* 上下各 32（组级间距）：区块之间由相邻两段之和构成 64 的块级间距，
+   * 与 .section-header 的 32 一起构成「块 64 / 组 32 / 元素 8·16」三档节奏。 */
+  padding: calc(var(--section-gap) * 0.5) 0;
   background: transparent;
 }
 
@@ -367,7 +376,7 @@ const handleCategoryClick = (category) => {
  * 控件高 ×0.9 由 global.css 统一作用在 .u-btn-* / .u-icon-btn / .u-input 上。 */
 @media (max-width: 767px) {
   .categories-section {
-    padding: calc(var(--section-gap) * var(--mobile-section-scale)) 0;
+    padding: calc(var(--section-gap) * 0.5 * var(--mobile-section-scale)) 0;
   }
 
   .categories-section--index {
@@ -398,14 +407,44 @@ const handleCategoryClick = (category) => {
   }
 }
 
+/*
+ * 手机端：分类改成 2 列「瓦片」，不再一列一张大卡。
+ *
+ * 单列时每张卡 350 宽、150 高，四个分类要占 600px —— 而卡里只有 44 的图标块
+ * 加两个词。分类是**入口**不是内容，它的任务是在一屏里把 4 个去向摆出来；
+ * 2 列瓦片在 390 宽下一屏就能看全，扫读成本从「滚动 4 次」降到「看 2 行」。
+ * 说明文字在这里继续隐藏（手机上它只贡献三行噪声）。
+ */
 @media (max-width: 575px) {
   .categories-grid {
-    grid-template-columns: 1fr;
-    gap: calc(var(--space-unit) * 1.5);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--ec-space-3);
   }
 
   .category-description {
     display: none;
+  }
+
+  .category-card {
+    gap: var(--ec-space-2);
+  }
+
+  /* 瓦片里的图标块比桌面小一号，让「图标 + 名称 + 浏览」在 128 高内排完 */
+  .category-visual {
+    width: calc(var(--space-unit) * 5.5);
+    height: calc(var(--space-unit) * 5.5);
+  }
+
+  .category-icon {
+    font-size: var(--fs-h3);
+  }
+
+  .category-name {
+    font-size: var(--fs-body);
+  }
+
+  .categories-cell-skeleton {
+    min-height: calc(var(--space-unit) * 14);
   }
 }
 </style>

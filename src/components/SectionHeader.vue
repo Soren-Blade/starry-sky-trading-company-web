@@ -5,6 +5,15 @@
       {{ title }}
     </h2>
     <p v-if="description" class="section-description">{{ description }}</p>
+    <!--
+      区块出口：可选。首页的「商品分类 / 热门商品 / 热门工具」都是长列表的预览，
+      不给一个「看全部」的去处，用户滚到底只能回头找导航 —— 区块变成死胡同。
+      用插槽而不是 prop：出口可能是 router-link，也可能是按钮（打开工具），
+      组件不该替调用方决定它是什么元素。
+    -->
+    <div v-if="$slots.action" class="section-action">
+      <slot name="action" />
+    </div>
   </div>
 </template>
 

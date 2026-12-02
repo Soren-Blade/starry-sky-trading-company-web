@@ -209,7 +209,9 @@ test('取不到工具就整块不渲染，不留空壳', () => {
 })
 
 test('工具区块始终带自己的区块头（榜单页的页头只讲商品）', () => {
-  assert.match(HOT_TOOLS_SOURCE, /<SectionHeader v-bind="SECTIONS\.hotTools" \/>/)
+  // 区块头**不带 v-if**：榜单变体也要它。开标签后可能跟一个 `#action` 出口插槽
+  // （「查看全部工具」），所以这里只钉住开标签，不要求自闭合。
+  assert.match(HOT_TOOLS_SOURCE, /<SectionHeader v-bind="SECTIONS\.hotTools">/)
   assert.equal(/v-if="!isBoard"/.test(HOT_TOOLS_SOURCE), false, '不该按变体隐藏区块头')
   assert.equal(typeof SECTIONS.hotTools?.title, 'string')
 })

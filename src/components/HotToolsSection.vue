@@ -6,7 +6,14 @@
       <!-- 工具区块**始终**带自己的区块头，即使榜单变体也带：
            榜单页的页头（「热卖榜 / 按销量与浏览量排序的精选商品」+「N 件在榜」）
            讲的只是商品，第二个栅格没有标题的话，用户会以为那还是商品 -->
-      <SectionHeader v-bind="SECTIONS.hotTools" />
+      <SectionHeader v-bind="SECTIONS.hotTools">
+        <template v-if="!loading && tools.length" #action>
+          <router-link class="section-action-link" to="/tool">
+            {{ SECTIONS.hotTools.viewAll }}
+            <AppIcon name="chevron-right" />
+          </router-link>
+        </template>
+      </SectionHeader>
 
       <ul class="tools-grid">
         <li v-if="loading" class="u-loading-block" role="status">
@@ -44,6 +51,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import api from '@/api/index'
 import ToolCard from '@/components/ToolCard.vue'
+import AppIcon from '@/components/AppIcon.vue'
 import SectionHeader from '@/components/SectionHeader.vue'
 import { useFavoriteStore } from '@/stores/favorite'
 import { useOpenTool } from '@/hooks/useOpenTool'
@@ -182,11 +190,23 @@ async function loadTools() {
 /* 与 .hot-section 同一套内边距节奏，两个区块叠在一起时间距一致 */
 .hot-tools {
   width: 100%;
-  padding: calc(var(--section-gap) * 0.6) 0 var(--section-gap);
+  /* 组级 32：与相邻区块各出一半，合成 64 的块级开距 */
+  padding: calc(var(--section-gap) * 0.5) 0 0;
 }
 
 .hot-tools--board {
   padding-top: calc(var(--section-gap) * 0.3);
+}
+
+/* 移动端：区块留白 ×0.6、两侧内边距 ×0.8（与其它区块保持一致的对齐线） */
+@media (max-width: 767px) {
+  .hot-tools {
+    padding-top: calc(var(--section-gap) * 0.5 * var(--mobile-section-scale));
+  }
+
+  .section-inner {
+    padding: 0 calc(var(--container-padding) * var(--mobile-padding-scale));
+  }
 }
 
 /*

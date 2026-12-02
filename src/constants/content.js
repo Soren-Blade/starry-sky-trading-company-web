@@ -82,16 +82,20 @@ const SECTIONS_RAW = {
     title: '商品分类',
     description: '探索丰富多彩的商品世界，发现适合你的完美选择',
     empty: '暂无商品分类',
+    /** 区块出口。首页只展示前几张，长列表的完整版在 /categories */
+    viewAll: '查看全部分类',
   },
   hot: {
     icon: 'flame',
     title: '热门商品',
     description: '精选热销商品，享受优质生活',
+    viewAll: '查看全部商品',
   },
   hotTools: {
     icon: 'wrench',
     title: '热门工具',
     description: '按收藏数排行的实用工具',
+    viewAll: '查看全部工具',
   },
   tools: {
     icon: 'wrench',

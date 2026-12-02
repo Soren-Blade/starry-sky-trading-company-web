@@ -11,6 +11,36 @@
 
 ---
 
+## [4.34.0] — 2026-12-02
+
+主页从「整屏一句标题」改成目录型首页：首屏露出分类与商品，区块之间有可数的间距阶，手机上不再是 11 张单列大卡。
+
+### 新增
+
+- `variables.css`：`--fs-hero`（`clamp(32px, 1.6vw + 24px, 48px)`）与 `--fs-hero-lead`（`clamp(15px, 0.5vw + 12px, 18px)`）。EC 的字阶最高一级是 `--ec-display-size: 32px`，首屏需要第 8 级；用 `clamp()` 而不是缩放系数，任何视口都落在 32–48。
+- `global.css`：`.section-action` / `.section-action-link` —— 区块出口（「查看全部分类 / 商品 / 工具」）的共享样式，标题下居中一行。文字色用 `--ec-text-link`（light 下 blue-600，白底 5.47:1）；不能用 `--ec-action-primary`（blue-500，14px 文字只有 4.17:1，过不了 AA）。
+- `SectionHeader.vue`：`#action` 插槽。出口由调用方决定是 `router-link` 还是按钮，组件不替调用方选元素。
+- `constants/content.js` + `en-US/common.js`：`sections.{categories,hot,hotTools}.viewAll` 中英词条。
+
+### 变更
+
+- `HeroSection.vue`（重排）：高度 `calc(100vh - navbar)`（1440 下 844px）→ `clamp(440px, 62vh, 620px)`；标题 `--fs-display` → `--fs-hero`、行高 1.12；导语 14 → `--fs-hero-lead`、行长 42ch；两栏由 `1.1fr .9fr` 改 `minmax(0,1.05fr) minmax(0,0.95fr)`、间距 `--ec-space-12`。
+  三条承诺（品质保证 / 快速配送 / 安全支付）从左下角搬进右侧 `.hero-panel`：面板从「星标 + 品牌名 + 口号」的空白卡变成「品牌头 + 发丝线 + 承诺行 + 会员速览」；`max-width` 365 → 340，`min-height` 删除，文字改左对齐。≤991 单列时面板仍在（它现在有内容，不再重复两处信息）；≤575 不再 `display: none`。
+- `CategoriesSection.vue`：区块 padding `--section-gap` → `× 0.5`；≤575 由 1 列改 **2 列瓦片**（`repeat(2, minmax(0, 1fr))`），图标块 56 → 44、名称回到 `--fs-body`、gap 收紧。
+- `HotProductsSection.vue`：区块 padding 同上；`@media (min-width: 1200px)` **强制 4 列**（4×270 + 3×24 = 1152 = 内容宽；此前 `auto-fill minmax(280px, 1fr)` 在 1440 只能排 3 列 368px）；≤767 由 1 列改 **2 列**。注意这条媒体查询必须写在 `.products-grid` 基础规则之后，否则被基础规则覆盖。
+- `ProductCard.vue`：≤575 卡片收紧 —— 隐藏收藏按钮、副标题与浏览/销量/库存行，CTA 只留「加购 + 立即购买」，价格降到 `--ec-price-int-sm`、隐藏划线原价、主按钮字号取 `--ec-caption-size`。原因：≤640 时 `.ec-icon-btn` 抬到 44（命中区下限），170px 的卡放不下三个命中区，320 宽时主按钮只剩 59px 且 14px 文案会溢出（实测 `scrollWidth` 61 > `clientWidth` 59）。
+- `HotToolsSection.vue`：区块 padding 与移动端两侧内边距补齐（此前该区块没有 `--mobile-padding-scale` 缩进，与其他区块对不齐）。
+- `HeroSection.vue`：≤575 主按钮独占一行，「了解更多 ↓」退成文字链（原来两条等高的满宽按钮读不出主次）。
+- `global.css`：`.section-header` 的 `margin-bottom` 由 `--section-gap`（64）改为 `× 0.5`（32）—— 块间 64 / 组间 32 / 元素 8·16 才是一套阶；删除 `@media (max-width: 1199px)` 里那条 0.75 覆写。移动端 `.section-title` / `.title-icon` 由 `--ec-h2-size × --mobile-title-scale`（14px，与 `.ec-product__title` 同级）改为 `× 0.9`（18px）。
+- `searchAndHotTools.test.js`：区块头断言从「自闭合 `<SectionHeader ... />`」改为「开标签 + 不带 `v-if`」—— 现在开标签后面可能跟 `#action` 插槽。
+
+### 测试
+
+- `npm test` 1317/1317、`npm run lint` 干净、`npm run build` 通过（14.61s）。
+- 7 档视口实测（320 / 360 / 390 / 768 / 1024 / 1440 / 1920，Edge headless）：页高 1440 **4460 → 3447**（−23%）、390 **7500 → 4092**（−45%）；全部 `overflowX = 0`、卡片内部溢出 0；首屏 1440 能看到「商品分类」标题 + 一整排分类卡，390 能看到区块头 + 第一排瓦片。
+
+---
+
 ## [4.33.0] — 2026-11-27
 
 「共享 Apple ID」改成卡密制：没有卡密的访客看到的是激活表单，而不是空列表；同时把移动端全局提示从底部挪回顶部。

@@ -2,7 +2,14 @@
   <section class="hot-section" :class="{ 'hot-section--board': isBoard }">
     <div class="section-inner">
       <!-- 榜单页的标题由页面开场的标题带承担，区块不再重复一遍 -->
-      <SectionHeader v-if="!isBoard" v-bind="SECTIONS.hot" />
+      <SectionHeader v-if="!isBoard" v-bind="SECTIONS.hot">
+        <template #action>
+          <router-link class="section-action-link" to="/hot">
+            {{ SECTIONS.hot.viewAll }}
+            <AppIcon name="chevron-right" />
+          </router-link>
+        </template>
+      </SectionHeader>
 
       <!-- 这里曾有一条「『关键词』共 N 件商品」的状态行。搜索改为
            `/search` 页的服务端查询后，本区块不再有任何关键词来源，
@@ -90,6 +97,7 @@ import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useShopStore } from '@/stores/shop'
 import InlineErrorNote from '@/components/InlineErrorNote.vue'
+import AppIcon from '@/components/AppIcon.vue'
 import ProductCard from '@/components/ProductCard.vue'
 import SectionHeader from '@/components/SectionHeader.vue'
 import { useProductActions } from '@/hooks/useProductActions'
@@ -147,7 +155,7 @@ const retry = () => {
  */
 .hot-section {
   width: 100%;
-  padding: calc(var(--section-gap) * 0.6) 0 var(--section-gap);
+  padding: calc(var(--section-gap) * 0.5) 0;
   background: transparent;
 }
 
@@ -162,6 +170,25 @@ const retry = () => {
   gap: var(--grid-gap);
   margin: 0;
   padding: 0;
+}
+
+/*
+ * 3 列 → 4 列。
+ *
+ * auto-fill + minmax(280px) 的算式是「floor(内容宽 / (280 + 24))」：
+ * 首页内容宽 1152，4×280 + 3×24 = 1192 > 1152，于是永远只排 3 列，
+ * 每张卡被拉到 368 宽 —— 图片 16:10 撑成 368×230，横幅感强、扫读变慢。
+ * 1200 以上直接把列数钉成 4：(1152 − 72) / 4 = 270，与 --card-width 只差 10px；
+ * 一行多放一张，11 件商品从 4 行变 3 行。768–1199 仍走 auto-fill，
+ * 那是平板宽度下的合理中间态。
+ *
+ * 位置必须在 .products-grid 基础规则**之后**：两者优先级相同，
+ * 媒体查询写在前面会被后面的基础规则覆盖（试过，依然是 3 列）。
+ */
+@media (min-width: 1200px) {
+  .products-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 /* 每个格子自己是一个 flex 容器：卡片高度撑满，主推位加宽时同行卡片不受影响 */
@@ -225,11 +252,11 @@ const retry = () => {
 }
 
 /* ── 响应式：断点统一 1199 / 991 / 767 / 575 ────────────────── */
-/* 移动端（规范第十四节）：区块留白 ×0.6、两侧内边距 ×0.8、商品卡片单列宽 100% */
+/* 移动端（规范第十四节）：区块留白 ×0.6、两侧内边距 ×0.8、商品卡片 2 列 */
 @media (max-width: 767px) {
   .hot-section {
     padding: calc(var(--section-gap) * 0.5 * var(--mobile-section-scale)) 0
-      calc(var(--section-gap) * 0.7 * var(--mobile-section-scale));
+      calc(var(--section-gap) * 0.5 * var(--mobile-section-scale));
   }
 
   .hot-section--board {
@@ -240,11 +267,20 @@ const retry = () => {
     padding: 0 calc(var(--container-padding) * var(--mobile-padding-scale));
   }
 
+  /*
+   * 单列 → 2 列。
+   *
+   * 单列时一张商品卡 350 宽、475 高，11 件商品要滚 5.2 屏 —— 这不是「排版宽松」，
+   * 是把目录页变成了长图文。2 列后每屏 2 张（390 宽下卡 173），11 件商品 6 行、
+   * 约 2.6 屏；价格与「立即购买」仍在首屏可点范围内。
+   * 骨架、空态、错误态都是 grid-column: 1 / -1，跨两列不受影响。
+   */
   .products-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--ec-space-3);
   }
 
-  /* 单列时主推位不再跨列，否则会把栅格撑破 */
+  /* 多列时主推位不再跨列，否则会把栅格撑破 */
   .products-cell--featured {
     grid-column: span 1;
   }
