@@ -35,13 +35,11 @@
                    多色渐变（useEmoji），既不受主题控制、又与「线性单色图标」
                    的目标冲突。分类辨识度现在由图标本身承担。 -->
               <span class="category-tint"></span>
-              <!-- 数据库里的 icon_url 存的是 emoji：映射成线性图标，
-                   映射不到才原样显示（运营随时可能录一个表里没有的）；
-                   icon_url 为空（历史数据）时给一个中性占位，不留空白 -->
+              <!-- 图标不再直接照抄 emoji：三项分类都录成 💬，照抄就撞车。
+                   解析顺序是 slug → 中文名关键词 → emoji → 兜底池，
+                   并在整列里保证唯一（见 utils/iconSet.js 的 assignCategoryIcons）。 -->
               <span class="category-icon">
-                <AppIcon v-if="categoryIconName(category)" :name="categoryIconName(category)" />
-                <AppIcon v-else-if="!category.icon_url" name="layout-grid" />
-                <template v-else>{{ category.icon_url }}</template>
+                <AppIcon :name="categoryIconName(category)" />
               </span>
             </span>
 
@@ -51,6 +49,11 @@
             <span class="category-more">
               <span>浏览</span>
               <span aria-hidden="true">→</span>
+            </span>
+
+            <!-- 移动端瓦片右上角的「进入」指示：桌面端由「浏览 →」承担，这里隐藏 -->
+            <span class="category-go" aria-hidden="true">
+              <AppIcon name="chevron-right" />
             </span>
           </button>
         </li>
@@ -89,7 +92,7 @@ import { useRouter } from 'vue-router'
 import { useShopStore } from '@/stores/shop'
 import AppIcon from '@/components/AppIcon.vue'
 import SectionHeader from '@/components/SectionHeader.vue'
-import { emojiToIconName } from '@/utils/iconSet.js'
+import { assignCategoryIcons } from '@/utils/iconSet.js'
 import { SECTIONS } from '@/constants/index.js'
 
 const props = defineProps({
@@ -114,9 +117,11 @@ const formatOrder = (index) => String(index + 1).padStart(2, '0')
  * 分类的图标名。
  *
  * 数据库 `icon_url` 存的是 emoji（那是**数据**，改起来要动后台录入习惯），
- * 这里映射成线性图标名；映射不到返回空串，模板回退成原样显示那个 emoji。
+ * 但同一批分类里三项都录成了 💬 —— 照抄 emoji 会让三张卡长得一模一样。
+ * 这里按 slug → 中文名 → emoji → 兜底池解析，并在整列里去重。
  */
-const categoryIconName = (category) => emojiToIconName(category?.icon_url)
+const categoryIcons = computed(() => assignCategoryIcons(shopClass.value))
+const categoryIconName = (category) => categoryIcons.value.get(category?.id) || 'layout-grid'
 
 /** 进入分类详情页（此前只 console.info 一句「待实现」） */
 const handleCategoryClick = (category) => {
@@ -231,6 +236,11 @@ const handleCategoryClick = (category) => {
 
 .category-card:hover .category-more span:last-child {
   transform: translateX(calc(var(--space-unit) * 0.25));
+}
+
+/* 右上角的「进入」指示：桌面端由「浏览 →」承担，这里默认不占位 */
+.category-go {
+  display: none;
 }
 
 .categories-empty {
@@ -408,12 +418,16 @@ const handleCategoryClick = (category) => {
 }
 
 /*
- * 手机端：分类改成 2 列「瓦片」，不再一列一张大卡。
+ * 手机端：分类改成 2 列「小海报」瓦片。
  *
- * 单列时每张卡 350 宽、150 高，四个分类要占 600px —— 而卡里只有 44 的图标块
- * 加两个词。分类是**入口**不是内容，它的任务是在一屏里把 4 个去向摆出来；
- * 2 列瓦片在 390 宽下一屏就能看全，扫读成本从「滚动 4 次」降到「看 2 行」。
- * 说明文字在这里继续隐藏（手机上它只贡献三行噪声）。
+ * 桌面版是横向长卡（图标｜名称｜说明｜浏览 →），到手机上照搬会变成一列大卡：
+ * 四张卡就是 600px，而卡里只有一枚图标加两个词 —— 分类是**入口**不是内容。
+ *
+ * 这里换成「图标在上、名称与两行说明在下、右上角一个 ›」的竖版瓦片：
+ *   - 2 列 × 2 行把四个去向压进 320px，一屏能看全，扫读成本从「滚 4 次」降到「看 2 行」；
+ *   - 说明文字恢复显示（桌面版被隐藏是因为长卡里它挤掉入口感；竖版里它是「这块里有啥」的
+ *     唯一线索，两行截断后只占 32px）；
+ *   - 「浏览 →」在竖版里换成右上角的 ›：同一动作在窄瓦片里用角标表达，比多一行文字更省空间。
  */
 @media (max-width: 575px) {
   .categories-grid {
@@ -421,18 +435,23 @@ const handleCategoryClick = (category) => {
     gap: var(--ec-space-3);
   }
 
-  .category-description {
-    display: none;
-  }
-
   .category-card {
+    position: relative;
+    min-height: calc(var(--space-unit) * 18);
     gap: var(--ec-space-2);
+    padding: calc(var(--space-unit) * 1.75) calc(var(--space-unit) * 1.75) var(--ec-space-3);
+    /* 瓦片是一整块可点区域：hover 的位移在手机上不可见，改成「按下变浅」的反馈 */
+    transition: background-color var(--transition-interactive);
   }
 
-  /* 瓦片里的图标块比桌面小一号，让「图标 + 名称 + 浏览」在 128 高内排完 */
+  .category-card:active {
+    background: var(--bg-surface-2);
+  }
+
   .category-visual {
-    width: calc(var(--space-unit) * 5.5);
-    height: calc(var(--space-unit) * 5.5);
+    width: calc(var(--space-unit) * 6.5);
+    height: calc(var(--space-unit) * 6.5);
+    border-radius: var(--radius-media);
   }
 
   .category-icon {
@@ -440,11 +459,40 @@ const handleCategoryClick = (category) => {
   }
 
   .category-name {
+    font-size: var(--fs-h3);
+    line-height: var(--leading-title);
+  }
+
+  /* 两行截断：手机上一行说明常常断在「、」后面，两行才读得出品类边界 */
+  .category-description {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: var(--ec-caption-size);
+    line-height: 1.5;
+  }
+
+  .category-more {
+    display: none;
+  }
+
+  .category-go {
+    position: absolute;
+    top: calc(var(--space-unit) * 1.75);
+    right: calc(var(--space-unit) * 1.75);
+    display: grid;
+    place-items: center;
+    width: calc(var(--space-unit) * 2.5);
+    height: calc(var(--space-unit) * 2.5);
     font-size: var(--fs-body);
+    color: var(--accent);
+    background: var(--bg-surface-2);
+    border-radius: var(--radius-pill);
   }
 
   .categories-cell-skeleton {
-    min-height: calc(var(--space-unit) * 14);
+    min-height: calc(var(--space-unit) * 18);
   }
 }
 </style>

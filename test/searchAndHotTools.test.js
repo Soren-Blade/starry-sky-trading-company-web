@@ -164,13 +164,27 @@ test('身份就绪后补一次工具搜索（在结果页登录后不该一直�
   assert.match(SEARCH_SOURCE, /watch\(\s*\(\) => userStore\.userId,[\s\S]*?loadTools\(keyword\.value\)/)
 })
 
-test('热门工具同样必须先有身份（首页可能在建出游客身份前就挂载）', () => {
+test('热门工具：有身份走个性化接口，没身份走公开目录（游客也要看得见）', () => {
   const at = HOT_TOOLS_SOURCE.indexOf('async function loadTools() {')
   assert.ok(at > -1)
-  const body = HOT_TOOLS_SOURCE.slice(at, HOT_TOOLS_SOURCE.indexOf('const result = await api.getTools'))
+  const body = HOT_TOOLS_SOURCE.slice(at, HOT_TOOLS_SOURCE.indexOf('} finally', at))
 
-  assert.match(body, /if \(!userStore\.userId\)/, '没有身份就不该发请求')
+  // 4.35.0：没有身份不再跳过请求，而是降到公开目录 —— 首页工具区在游客登录返回前
+  // 也不该空着；付费工具在公开目录里只有 locked/gate，点进去再登录或激活。
+  assert.match(body, /const hasIdentity = Boolean\(userStore\.userId\)/, '必须先判身份')
+  assert.match(body, /await api\.getTools\(/, '有身份走个性化列表')
+  assert.match(body, /await api\.getPublicTools\(/, '没身份走公开目录')
   assert.match(HOT_TOOLS_SOURCE, /watch\(\s*\(\) => userStore\.userId/)
+})
+
+test('热门工具：个性化接口失败时再降一级到公开目录', () => {
+  // 4.35.0：token 过期 / 接口 5xx 时，首页工具区不该整块消失。
+  // 公开目录给的是同一批工具（只是没有权益与收藏标记），所以失败一次后要再试公开目录。
+  const at = HOT_TOOLS_SOURCE.indexOf('async function loadTools() {')
+  const body = HOT_TOOLS_SOURCE.slice(at, HOT_TOOLS_SOURCE.indexOf('} finally', at))
+
+  assert.match(body, /if \(hasIdentity\) \{[\s\S]*?await api\.getPublicTools\(query\)/, '失败后要有公开目录兜底')
+  assert.equal(/notify\.error/.test(body), false, '兜底失败也要静默')
 })
 
 test('工具卡片带上授权状态（需卡密的工具在搜索结果里也要显示「立即激活」）', () => {
@@ -200,8 +214,8 @@ test('取不到工具就整块不渲染，不留空壳', () => {
   assert.match(HOT_TOOLS_SOURCE, /v-if="shouldRender"/)
 
   // 取数失败必须静默：热门工具是补充内容，首页不该为它弹错误。
-  // 只看**取数那段** catch —— 收藏失败另说（那是用户主动操作，必须给反馈）
-  const at = HOT_TOOLS_SOURCE.indexOf('const result = await api.getTools(')
+  // 只看**取数那段** try/catch —— 收藏失败另说（那是用户主动操作，必须给反馈）
+  const at = HOT_TOOLS_SOURCE.indexOf('const hasIdentity = Boolean(userStore.userId)')
   assert.ok(at > -1)
   const fetchBlock = HOT_TOOLS_SOURCE.slice(at, HOT_TOOLS_SOURCE.indexOf('} finally', at))
   assert.match(fetchBlock, /failed\.value = true/)
@@ -235,8 +249,10 @@ test('搜索关键词不得进 store：否则首页商品列表会一直按它�
 
   // 首页区块直接读完整列表。断言前先去掉注释 ——
   // 说明「曾经读过 filteredProducts」的注释不算残留引用
+  // 首页区块直接读完整列表（4.35.0 起只截前 8 件做目录位，但不参与搜索过滤）
   const HOT_PRODUCTS_SOURCE = read('src/components/HotProductsSection.vue').replace(/\/\*[\s\S]*?\*\//g, '')
-  assert.match(HOT_PRODUCTS_SOURCE, /const products = computed\(\(\) => shopInfo\.value \|\| \[\]\)/)
+  assert.match(HOT_PRODUCTS_SOURCE, /shopInfo\.value/)
+  assert.match(HOT_PRODUCTS_SOURCE, /slice\(0, HOME_PREVIEW_LIMIT\)/)
   assert.equal(/filteredProducts/.test(HOT_PRODUCTS_SOURCE), false, '首页区块不该再读过滤后的列表')
 })
 

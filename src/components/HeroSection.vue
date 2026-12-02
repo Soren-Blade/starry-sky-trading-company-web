@@ -21,18 +21,30 @@
       </div>
 
       <!--
-        右侧面板 = 「可核验的承诺 + 会员事实」，不再是纯品牌标记。
+        右侧视觉区 = 「品牌徽标 + 可核验的承诺 + 会员事实」。
 
-        旧版左栏放标题/导语/CTA/三条承诺，右栏只放星标 + 店名 + 一句口号，
-        于是同一块 844px 高的首屏里：左栏文字挤到一行，右栏 365×208 的白卡
-        装着一句顶栏已经说过的品牌名 —— 面板看似「留白」，实际是**没内容**。
-        现在承诺条搬进面板承担信息，左栏只负责「这是哪家店 + 下一步做什么」，
-        一屏一个动作、一屏一个主张。
+        4.34.0 这里是一个 340 宽的白卡，卡头一枚线性星标 + 店名 + 一句口号，下方三行承诺。
+        两个问题：徽标是**通用图标**（顶栏也在用同一个 star），而且 96px 的字形图标
+        撑不起一屏的右侧重量 —— 屏幕右边看着像一张空白名片。
+
+        4.35.0 换成「徽标盘」：真·品牌徽标（`/favicon.ico` 的分辨率是 256×256，
+        显示 64–96 都够清晰）放进一枚浅底圆盘，盘外一道虚线轨道环 —— 徽标本身就是
+        行星 + 光环，轨道环是它的图形延续，不是另加一层装饰。承诺条从竖排改成三栏
+        「齿孔分隔」，让面板读起来像一张规格标签，而不是一列 feature list。
       -->
       <div class="hero-visual u-enter" :style="{ '--i': 2 }">
         <div class="hero-panel">
           <div class="hero-panel-head">
-            <AppIcon class="hero-panel-mark" :name="SITE.logo" />
+            <span class="hero-emblem" aria-hidden="true">
+              <img
+                class="hero-emblem-img"
+                src="/favicon.ico"
+                alt=""
+                width="96"
+                height="96"
+                decoding="async"
+              />
+            </span>
             <div class="hero-panel-brand">
               <p class="hero-panel-text">{{ SITE.name }}</p>
               <p class="hero-panel-tagline">{{ SITE.tagline }}</p>
@@ -106,14 +118,17 @@
  * 这些都属于规范明确排除的「装饰性渐变 / 多余光效 / 夸张动画」，
  * 且每套风格都要重新适配一次。现在视觉重量由排版、间距与一个表面面板承担。
  *
- * 首屏高度与字号（4.34.0）：
- *   - 高度从 `100vh - navbar` 改成 clamp(440px, 62vh, 620px)。整屏高度的首屏
- *     在 1440×900 上会吃掉 844px，把「商品分类」推到折线以下、把「热门商品」
- *     推到第二屏 —— 一个目录型首页最不该发生的事。62vh 让首屏仍然占主体，
- *     但留出 1~2 行分类卡的位置。
- *   - 标题从 32px（= --fs-display，全站最大档）提到 --fs-hero（桌面 48）。
- *     首屏标题是全站唯一允许超过 display 的地方，否则「探索星辰之美」和
- *     区块标题「商品分类」只差 12px，层级读不出来。
+ * 首屏高度与字号（4.35.0）：
+ *   - 高度 clamp(520px, 74vh, 760px)。4.34.0 曾收到 62vh 换取「折线之下露出分类」，
+ *     代价是 1440×900 上首屏只剩 558px —— 首页第一眼变成目录页，气势全无。
+ *     这一版吃回 74vh（1440 上 666、1920 上 760），仍然留得住折线之下一排分类卡：
+ *     760 + 56(navbar) + 32(区间距) 之后，分类标题落在 1920×1080 的 848 处，
+ *     第一排卡在 924 —— 依旧在首屏内。
+ *   - 标题 --fs-hero 提到 clamp(34px, 2.4vw + 18px, 60px)：60 是 6 个汉字在
+ *     1152 版心上仍能一行放下的上限，也是这套无衬线在当前亮度下仍显厚重的上限。
+ *   - 右侧视觉区从「白卡 + 星标」换成「徽标盘 + 承诺三栏」（见模板注释）：
+ *     徽标用真实 favicon（256×256），外圈虚线轨道环延续 logo 自身的行星光环，
+ *     三条承诺从竖排 feature list 改成三栏齿孔，让面板读起来像规格标签。
  */
 import { computed, onMounted } from 'vue'
 
@@ -170,15 +185,15 @@ const handleLearnMore = () => {
 
 .hero-inner {
   display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr);
   align-items: center;
   gap: var(--ec-space-12);
   max-width: var(--container-max);
-  /* 见 <script> 顶部说明：首屏占 62vh，上下各留 40–96 的呼吸区，
-   * 但不再吃满视口 —— 折线之下要能露出分类区。 */
-  min-height: clamp(440px, 62vh, 620px);
+  /* 见 <script> 顶部说明：首屏占 74vh，仍留得出折线之下一排分类卡的位置，
+   * 但不再是 4.34.0 那种「比正文大一倍的留白」。 */
+  min-height: clamp(500px, 70vh, 740px);
   margin: 0 auto;
-  padding: clamp(40px, 6vh, 96px) var(--container-padding);
+  padding: clamp(40px, 7vh, 104px) var(--container-padding) clamp(36px, 6vh, 88px);
 }
 
 .hero-content {
@@ -225,19 +240,21 @@ const handleLearnMore = () => {
   margin-top: var(--ec-space-2);
 }
 
-/* ── 右侧面板：承诺 + 会员事实，一块表面，不含装饰性渐变 ────────── */
+/* ── 右侧视觉区：徽标盘 + 承诺栏 + 会员事实 ─────────────────────── */
 .hero-visual {
   display: flex;
-  justify-content: center;
+  /* 徽标盘贴齐版心右缘：左文右物的两栏里，让卡片与容器边界取同一条线，
+   * 比居中多出来的 80px 空白更有构图意图（居中会读成「没排满」）。 */
+  justify-content: flex-end;
   min-width: 0;
 }
 
 .hero-panel {
   display: flex;
   flex-direction: column;
-  gap: var(--ec-space-4);
+  gap: var(--ec-space-5);
   width: 100%;
-  max-width: 340px;
+  max-width: 360px;
   padding: var(--card-padding-lg);
   text-align: left;
   background: var(--bg-surface);
@@ -249,15 +266,46 @@ const handleLearnMore = () => {
 .hero-panel-head {
   display: flex;
   align-items: center;
-  gap: var(--ec-space-3);
+  gap: var(--ec-space-4);
   min-width: 0;
 }
 
-.hero-panel-mark {
+/*
+ * 徽标盘：圆底 + 虚线轨道。
+ *
+ * 环用 dashed 而不是实线：徽标本身是「行星 + 光环」，实线环会读成第二个圆，
+ * 虚线才读成「轨道」。环不占用布局尺寸（::after 绝对定位于 -6px），
+ * 因此 96 的盘在 360 宽面板里不会顶到边。
+ */
+.hero-emblem {
+  position: relative;
+  display: grid;
+  place-items: center;
   flex: none;
-  font-size: var(--fs-h1);
-  line-height: 1;
-  color: var(--accent);
+  width: calc(var(--space-unit) * 12);
+  height: calc(var(--space-unit) * 12);
+  /* 徽标盘始终是「亮盘」：logo 本身是深藏青行星，放在深色主题的 --bg-surface-2 上
+   * 会糊成一团（实测 #2A2D7A 在 #12161F 上约 1.6:1）。品牌牌在深色界面上用白底
+   * 是常见做法（和 favicon 在浏览器标签上的呈现一致），所以这里取恒定白色，
+   * 只让外圈描边跟随主题。 */
+  background: var(--ec-neutral-0);
+  border: var(--stroke-width) solid var(--border);
+  border-radius: 50%;
+}
+
+.hero-emblem::after {
+  content: '';
+  position: absolute;
+  inset: calc(var(--space-unit) * -0.75);
+  border: var(--stroke-width) dashed var(--divider);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.hero-emblem-img {
+  width: calc(var(--space-unit) * 8.5);
+  height: calc(var(--space-unit) * 8.5);
+  object-fit: contain;
 }
 
 .hero-panel-brand {
@@ -266,7 +314,7 @@ const handleLearnMore = () => {
 
 .hero-panel-text {
   font-family: var(--font-display);
-  font-size: var(--fs-h3);
+  font-size: var(--fs-h2);
   font-weight: var(--fw-heading);
   letter-spacing: var(--tracking-display);
   text-transform: var(--heading-transform);
@@ -281,11 +329,16 @@ const handleLearnMore = () => {
   margin: 0;
 }
 
-/* 三条承诺：面板内的行式列表（图标 + 短语），承担「凭什么信你」 */
+/*
+ * 三条承诺：三栏「齿孔」分隔。
+ *
+ * 竖排三行在面板里读起来像一条被截断的 feature list；三栏并置后它变成
+ * 「规格标签」（图标在上、短语在下），宽度刚好用满面板，也不再浪费行高。
+ * 分隔线只加在相邻项上（+ 选择器），第一栏不留左侧空线。
+ */
 .hero-features {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ec-space-3);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   margin: 0;
   padding: var(--ec-space-4) 0 0;
   border-top: var(--stroke-width) solid var(--divider);
@@ -294,10 +347,16 @@ const handleLearnMore = () => {
 
 .hero-feature {
   display: flex;
-  align-items: center;
-  gap: var(--ec-space-3);
-  font-size: var(--fs-sm);
+  flex-direction: column;
+  gap: var(--ec-space-2);
+  font-size: var(--fs-label);
+  letter-spacing: var(--tracking-label);
   color: var(--text-secondary);
+}
+
+.hero-feature + .hero-feature {
+  padding-left: var(--ec-space-4);
+  border-left: var(--stroke-width) solid var(--divider);
 }
 
 .hero-feature-icon {
@@ -347,16 +406,9 @@ const handleLearnMore = () => {
     gap: var(--ec-space-8);
   }
 
-  /* 单栏时面板不再需要限宽，让两条承诺与会员行横向排开，少占 1/3 高度 */
+  /* 单栏时面板不再需要限宽；承诺三栏本来就撑得开 */
   .hero-panel {
     max-width: none;
-  }
-
-  .hero-features {
-    flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: var(--ec-space-4);
   }
 
   .hero-panel-stats {
@@ -375,15 +427,18 @@ const handleLearnMore = () => {
   }
 
   .hero-panel {
-    padding: var(--ec-space-4) var(--ec-space-5);
-    gap: var(--ec-space-3);
+    padding: var(--ec-space-5);
+    gap: var(--ec-space-4);
   }
 
-  /* 手机上承诺条必须一行三条竖排才读得动，横排会挤成两行半 */
-  .hero-features {
-    flex-direction: column;
-    gap: var(--ec-space-2);
-    padding-top: var(--ec-space-3);
+  .hero-emblem {
+    width: calc(var(--space-unit) * 9);
+    height: calc(var(--space-unit) * 9);
+  }
+
+  .hero-emblem-img {
+    width: calc(var(--space-unit) * 6.5);
+    height: calc(var(--space-unit) * 6.5);
   }
 
   .hero-panel-stats {
@@ -392,7 +447,58 @@ const handleLearnMore = () => {
   }
 }
 
+/*
+ * 手机端：面板「去卡片化」成一个品牌条。
+ *
+ * 390 宽下卡片会把 185px 高度、一圈描边与 20px 内边距全花在「店名 + 三条极短短语」上，
+ * 而它下面是同样重要的分类入口。这里去掉表面（背景/描边/阴影/内边距），只留
+ * 「徽标 + 店名 / 三条承诺」两行 —— 视觉上从「第二张卡」变成首屏的落款，
+ * 高度约 110，把 60–80px 让给下一屏。
+ */
 @media (max-width: 575px) {
+  .hero-panel {
+    gap: var(--ec-space-3);
+    padding: 0;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .hero-panel-head {
+    gap: var(--ec-space-3);
+  }
+
+  .hero-emblem {
+    width: calc(var(--space-unit) * 5.5);
+    height: calc(var(--space-unit) * 5.5);
+  }
+
+  .hero-emblem::after {
+    inset: calc(var(--space-unit) * -0.5);
+  }
+
+  .hero-emblem-img {
+    width: calc(var(--space-unit) * 4);
+    height: calc(var(--space-unit) * 4);
+  }
+
+  .hero-panel-text {
+    font-size: var(--fs-h3);
+  }
+
+  .hero-features {
+    padding-top: var(--ec-space-3);
+  }
+
+  .hero-feature {
+    gap: calc(var(--space-unit) * 0.75);
+    font-size: var(--ec-caption-size);
+  }
+
+  .hero-feature + .hero-feature {
+    padding-left: var(--ec-space-3);
+  }
+
   .hero-actions {
     flex-direction: column;
     align-items: stretch;

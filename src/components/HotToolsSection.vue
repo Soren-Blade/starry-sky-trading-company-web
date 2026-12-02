@@ -130,47 +130,60 @@ onMounted(() => {
 })
 
 /**
- * 身份就绪后再取。
+ * 身份变化时重取。
  *
- * **必须等身份**：`/toolApi/getTools` 是 JWT 保护的接口（实测无 token 返回 401）。
- * 首页可能在 `userStore.init()` 建出游客身份**之前**就挂载了，
- * 那时无条件请求会拿到 401 —— 对匿名访客就是一次必然失败的请求。
- * 退出登录/退出游客后身份变空，这里也不再请求（区块随之消失）。
- *
- * 与工具页的 `hasIdentity` 是同一套判断，理由见 pages/Tool.vue 的注释。
+ * 首页可能在 `userStore.init()` 建出游客身份**之前**就挂载了：那一次走的是公开目录
+ * （游客也能看到工具），身份就绪后再拉一次个性化列表，把权益与收藏补上。
+ * 退出登录时同理退回公开目录 —— 工具是公开内容，不该因为退出而整块消失。
  */
 watch(
   () => userStore.userId,
   (id, prev) => {
     if (id === prev) return
-    if (id) loadTools()
-    else {
-      tools.value = []
-      failed.value = true
-      loading.value = false
-    }
+    loadTools()
   }
 )
 
+/**
+ * 加载工具列表：**有身份走个性化，没身份走公开目录**。
+ *
+ * `/toolApi/getTools` 是 JWT 保护的（响应按当前身份算权益），所以过去这里
+ * 「没有身份就整块不渲染」—— 首页在游客登录返回之前是空的，接口一抖也会整块消失。
+ * 现在兜底到 `GET /toolApi/public/tools`（无鉴权、按匿名视角脱敏）：
+ * 游客看到的是「这里有哪些工具、哪些需要卡密」，点进去再登录/激活。
+ *
+ * 身份就绪后会**再拉一次**个性化列表，把权益与收藏补上（见下面的 watch）。
+ */
 async function loadTools() {
-  // 没有身份就不发请求：401 只会污染日志，而区块本来就该缺席
-  if (!userStore.userId) {
-    loading.value = false
-    failed.value = true
-    return
-  }
-
   loading.value = true
   failed.value = false
+
+  const hasIdentity = Boolean(userStore.userId)
+  const query = {
+    sort_by: 'collection_count',
+    sort_order: 'desc',
+    limit: isBoard.value ? BOARD_LIMIT : LIMIT,
+  }
+
   try {
-    const result = await api.getTools({
-      sort_by: 'collection_count',
-      sort_order: 'desc',
-      limit: isBoard.value ? BOARD_LIMIT : LIMIT,
-    })
+    const result = hasIdentity ? await api.getTools(query) : await api.getPublicTools(query)
     if (!result?.success) throw new Error(result?.message || '加载失败')
     tools.value = result.data?.tools || []
   } catch {
+    // 有身份时再降一级到公开目录：token 过期、接口 5xx、网络抖动都不该让首页工具区消失，
+    // 公开目录给的是同一批工具（只是没有权益与收藏标记）。这一级再失败才认输。
+    if (hasIdentity) {
+      try {
+        const fallback = await api.getPublicTools(query)
+        if (fallback?.success) {
+          tools.value = fallback.data?.tools || []
+          failed.value = false
+          return
+        }
+      } catch {
+        /* 两级都失败：走下面的静默失败分支 */
+      }
+    }
     // 静默失败：热门工具是补充内容，首页不该为它弹错误提示
     failed.value = true
     tools.value = []
@@ -179,7 +192,7 @@ async function loadTools() {
   }
 
   // 收藏与授权只影响卡片外观，失败不影响列表
-  if (userStore.userId) {
+  if (hasIdentity) {
     favoriteStore.load()
     toolStore.fetchEntitlements()
   }

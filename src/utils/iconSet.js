@@ -51,6 +51,20 @@ export const ICONS = {
     'shopping-bag': {
         paths: ['M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z', 'M3 6h18', 'M16 10a4 4 0 0 1-8 0'],
     },
+    // ── 商品分类（服装服饰 / 家居生活）───────────────────────
+    // 这两枚是给「分类」用的：数据库里衣服与家居共用同一个 💬，
+    // 光靠 emoji 映射永远分不开，只能按语义各给一枚专属图标。
+    shirt: {
+        paths: ['M9 3 4 5.2 3 9.2l3.2 1.4.8-1V21h10V9.6l.8 1L21 9.2l-1-4L15 3', 'M9 3a3 3 0 0 0 6 0'],
+    },
+    sofa: {
+        paths: [
+            'M4 11V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3',
+            'M2 13a2 2 0 0 1 4 0v3h12v-3a2 2 0 0 1 4 0v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z',
+            'M6 19v2',
+            'M18 19v2',
+        ],
+    },
     user: {
         circles: [[12, 7, 4]],
         paths: ['M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2'],
@@ -592,4 +606,102 @@ export const EMOJI_TO_ICON = {
 export function emojiToIconName(emoji) {
     if (typeof emoji !== 'string') return ''
     return lookup(EMOJI_TO_ICON, emoji.trim(), '')
+}
+
+/**
+ * 分类图标的语义规则（按 slug 或中文名匹配）。
+ *
+ * 为什么需要这一层：分类的 `icon_url` 是运营在后台录的 emoji，而**同一批分类里
+ * 三项都录成了 💬**（跨境社媒 / 服装服饰 / 家居生活）。照抄 emoji 的结果是三张卡
+ * 长得一模一样，用户分不清「这是服装还是家居」。
+ *
+ * 顺序即优先级：slug（稳定、英文）→ 中文名关键词 → emoji → 兜底池。
+ */
+export const CATEGORY_ICON_RULES = [
+    { match: /clothing|apparel|fashion/i, icon: 'shirt' },
+    { match: /服装|服饰|衣|鞋|帽|箱包/, icon: 'shirt' },
+    { match: /home-living|household|furniture/i, icon: 'sofa' },
+    { match: /家居|家纺|家具|厨房|卧室|日用/, icon: 'sofa' },
+    { match: /tool-cards?|card/i, icon: 'key' },
+    { match: /卡密|激活|授权|密钥/, icon: 'key' },
+    { match: /social|media/i, icon: 'globe' },
+    { match: /社媒|社交|媒体|账号/, icon: 'globe' },
+    { match: /digital|electronic/i, icon: 'smartphone' },
+    { match: /数码|电子|手机|电脑/i, icon: 'smartphone' },
+    { match: /beauty|cosmetic/i, icon: 'sparkles' },
+    { match: /美妆|个护|护肤|香氛/, icon: 'sparkles' },
+    { match: /game|gamepad|entertainment/i, icon: 'gamepad' },
+    { match: /游戏|娱乐|影音|音乐/, icon: 'gamepad' },
+    { match: /food|snack/i, icon: 'gift' },
+    { match: /食品|零食|咖啡|茶饮/, icon: 'gift' },
+]
+
+/**
+ * 兜底图标池：语义规则与 emoji 都没命中时，按序号从这里取。
+ *
+ * 池里的图标刻意都是「泛类」语义，任意分类用上都不会撒谎；
+ * 靠序号而不是随机，保证同一次渲染里不会重复、刷新也不跳。
+ */
+export const CATEGORY_ICON_FALLBACKS = [
+    'layout-grid',
+    'package',
+    'tag',
+    'star',
+    'hash',
+    'square',
+    'files',
+    'clipboard',
+]
+
+/**
+ * 给一个分类解析图标名（不保证全列表唯一，唯一性由 `assignCategoryIcons` 负责）。
+ *
+ * @param {{ slug?: string, category_slug?: string, category_name?: string, name?: string, icon_url?: string }} category
+ * @returns {string} 图标名；解析不出来返回空串（调用方回退占位）
+ */
+export function resolveCategoryIcon(category) {
+    const slug = String(category?.slug || category?.category_slug || '').trim()
+    const name = String(category?.category_name || category?.name || '').trim()
+    const emoji = typeof category?.icon_url === 'string' ? category.icon_url.trim() : ''
+
+    for (const rule of CATEGORY_ICON_RULES) {
+        if (slug && rule.match.test(slug)) return rule.icon
+    }
+    for (const rule of CATEGORY_ICON_RULES) {
+        if (name && rule.match.test(name)) return rule.icon
+    }
+
+    // emoji 是最后一层：三项分类都录成 💬 时，上面的语义规则已经先把它们分开了；
+    // 走到这里说明名称与 slug 都不认识，只能信任运营录的那个 emoji。
+    return emojiToIconName(emoji)
+}
+
+/**
+ * 批量分配分类图标，保证**同一次渲染里不出现两枚相同的图标**。
+ *
+ * 语义规则可能让两个分类命中同一枚图标（例如「数码家电」与「数码配件」），
+ * 兜底池也可能被同一个序号算重。撞了就顺延到池里下一个没被占用的图标；
+ * 池用尽时退回该分类自己的解析结果（宁可重复，也不要空图标）。
+ *
+ * @param {Array<object>} categories
+ * @returns {Map<number|string, string>} id → 图标名
+ */
+export function assignCategoryIcons(categories) {
+    const used = new Set()
+    const result = new Map()
+
+    ;(Array.isArray(categories) ? categories : []).forEach((category, index) => {
+        const preferred = resolveCategoryIcon(category)
+        let icon = preferred || CATEGORY_ICON_FALLBACKS[index % CATEGORY_ICON_FALLBACKS.length]
+
+        if (used.has(icon)) {
+            const alternative = CATEGORY_ICON_FALLBACKS.find((name) => !used.has(name))
+            icon = alternative || preferred || CATEGORY_ICON_FALLBACKS[0]
+        }
+
+        used.add(icon)
+        result.set(category?.id, icon)
+    })
+
+    return result
 }

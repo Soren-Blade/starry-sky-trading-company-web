@@ -19,6 +19,19 @@ function getToolClasses() {
 }
 
 /**
+ * 公开工具目录（游客可读，无鉴权）。
+ *
+ * 与 `getTools` 的差别只在**身份**：这条永远按「无权益的陌生人」算，
+ * 所以付费工具的 `tool_path` / `tool_slug` 会是空串，只带 `locked` / `gate`。
+ * 用途是首页工具区在身份还没就绪（游客登录还没返回）时也不空着。
+ *
+ * @param {{ limit?: number, sort_by?: string, sort_order?: string, class?: string }} [params]
+ */
+function getPublicTools(params = {}) {
+    return request.get(`${baseURL}/public/tools`, { params })
+}
+
+/**
  * 获取单个工具详情
  * @param {string|number} idOrSlug
  */
@@ -95,6 +108,7 @@ function createShortLink(url) {
 
 export default {
     getTools,
+    getPublicTools,
     getToolClasses,
     getTool,
     getAppleIds,

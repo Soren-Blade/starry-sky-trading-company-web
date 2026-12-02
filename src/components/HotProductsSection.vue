@@ -122,7 +122,20 @@ const { goDetail, addToCart } = useProductActions()
 /** 加载态占位块数量：与桌面端一屏可见的列数一致 */
 const SKELETON_COUNT = 4
 
-const products = computed(() => shopInfo.value || [])
+/**
+ * 首页只露 8 件（2 行 × 4 列）。
+ *
+ * 为什么是 8 不是 12：首页是**目录位**，不是商品墙。栅格是 4 列（≥1200）/ 2 列（≤767），
+ * 8 件在这两档都恰好排满整行；12 件只在 4 列下排满，而当前在架商品只有 11 件，
+ * 取 12 会露一个空格子 —— 空格子比少露 3 件更难解释。
+ * 榜单变体（`variant="board"`）不受影响，那里本来就是「全部」。
+ */
+const HOME_PREVIEW_LIMIT = 8
+
+const products = computed(() => {
+  const list = shopInfo.value || []
+  return props.variant === 'board' ? list : list.slice(0, HOME_PREVIEW_LIMIT)
+})
 const isBoard = computed(() => props.variant === 'board')
 
 /**

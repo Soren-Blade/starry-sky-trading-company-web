@@ -11,7 +11,56 @@
 
 ---
 
-## [4.34.0] — 2026-12-02
+## [4.35.0] — 2026-12-02
+
+主页第二轮：换上真品牌徽标、把首屏气场找回来、分类图标去重、游客也能看到工具目录。
+
+### 新增
+
+- `public/favicon.ico` 首次进入业务（此前只作为浏览器标签图标）：256×256 单帧 ICO，首页首屏用作品牌徽标。
+- `utils/iconSet.js`：`shirt` / `sofa` 两枚线性图标（24×24、`stroke-width` 2.5，沿用既有几何约定）；
+  `CATEGORY_ICON_RULES`（16 条：slug → 中文名 → emoji 三级匹配）、`CATEGORY_ICON_FALLBACKS`、
+  `resolveCategoryIcon(category)`、`assignCategoryIcons(categories)`（返回 `Map<id, iconName>`，
+  撞车时顺延到备用池，保证整列唯一）。
+- `api/ask/toolApi.js`：`getPublicTools(params)` → `GET /toolApi/public/tools`（游客可读）。
+- 后端新端点（server 4.35.0）：`GET /toolApi/public/tools`，limit 1–24（默认 8）、
+  `sort_by` 白名单、`sort_order` 只有 `asc` 生效，响应 `Cache-Control: public, max-age=30, stale-while-revalidate=120`。
+
+### 变更
+
+- `variables.css`：`--fs-hero` 由 `clamp(32px, 1.6vw + 24px, 48px)` 提到 `clamp(34px, 2.4vw + 18px, 60px)`，
+  `--fs-hero-lead` 由 `clamp(15px, 0.5vw + 12px, 18px)` 提到 `clamp(16px, 0.45vw + 12.5px, 19px)`。
+  实测 1920/1440/1024/768/390 = 60 / 52.56 / 42.58 / 36.43 / 34。
+- `HeroSection.vue`（重排）：高度 `clamp(440px, 62vh, 620px)` → `clamp(500px, 70vh, 740px)`（1440 上 558 → 630）；
+  右侧面板换成**徽标盘**（96 白底圆盘 + 虚线轨道环 + 68px 徽标），三条承诺由竖排改三栏「齿孔」
+  （相邻项左边框），面板 `max-width` 340 → 360 并贴齐版心右缘（`justify-content: flex-end`）；
+  `hero-panel-mark` 图标删除，改 `hero-emblem` + `<img src="/favicon.ico" alt="" aria-hidden>`。
+  ≤575 面板「去卡片化」：背景 / 描边 / 阴影 / 内边距全去掉，徽标 44、承诺三栏 12px。
+- `CategoriesSection.vue`：图标改由 `assignCategoryIcons()` 分配（三项 `💬` 不再都渲染成对话气泡）；
+  卡片右上角加 `›` 角标（`.category-go`，桌面 `display: none`）；≤575 由「2 列瓦片、隐藏说明」
+  改为「竖版小海报」：`min-height` 18×8、说明两行截断（`-webkit-line-clamp: 2`）、
+  「浏览 →」隐藏、角标替位。
+- `HotProductsSection.vue`：首页 `HOME_PREVIEW_LIMIT = 8`（`slice(0, 8)`），榜单变体不截断。
+- `HotToolsSection.vue`：`loadTools()` 改为「有身份 → `getTools`，无身份 → `getPublicTools`；
+  前者失败再降一级到 `getPublicTools`」，两级都失败才静默隐藏。`watch(userStore.userId)` 由
+  「退出即清空」改为「身份变化就重取」—— 退出登录退回公开目录而不是让整块消失。
+- `searchAndHotTools.test.js`：两条断言随契约更新（首页商品取 8 件；工具区「无身份 → 公开目录」），
+  并新增「个性化接口失败时降级到公开目录」一条。
+
+### 测试
+
+- `npm test` 1318/1318、`npm run lint` 干净、`npm run build` 通过（15.81s）。
+- 6 档视口实测（320 / 390 / 768 / 1024 / 1440 / 1920，Edge headless）：页高 1440 **3447 → 3080**、
+  390 **4092 → 3539**；首屏 hero 高度 1920/1440/1024/768/390/320 = 740 / 630 / 538 / 592 / 441 / 441；
+  标题 60 / 52.56 / 42.58 / 36.43 / 34 / 34；分类卡 1440 270×213、390 170×144（原 170×130）；
+  商品与分类列数 1440 均为 4，390/320 均为 2；`overflowX` 全 0、卡片内部溢出 0。
+- 暗色实测（`localStorage['ec-theme']='dark'`）：body `#0B0E14`、面板 `#12161F`，徽标盘 `#FFFFFF`
+  （深藏青 logo 在深底上仅约 1.6:1，故盘面恒定白）；标题 `#E8EBF2`。
+- 游客工具兜底实测：拦截 `GET /toolApi/getTools` 返回 500 后，页面自动改打
+  `GET /toolApi/public/tools?limit=4`，渲染 4 张工具卡，其中 `card` 策略的两张显示「需卡密激活」。
+
+---
+
 
 主页从「整屏一句标题」改成目录型首页：首屏露出分类与商品，区块之间有可数的间距阶，手机上不再是 11 张单列大卡。
 
