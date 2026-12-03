@@ -1,5 +1,9 @@
 <template>
-  <section class="hot-section" :class="{ 'hot-section--board': isBoard }">
+  <section
+    id="hot-products-section"
+    class="hot-section"
+    :class="{ 'hot-section--board': isBoard }"
+  >
     <div class="section-inner">
       <!-- 榜单页的标题由页面开场的标题带承担，区块不再重复一遍 -->
       <SectionHeader v-if="!isBoard" v-bind="SECTIONS.hot">
@@ -170,6 +174,9 @@ const retry = () => {
   width: 100%;
   padding: calc(var(--section-gap) * 0.5) 0;
   background: transparent;
+  /* 首屏「立即购物 / 了解更多」滚到这里：导航栏是 sticky 且参与文档流，
+     直接 scrollIntoView 会把区块头顶到导航条底下（标题被盖住），留出导航高度 */
+  scroll-margin-top: calc(var(--navbar-height) + var(--ec-space-4));
 }
 
 /* 榜单版：顶部留白由页面的标题带承担，区块只留一点呼吸位（底部不变，页脚前仍需留白） */

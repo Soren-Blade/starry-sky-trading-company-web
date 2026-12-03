@@ -385,6 +385,23 @@ async function onToggleFavorite() {
  * 价格同理：`¥15,999.00` 与划线原价并排在 149px 内必然溢出（nowrap），
  * 窄卡只显示现价，折扣信息交给封面已有的 -50% 角标。
  */
+@media (max-width: 767px) {
+  /*
+   * 标题从两行收到一行（4.37.0）：手机两列窄卡里两行标题会把卡片拉高 ≈40px，
+   * 而同一行的卡片又必须等高 —— 一行短标题的卡就被拖出两行空白。
+   * EC 给 __title 定了 `min-height: 2 * 1.5em`，这里要一起改掉，
+   * 否则只改 clamp 高度、位置还是两行的。省略号由 -webkit-line-clamp 负责。
+   */
+  .product-card :deep(.ec-product__title) {
+    display: -webkit-box;
+    overflow: hidden;
+    min-height: calc(1.5em);
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
+}
+
 @media (max-width: 575px) {
   .product-card .ec-product__body {
     gap: var(--ec-space-1);

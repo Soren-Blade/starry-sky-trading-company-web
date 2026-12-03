@@ -1,7 +1,6 @@
 <template>
   <div class="home-page">
     <HeroSection @shop-click="handleShopClick" />
-    <CategoriesSection />
     <HotProductsSection />
     <!-- 商品之后补一排工具：热门推荐不该只有商品 -->
     <HotToolsSection />
@@ -9,15 +8,21 @@
 </template>
 
 <script setup>
+/*
+ * 首页（4.37.0）
+ *
+ * 分类区从首页移除：导航栏「商品分类」已经是常驻一级入口，首屏右侧的招牌商品
+ * 又承担了「这里卖什么」的说明，首页再铺一层四个分类卡只会把页面拉长、把商品
+ * 推到第二屏之后。分类页本身不变（/categories 仍用 CategoriesSection 的索引变体）。
+ */
 import HeroSection from '@/components/HeroSection.vue'
-import CategoriesSection from '@/components/CategoriesSection.vue'
 import HotProductsSection from '@/components/HotProductsSection.vue'
 import HotToolsSection from '@/components/HotToolsSection.vue'
 
 const handleShopClick = () => {
-  const categoriesSection = document.querySelector('.categories-section')
-  if (categoriesSection) {
-    categoriesSection.scrollIntoView({ behavior: 'smooth' })
+  const productsSection = document.querySelector('#hot-products-section')
+  if (productsSection) {
+    productsSection.scrollIntoView({ behavior: 'smooth' })
   }
 }
 </script>

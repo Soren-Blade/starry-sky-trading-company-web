@@ -9,6 +9,33 @@
 
 ---
 
+## [4.37.0] — 2026-12-03
+
+主页第四次改版：首屏右栏改成「展台 + 缩略图换页器」、星野真的动起来、首页移除分类区、手机端首屏与所有区块头重排、手机端商品标题收成一行。
+
+### 新增
+
+- `HeroSection.vue`：首屏右栏重做为**展台**（`.hero-stage`）—— `.hero-stage-head`（`Picked for you · 本期招牌` + `01 / 03` 等宽计数）、`.hero-stage-body`（左 4/5 竖幅主图 `.hero-stage-frame`，右一列 `.hero-stage-thumb` 缩略图换页器）、`.hero-stage-foot`（`.hero-stage-dots` 小圆点 + `看全部商品 ›`）。主图与缩略图都是真实 `<button>`，主图整块可点直达详情，缩略图带 `aria-label` / `aria-current`。
+- `HeroSection.vue`：展台**自动轮播**（`ROTATE_MS = 7000`），四条停止条件 —— 悬停、键盘聚焦（`focusin/focusout`）、`document.hidden`、`prefers-reduced-motion: reduce`；手选一张后重新计时（`select()` 里重开定时器），避免刚点的这张 1s 后又被换走。
+- `HeroSection.vue`：展台骨架 `.hero-stage--skeleton`（大图 + 三枚缩略图同形），只在 `shopStore.loading` 时出现；加载失败时不显示，不留永远不消失的灰块。
+- `HeroSection.vue`：星野四层动态 —— 近层点阵 120px 网格 / `sky-drift 52s`（≈2.3px/s）、远层 300px / `sky-drift-reverse 96s`、闪烁层 240px / `sky-twinkle 7s`、辉光 18s，另加两枚流星（`sky-meteor 14s` / `23s`，`translate3d + rotate` 斜掠上半屏）。全部只动 `transform` / `opacity`。
+
+### 变更
+
+- `pages/Home.vue`：**移除 `CategoriesSection`** —— 导航栏「商品分类」已是常驻一级入口，分类区在首页只是把商品推得更远；`立即购物` / `了解更多` 的滚动目标由 `.categories-section` 改为 `#hot-products-section`。
+- `HotProductsSection.vue`：根节点补 `id="hot-products-section"`，作为首屏 CTA 的滚动落点。
+- `HeroSection.vue`：手机端（≤767）整套重排 —— `.hero-content { display: contents }` 让文字块不再是盒子，子项直接参与首屏 flex 排布，用 `order` 表达移动端顺序：**标题 → 展台 → 导语 → CTA → 承诺**；`min-height` 改为 `calc(100svh - var(--navbar-height) - var(--bottom-nav-height))`（扣掉底部固定导航，最后一行不再被压在导航条下）；展台在手机上竖排（主图 16/10 + 三枚 44px 缩略图并排）；隐藏 `.hero-stage-foot`（缩略图本身就是页码）；三条承诺压成一行 11px 文字（去掉胶囊与竖线）。
+- `assets/styles/global.css`：手机端 `.section-header` 由居中三行改为**左对齐两行栅格** —— 第一行「图标 + 标题」与右侧「查看全部 ›」同基线，第二行说明单行省略；`margin-bottom` 由 `19.2px` 收到 `16px`。390 实测区块头 **100 → 50px**。
+- `ProductCard.vue`：≤767 商品标题收成一行 —— `-webkit-line-clamp: 1` + `min-height: 1.5em`（EC 基线是两行 `min-height`，只改 clamp 不改 min-height 位置仍是两行）；360 下卡片高 275 → 245。
+
+### 测试
+
+- `npm run lint` 干净；`npm test` **1318 pass / 0 fail**；`npm run build` ✓（TMPDIR/TEMP/TMP 指向 `.dsh/verify-scratch/tmp`）。
+- 7 档视口实测（320–1920）：1440 页高 **3277 → 2885**、390 页高 **3879 → 3163**，`overflowX` 全 0，卡片内部无溢出；手机端区块头 100 → 50、商品卡 275 → 245、商品标题 `clamp 1`。
+- 交互实测（playwright）：缩略图换页 01 → 03、主图直达 `/product/7`、`立即购物` / `了解更多` 都滚到 `#hot-products-section`（scrollY 900）、`/categories` 索引仍渲染 4 行。
+- 动效实测：`.hero-sky-stars` 3s 内位移 `-14.8 → -21.8px`（≈2.3px/s），`.hero-sky-twinkle` opacity `0.38 → 0.89`，流星 opacity 峰值 0.81。
+- 暗色实测：body `rgb(11,14,20)`、当前缩略图描边 `rgb(165,174,255)`、主图名称 `rgb(232,235,242)`。
+
 ## [4.36.0] — 2026-12-02
 
 主页第三次改版：分类图标从数据根治、分类卡改左右结构、首屏吃满一屏并换成「本期招牌」货架、品牌徽标进导航栏、背景加星野动效。

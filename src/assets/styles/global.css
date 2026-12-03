@@ -1407,21 +1407,60 @@ button.u-tag:focus-visible {
     max-width: none;
   }
 
+  /*
+   * 手机端区块头（4.37.0）：原来是居中三行（标题 / 说明 / 查看全部），在 390 宽上
+   * 要吃掉 ≈96px —— 首屏以下每滚一次都先付一笔「标题税」。手机改成左对齐两行：
+   *
+   *   第一行：图标 + 标题（18px）           「查看全部 ›」贴右同基线
+   *   第二行：说明一行，超出省略
+   *
+   * 说明只留一行是刻意的：它在手机上回答「这个区块是什么」，
+   * 不是要逐字读的段落；完整说明在对应的列表页里。
+   */
   .section-header {
-    margin-bottom: calc(var(--section-gap) * 0.5 * var(--mobile-section-scale));
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--ec-space-3);
+    row-gap: calc(var(--space-unit) * 0.5);
+    margin-bottom: var(--ec-space-4);
+    text-align: left;
   }
 
-  /*
-   * 移动端区块标题 = 20 × 0.9 = 18px。
-   *
-   * 这里曾是 20 × --mobile-title-scale(0.7) = 14px —— 正好等于卡片标题
-   * （分类名 14 / 商品名 14），于是「商品分类」「热门商品」在手机上读起来
-   * 只是又一个卡片标签，区块层级整层消失。标题缩放不能和卡片同级一起缩：
-   * 卡片标题靠**行数**省空间，区块标题靠**字号**分层次，两者不能共用一个系数。
-   */
-  .section-title,
+  .section-title {
+    grid-column: 1;
+    justify-content: flex-start;
+    gap: calc(var(--space-unit) * 0.75);
+    margin-bottom: 0;
+    font-size: calc(var(--ec-h2-size) * 0.9);
+  }
+
   .title-icon {
     font-size: calc(var(--ec-h2-size) * 0.9);
+  }
+
+  .section-description {
+    grid-column: 1 / -1;
+    max-width: none;
+    margin: 0;
+    font-size: var(--ec-caption-size);
+    line-height: 1.5;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .section-action {
+    grid-column: 2;
+    grid-row: 1;
+    justify-content: flex-end;
+    margin-top: 0;
+  }
+
+  .section-action-link {
+    gap: calc(var(--space-unit) * 0.25);
+    padding: calc(var(--space-unit) * 0.25) 0;
+    font-size: var(--ec-caption-size);
   }
 
   /* 事务页：区块留白 ×0.6、两侧内边距 ×0.8、标题 ×0.7、正文 ×0.95、
