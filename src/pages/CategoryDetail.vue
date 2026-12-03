@@ -29,13 +29,12 @@
       <ul class="children-list">
         <li v-for="child in children" :key="child.id">
           <router-link :to="`/category/${child.id}`" class="children-item">
-            <!-- 分类图标来自数据库（icon_url 里存的是 emoji）：先映射成线性图标，
-                 映射不到才原样显示 —— 运营随时可能录一个表里没有的 emoji，
-                 不能因为不认识就渲染成空白；icon_url 为空时用中性占位兜底 -->
+            <!-- 分类图标来自数据库的 `icon_url`（4.36.0 起是图标标识，历史值是 emoji）：
+                 `resolveCategoryIcon` 负责三级解析，解析不到就给中性占位 ——
+                 绝不把 `icon_url` 原样当文本渲染，否则 `shirt` 这种标识会直接显示在页面上 -->
             <span class="children-icon" aria-hidden="true">
               <AppIcon v-if="childIconName(child)" :name="childIconName(child)" />
-              <AppIcon v-else-if="!child.icon_url" name="layout-grid" />
-              <template v-else>{{ child.icon_url }}</template>
+              <AppIcon v-else name="layout-grid" />
             </span>
             <span class="children-name">{{ child.category_name }}</span>
             <span class="children-arrow" aria-hidden="true">→</span>
@@ -98,7 +97,7 @@ import PageBreadcrumb from '@/components/PageBreadcrumb.vue'
 import { useShopStore } from '@/stores/shop'
 import { useProductActions } from '@/hooks/useProductActions'
 import { resolveCategoryProducts } from '@/utils/categoryProducts.js'
-import { emojiToIconName } from '@/utils/iconSet.js'
+import { resolveCategoryIcon } from '@/utils/iconSet.js'
 import { CATEGORY_PAGE, PAGES, PRODUCT_GRID } from '@/constants/index.js'
 
 const route = useRoute()
@@ -156,10 +155,11 @@ const children = computed(() => {
 /**
  * 子分类的图标名。
  *
- * 数据库里存的是 emoji（`icon_url`），这里映射成线性图标名；
- * 映射不到返回空串，调用方回退成原样显示那个 emoji。
+ * `icon_url` 现在存的是**图标标识**（`globe` / `shirt` / `sofa` …，4.36.0 起的口径），
+ * `resolveCategoryIcon` 会先把它当图标名、再退到 slug / 中文名 / 历史 emoji，
+ * 所以这里不要再直接把 `icon_url` 渲染成文本 —— 那会把 `shirt` 这样的词画在页面上。
  */
-const childIconName = (child) => emojiToIconName(child?.icon_url)
+const childIconName = (child) => resolveCategoryIcon(child)
 
 /**
  * 取某个分类自己的商品。

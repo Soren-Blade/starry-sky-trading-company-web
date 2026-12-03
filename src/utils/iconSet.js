@@ -654,7 +654,28 @@ export const CATEGORY_ICON_FALLBACKS = [
 ]
 
 /**
+ * 判断一个值是不是 iconSet 里真的存在的图标名。
+ *
+ * 用 `lookup` 而不是 `ICONS[name]`：`icon_url` 来自数据库，普通下标会让
+ * `'toString'` / `'constructor'` 这类值顺着原型链取到函数，随后被当成图标名
+ * 传进 AppIcon（渲染成空 svg，不报错）。
+ */
+export function isIconName(value) {
+    if (typeof value !== 'string') return false
+    return Boolean(lookup(ICONS, value.trim(), null))
+}
+
+/**
  * 给一个分类解析图标名（不保证全列表唯一，唯一性由 `assignCategoryIcons` 负责）。
+ *
+ * 优先级（4.36.0 起改口径，见 docs/migrations/2026-12-02-category-icon-tokens.sql）：
+ *   1. `icon_url` 本身就是图标名 —— 后台现在存的是 `globe` / `shirt` / `sofa`，
+ *      这是**唯一不会撞车**的一层：运营想给哪个分类哪枚图标，就写哪个名字。
+ *   2. slug 语义规则 → 3. 中文名语义规则 —— 兼容还没迁移的旧行（存的是 emoji）。
+ *   4. emoji 映射 —— 只对老数据生效，例如历史录入的 🎬 / 🔑。
+ *   5. 空串，交给 `assignCategoryIcons` 从兜底池里取。
+ *
+ * 语义规则排在 emoji 前面是有原因的：三行都录成 💬 时，只能靠名字把它们分开。
  *
  * @param {{ slug?: string, category_slug?: string, category_name?: string, name?: string, icon_url?: string }} category
  * @returns {string} 图标名；解析不出来返回空串（调用方回退占位）
@@ -662,7 +683,9 @@ export const CATEGORY_ICON_FALLBACKS = [
 export function resolveCategoryIcon(category) {
     const slug = String(category?.slug || category?.category_slug || '').trim()
     const name = String(category?.category_name || category?.name || '').trim()
-    const emoji = typeof category?.icon_url === 'string' ? category.icon_url.trim() : ''
+    const raw = typeof category?.icon_url === 'string' ? category.icon_url.trim() : ''
+
+    if (isIconName(raw)) return raw
 
     for (const rule of CATEGORY_ICON_RULES) {
         if (slug && rule.match.test(slug)) return rule.icon
@@ -671,17 +694,16 @@ export function resolveCategoryIcon(category) {
         if (name && rule.match.test(name)) return rule.icon
     }
 
-    // emoji 是最后一层：三项分类都录成 💬 时，上面的语义规则已经先把它们分开了；
-    // 走到这里说明名称与 slug 都不认识，只能信任运营录的那个 emoji。
-    return emojiToIconName(emoji)
+    return emojiToIconName(raw)
 }
 
 /**
- * 批量分配分类图标，保证**同一次渲染里不出现两枚相同的图标**。
+ * 批量分配分类图标，保证**每个分类都能拿到一枚图标**。
  *
- * 语义规则可能让两个分类命中同一枚图标（例如「数码家电」与「数码配件」），
- * 兜底池也可能被同一个序号算重。撞了就顺延到池里下一个没被占用的图标；
- * 池用尽时退回该分类自己的解析结果（宁可重复，也不要空图标）。
+ * 4.36.0 起唯一性的口径收窄了：后台把图标名直接写进 `icon_url`，同名是
+ * 运营的**明确意图**（「服装服饰」与「男士服装」都该是 shirt），这里不能
+ * 自作主张把它改成别的图标。只有**没解析出图标**的分类才会从兜底池里按
+ * 序号取一枚、并跳过同一次渲染里已经用过的，避免兜底项之间撞车。
  *
  * @param {Array<object>} categories
  * @returns {Map<number|string, string>} id → 图标名
@@ -691,12 +713,12 @@ export function assignCategoryIcons(categories) {
     const result = new Map()
 
     ;(Array.isArray(categories) ? categories : []).forEach((category, index) => {
-        const preferred = resolveCategoryIcon(category)
-        let icon = preferred || CATEGORY_ICON_FALLBACKS[index % CATEGORY_ICON_FALLBACKS.length]
+        let icon = resolveCategoryIcon(category)
 
-        if (used.has(icon)) {
-            const alternative = CATEGORY_ICON_FALLBACKS.find((name) => !used.has(name))
-            icon = alternative || preferred || CATEGORY_ICON_FALLBACKS[0]
+        if (!icon) {
+            icon =
+                CATEGORY_ICON_FALLBACKS.find((name) => !used.has(name)) ||
+                CATEGORY_ICON_FALLBACKS[index % CATEGORY_ICON_FALLBACKS.length]
         }
 
         used.add(icon)

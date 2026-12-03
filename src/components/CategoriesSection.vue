@@ -151,11 +151,24 @@ const handleCategoryClick = (category) => {
   padding: calc(var(--section-gap) * 0.2) 0 calc(var(--section-gap) * 0.6);
 }
 
-/* ── grid 变体（主页）：卡片网格 ─────────────────────────────── */
+/* ── grid 变体（主页）：左右结构的宽卡 ─────────────────────────
+ *
+ * 4.36.0 的改版动因：旧的竖排小卡把「图标 / 名称 / 说明 / 浏览 →」四行堆进
+ * 270px 宽的卡里，说明一旦换行，同一行的四张卡都被撑到 213px（高的那张决定
+ * 整行），于是卡片下半截全是空白；手机上又降级成一列大卡。
+ *
+ * 现在改成「图标在左、名称与一行说明在右、右端一个 ›」的横向宽卡，2 列排布：
+ *   - 说明恒为**一行**（`text-overflow: ellipsis`），卡高由图标块决定，
+ *     四张卡高度稳定在 ~96px，不再被谁的文案撑高；
+ *   - 图标块与文字是左右两段，视线落在图标上就能认出品类，文字只是补语；
+ *   - 右侧 › 圈钮是整卡的入口指示，替代原来那句「浏览 →」；
+ *   - 2 列 × 2 行把四个去向压进 ~200px，比原来 4 列 × 1 行的 213px 更矮，
+ *     且每张卡的可用文字宽度从 270→540px，说明真的读得完了。
+ */
 
 .categories-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--grid-gap);
 }
 
@@ -163,11 +176,18 @@ const handleCategoryClick = (category) => {
   display: flex;
 }
 
-/* 卡片本身是 <button>：只补共享类没覆盖到的排版（左对齐、不换行时的截断） */
+/* 卡片本身是 <button>：内部用 grid-area 排版，不改 DOM 结构 */
 .category-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'visual name go'
+    'visual desc go';
+  align-items: center;
+  column-gap: calc(var(--space-unit) * 2);
+  row-gap: calc(var(--space-unit) * 0.25);
   width: 100%;
-  align-items: flex-start;
-  gap: calc(var(--space-unit) * 1.5);
+  padding: calc(var(--space-unit) * 2) calc(var(--space-unit) * 2.5);
   text-align: left;
   cursor: pointer;
 }
@@ -177,12 +197,14 @@ const handleCategoryClick = (category) => {
   position: relative;
   display: grid;
   place-items: center;
-  width: calc(var(--space-unit) * 7);
-  height: calc(var(--space-unit) * 7);
+  width: calc(var(--space-unit) * 6.5);
+  height: calc(var(--space-unit) * 6.5);
   overflow: hidden;
   background: var(--bg-surface-2);
   border: var(--stroke-width) solid var(--border);
   border-radius: var(--radius-media);
+  grid-area: visual;
+  transition: background-color var(--transition-interactive), border-color var(--transition-interactive);
 }
 
 .category-tint {
@@ -197,11 +219,12 @@ const handleCategoryClick = (category) => {
   position: relative;
   /* 线性图标取强调色，跟随主题；emoji 回退时 color 对它无效（这正是要淘汰 emoji 的原因） */
   color: var(--accent);
-  font-size: var(--fs-h2);
+  font-size: var(--fs-h3);
   line-height: 1;
 }
 
 .category-name {
+  grid-area: name;
   font-family: var(--font-display);
   font-size: var(--card-title-size);
   font-weight: var(--fw-heading);
@@ -210,37 +233,50 @@ const handleCategoryClick = (category) => {
   color: var(--text-primary);
 }
 
+/* 说明恒一行：换行会把同一行的其他卡片一起撑高，这是上一版 213px 的根因 */
 .category-description {
+  grid-area: desc;
+  overflow: hidden;
   font-size: var(--fs-sm);
   line-height: var(--leading-body);
   color: var(--text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-/* 「浏览 →」：字号取标签档，颜色取强调色 */
+/* 「浏览 →」只服务索引版；主页卡片用右端的 › 圈钮表达同一件事 */
 .category-more {
-  display: inline-flex;
-  align-items: center;
-  gap: calc(var(--space-unit) * 0.5);
-  margin-top: auto;
-  padding-top: var(--space-unit);
-  font-size: var(--tag-font-size);
-  font-weight: var(--fw-label);
-  letter-spacing: var(--tracking-label);
-  text-transform: var(--label-transform);
+  display: none;
+}
+
+/* 右端的入口圈钮：28px 圆 + 强调色描边，hover/聚焦时整块变实心 */
+.category-go {
+  grid-area: go;
+  display: grid;
+  place-items: center;
+  width: calc(var(--space-unit) * 3.5);
+  height: calc(var(--space-unit) * 3.5);
+  flex: none;
+  font-size: var(--fs-body);
   color: var(--accent);
+  background: var(--bg-surface-2);
+  border: var(--stroke-width) solid var(--border);
+  border-radius: var(--radius-pill);
+  transition: background-color var(--transition-interactive), border-color var(--transition-interactive),
+    transform var(--transition-interactive);
 }
 
-.category-more span:last-child {
-  transition: transform var(--transition-interactive);
-}
-
-.category-card:hover .category-more span:last-child {
+.category-card:hover .category-go,
+.category-card:focus-visible .category-go {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--text-on-accent);
   transform: translateX(calc(var(--space-unit) * 0.25));
 }
 
-/* 右上角的「进入」指示：桌面端由「浏览 →」承担，这里默认不占位 */
-.category-go {
-  display: none;
+.category-card:hover .category-visual,
+.category-card:focus-visible .category-visual {
+  border-color: var(--accent);
 }
 
 .categories-empty {
@@ -258,7 +294,7 @@ const handleCategoryClick = (category) => {
 .categories-cell-skeleton {
   display: block;
   width: 100%;
-  min-height: calc(var(--space-unit) * 18);
+  min-height: calc(var(--space-unit) * 9);
 }
 
 /* 索引版是行式面板，骨架跟着变矮，否则四行骨架会把区块撑得比真实内容高得多 */
@@ -347,10 +383,28 @@ const handleCategoryClick = (category) => {
   white-space: nowrap;
 }
 
+/* 索引版保留「浏览 →」文字出口：它是一行一条的索引，右下角有文字比圈钮更像目录 */
 .category-row .category-more {
   grid-area: more;
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--space-unit) * 0.5);
   margin-top: 0;
   padding-top: 0;
+  font-size: var(--tag-font-size);
+  font-weight: var(--fw-label);
+  letter-spacing: var(--tracking-label);
+  text-transform: var(--label-transform);
+  color: var(--accent);
+}
+
+.category-row .category-more span:last-child {
+  transition: transform var(--transition-interactive);
+}
+
+/* 索引版没有圈钮的位置：四段栅格里已经用「浏览 →」收尾 */
+.category-index .category-go {
+  display: none;
 }
 
 .category-row:hover .category-name,
@@ -369,15 +423,22 @@ const handleCategoryClick = (category) => {
 }
 
 /* ── 响应式：断点统一 1199 / 991 / 767 / 575 ────────────────── */
+
+/* 1199 起内容宽不足 1152：两列宽卡各分到 ~450px，仍宽松，保持 2 列 */
 @media (max-width: 1199px) {
   .categories-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .category-card {
+    column-gap: calc(var(--space-unit) * 1.5);
   }
 }
 
+/* 991 起单列：宽卡在 ~700px 宽下只剩两段文字，2 列会把说明压到 20 字以内 */
 @media (max-width: 991px) {
   .categories-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -418,29 +479,23 @@ const handleCategoryClick = (category) => {
 }
 
 /*
- * 手机端：分类改成 2 列「小海报」瓦片。
+ * 手机端：宽卡继续左右结构，只是收一档尺寸。
  *
- * 桌面版是横向长卡（图标｜名称｜说明｜浏览 →），到手机上照搬会变成一列大卡：
- * 四张卡就是 600px，而卡里只有一枚图标加两个词 —— 分类是**入口**不是内容。
- *
- * 这里换成「图标在上、名称与两行说明在下、右上角一个 ›」的竖版瓦片：
- *   - 2 列 × 2 行把四个去向压进 320px，一屏能看全，扫读成本从「滚 4 次」降到「看 2 行」；
- *   - 说明文字恢复显示（桌面版被隐藏是因为长卡里它挤掉入口感；竖版里它是「这块里有啥」的
- *     唯一线索，两行截断后只占 32px）；
- *   - 「浏览 →」在竖版里换成右上角的 ›：同一动作在窄瓦片里用角标表达，比多一行文字更省空间。
+ * 上一版手机是「2 列竖版小海报」，图标在上、文字在下 —— 在 390px 宽下每张瓦片
+ * 只有 170px，说明会被挤成两行再截断，四个入口读起来像四张小广告。
+ * 现在改成单列宽卡（图标 44｜名称 + 一行说明｜›），一屏能放下 4 条：
+ * 左图标给识别、右侧一行给上下文，说明仍然单行省略。
  */
 @media (max-width: 575px) {
   .categories-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--ec-space-3);
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ec-space-2);
   }
 
   .category-card {
-    position: relative;
-    min-height: calc(var(--space-unit) * 18);
-    gap: var(--ec-space-2);
-    padding: calc(var(--space-unit) * 1.75) calc(var(--space-unit) * 1.75) var(--ec-space-3);
-    /* 瓦片是一整块可点区域：hover 的位移在手机上不可见，改成「按下变浅」的反馈 */
+    column-gap: calc(var(--space-unit) * 1.5);
+    padding: calc(var(--space-unit) * 1.5) calc(var(--space-unit) * 1.75);
+    /* 卡片是一整块可点区域：hover 的位移在手机上不可见，改成「按下变浅」的反馈 */
     transition: background-color var(--transition-interactive);
   }
 
@@ -449,13 +504,12 @@ const handleCategoryClick = (category) => {
   }
 
   .category-visual {
-    width: calc(var(--space-unit) * 6.5);
-    height: calc(var(--space-unit) * 6.5);
-    border-radius: var(--radius-media);
+    width: calc(var(--space-unit) * 5.5);
+    height: calc(var(--space-unit) * 5.5);
   }
 
   .category-icon {
-    font-size: var(--fs-h3);
+    font-size: var(--fs-body);
   }
 
   .category-name {
@@ -463,36 +517,18 @@ const handleCategoryClick = (category) => {
     line-height: var(--leading-title);
   }
 
-  /* 两行截断：手机上一行说明常常断在「、」后面，两行才读得出品类边界 */
   .category-description {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
     font-size: var(--ec-caption-size);
-    line-height: 1.5;
-  }
-
-  .category-more {
-    display: none;
+    line-height: var(--ec-caption-lh);
   }
 
   .category-go {
-    position: absolute;
-    top: calc(var(--space-unit) * 1.75);
-    right: calc(var(--space-unit) * 1.75);
-    display: grid;
-    place-items: center;
-    width: calc(var(--space-unit) * 2.5);
-    height: calc(var(--space-unit) * 2.5);
-    font-size: var(--fs-body);
-    color: var(--accent);
-    background: var(--bg-surface-2);
-    border-radius: var(--radius-pill);
+    width: calc(var(--space-unit) * 3);
+    height: calc(var(--space-unit) * 3);
   }
 
   .categories-cell-skeleton {
-    min-height: calc(var(--space-unit) * 18);
+    min-height: calc(var(--space-unit) * 9);
   }
 }
 </style>

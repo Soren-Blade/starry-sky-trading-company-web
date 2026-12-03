@@ -28,6 +28,8 @@ export default {
       { text: 'Fast delivery' },
       { text: 'Secure payment' },
     ],
+    picksEyebrow: 'Picked for you',
+    picksAction: 'See all products',
   },
   sections: {
     categories: {

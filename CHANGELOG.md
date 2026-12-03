@@ -9,6 +9,42 @@
 
 ---
 
+## [4.36.0] — 2026-12-02
+
+主页第三次改版：分类图标从数据根治、分类卡改左右结构、首屏吃满一屏并换成「本期招牌」货架、品牌徽标进导航栏、背景加星野动效。
+
+### 新增
+
+- `Navbar.vue`：`.logo-icon` 内由 `AppIcon name="star"` 换成 `<img class="logo-mark" src="/favicon.ico">`（24×24、`alt=""`、`decoding="async"`）。手机端（≤575）放大到 `--nav-logo-height × 1.25` 并补一圈 `--bg-surface` 托盘 + `--border` 描边。
+- `HeroSection.vue`：首屏右栏重做为「本期招牌」货架 —— `ul.hero-shelf` 一大两小（`.hero-shelf-item--lead` 跨两列），每张是 `<button class="hero-pick">`，含 `.hero-pick-cover`（SmartImage + `01/02/03` 编号）+ `.hero-pick-body`（名称 + 三段式价格），整块可点直达商品详情；末尾 `.hero-visual-more` → `/hot`。数据取 `shopInfo.slice(0, 3)`。
+- `HeroSection.vue`：背景「星野」层 `.hero-sky`（`aria-hidden`）—— 两层纯 CSS radial-gradient 点阵（160px / 320px 网格，130s / 190s 反向漂移）+ 一层 `--accent` 15% 辉光（`sky-pulse 16s`）。只动 `transform` / `opacity`，`prefers-reduced-motion: reduce` 下全部静止。
+- `HeroSection.vue`：会员速览从右栏面板移到标题下方的一行胶囊（`.hero-members`），契约判断不变（`hasBenefits` + `!== undefined`）。
+- `constants/content.js` 的 `HERO` 新增 `picksEyebrow: 'Picked for you · 本期招牌'`、`picksAction: '看全部商品'`；`i18n/locales/en-US/common.js` 的 `hero` 段同步。
+- `utils/iconSet.js`：新增 `isIconName(value)`（`lookup` 判断，避免原型链命中）；`resolveCategoryIcon` 改为「图标名优先 → slug 规则 → 中文名规则 → emoji → 空」；`assignCategoryIcons` 收窄唯一性口径（已解析出的同名图标照用，只有解析失败的才从兜底池取未占用项）。
+- server：`docs/migrations/2026-12-02-category-icon-tokens.sql`（12 行 `icon_url` 改为图标名 + 列注释）；`admin/domains.js` 的 `product_categories` 域新增 `labels.icon_url` 与 `patterns.icon_url`（只接受图标名或单个 emoji，拒绝 URL 与整句）。
+
+### 变更
+
+- `variables.css`：`--fs-hero` `clamp(34px, 2.4vw + 18px, 60px)` → `clamp(40px, 3.2vw + 27px, 84px)`（实测 1920/1440/1024/768/390 = 84 / 73.1 / 59.8 / 46.3 / 40）。
+- `HeroSection.vue`：`min-height` 由 `clamp(500px, 70vh, 740px)` 改为 `calc(100svh - var(--navbar-height))`（单列与移动端同口径）—— 首屏重新铺满一屏，分类区回到折线之下，由右侧货架承担「这里卖什么」。
+- `CategoriesSection.vue`：卡片改**左右结构** —— `.category-card` 用 `grid-template-areas: 'visual name go' 'visual desc go'`，图标 52px 在左、名称 + 描述在右、`›` 圆钮（`.category-go`，28px，hover 变实心）在右；`.category-more`（浏览 →）在栅格变体中隐藏，仅索引变体（`.category-row`）保留。
+- `CategoriesSection.vue`：描述恒为一行 `overflow: hidden; text-overflow: ellipsis; white-space: nowrap` —— 1440 下四张卡不再被「工具卡密」的两行描述撑到 213px（现约 70px）。
+- `CategoriesSection.vue`：栅格 4 列 → 桌面 2 列宽卡（≤991 单列）；≤575 单列并收尺寸（图标 44、名称 `--fs-h3`、描述 `--ec-caption-size`、圆钮 24）；骨架 `min-height` 18 → 9 个 `--space-unit`。
+- `HeroSection.vue`：≤991 单列时货架由「一大两小」改三张等宽横排；≤575 只留主推一件（`16/10` 封面）。
+- `HeroSection.vue`：封面 `object-fit: cover` + `object-position: center 38%`（方形商品图放进 16/10 框，避免把图底说明文字裁成半截）。
+- `Navbar.vue`：`.logo-icon` 尺寸 `×0.82` → `×0.95`，并加 `border-radius: 50%` + `overflow: hidden`（ICO 自带白底方块，深色主题下裁成圆形徽章）。
+- `CategoryDetail.vue`：子分类图标改用 `resolveCategoryIcon`（图标名优先），并删掉「解析不到就把 `icon_url` 原样当文本渲染」的回退 ——
+  口径改成图标名之后，那条回退会把 `shirt` 这样的标识直接画在页面上。
+
+### 测试
+
+- `npm test` 1318/1318、`npm run lint` 干净、`npm run build` 通过。
+- 6 档视口实测（320 / 390 / 768 / 1024 / 1440 / 1920，Edge headless）：页高 1440 **3080 → 3277**、390 **3539 → 3879**（首屏吃满一屏带来的增长）；首屏 hero 高度 = 视口 − 56px；标题 84 / 73.1 / 46.3 / 59.8 / 40 / 40；分类卡高 213 → **70**（1440），320 下单列 281；`overflowX` 全 0、卡片内部溢出 0。
+- 暗色实测（`localStorage['ec-theme']='dark'`）：body `#0B0E14`、商品卡 `#12161F`、标题 `#E8EBF2`、出口链接 `rgb(165,174,255)`；星野层在深色下读作真实星点。
+- 后台口径实测：迁移后 `GET /class/getCategories` 返回 `globe / shirt / sofa / key`，前端不再依赖 emoji 兜底；`admin/domains.js` 的 `icon_url` 正则拒绝 URL。
+
+---
+
 ---
 
 ## [4.35.0] — 2026-12-02

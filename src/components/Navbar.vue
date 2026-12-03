@@ -9,7 +9,15 @@
         :aria-label="SITE.name"
         @click="handleMenuClick"
       >
-        <span class="logo-icon" aria-hidden="true"><AppIcon name="star" /></span>
+        <!--
+          品牌徽标：用真实的 `/favicon.ico`（256×256，缩到 24 依然清晰），不再用
+          与全站其它位置共用的线性星形图标 —— 4.36.0 起品牌图形只有这一枚，
+          首屏不再重复放大它（首屏右侧改成商品货架）。`alt=""` + 外层 aria-hidden：
+          链接本身已经用 aria-label 播报店名，读屏不该把「图像」再念一遍。
+        -->
+        <span class="logo-icon" aria-hidden="true">
+          <img class="logo-mark" src="/favicon.ico" alt="" width="24" height="24" decoding="async" />
+        </span>
         <span class="logo-text">{{ SITE.name }}</span>
       </router-link>
 
@@ -905,9 +913,22 @@ onUnmounted(() => {
 .logo-icon {
   display: inline-flex;
   align-items: center;
-  font-size: calc(var(--nav-logo-height) * 0.9);
+  /* 徽标是位图（favicon.ico 的 256 版），尺寸直接由 Logo 高度派生：
+     18–26px 之间都清晰，再放大就会看到 ICO 的描边锯齿。
+     圆形容器是给**深色主题**准备的：ICO 自带白底方块，在白底浅色主题里看不见，
+     到深色主题就成一块白方块 —— 收进圆形并裁掉四角，两种主题下都读成「徽章」。 */
+  width: calc(var(--nav-logo-height) * 0.95);
+  height: calc(var(--nav-logo-height) * 0.95);
+  overflow: hidden;
+  border-radius: 50%;
   line-height: 1;
-  color: var(--accent);
+}
+
+.logo-mark {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 .logo-text {
@@ -1742,6 +1763,22 @@ onUnmounted(() => {
 @media (max-width: 575px) {
   .logo-text {
     display: none;
+  }
+
+  /*
+   * 手机端只留徽标（没有字标），20px 的行星在 390 宽的顶栏里会读成一团深色噪点。
+   * 放大到 nav-logo-height × 1.25 并补一圈极淡的托盘：图形有了边界，
+   * 也不用为了「看得清」去改 --nav-logo-height（那是全站 Logo 高度的唯一来源）。
+   */
+  .logo-icon {
+    width: calc(var(--nav-logo-height) * 1.25);
+    height: calc(var(--nav-logo-height) * 1.25);
+    background: var(--bg-surface);
+    box-shadow: 0 0 0 var(--stroke-width) var(--border);
+  }
+
+  .navbar-logo {
+    gap: 0;
   }
 }
 </style>

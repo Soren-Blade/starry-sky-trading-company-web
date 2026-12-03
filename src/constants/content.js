@@ -67,6 +67,9 @@ const HERO_RAW = {
     { icon: 'zap', text: '快速配送' },
     { icon: 'credit-card', text: '安全支付' },
   ],
+  /** 首屏右侧「本期招牌」货架：眉标 + 出口（4.36.0 起右侧放商品，不再放品牌徽标） */
+  picksEyebrow: 'Picked for you · 本期招牌',
+  picksAction: '看全部商品',
 }
 
 /**
