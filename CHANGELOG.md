@@ -9,6 +9,52 @@
 
 ---
 
+## [4.38.0] — 2026-12-03
+
+主页第五次改版：首屏右栏换成「轨道陈列」（旧展台整块删除）、星野修掉闪烁与流星、桌面区块头从三行居中收成两行栅格。
+
+### 新增
+
+- `HeroSection.vue`：首屏右栏整体重做为**轨道陈列**（`.hero-orbit`）—— 商品立在两条极淡椭圆环中心，
+  换页器是环下三个等宽数字节点（`01/02/03`，当前项实心 accent、带 `aria-current`），节点与
+  `看全部商品 ›` 共用一条发丝线；主图整块是 `<button>`，可点直达详情；换页用交叉淡入
+  （`--ec-dur-base` + `--ec-ease-out`，enter `scale(1.015)` / leave `scale(0.99)`，无横向位移）。
+  7s 自动轮播与四条停止条件（悬停 / 键盘聚焦 / `document.hidden` / `prefers-reduced-motion`）沿用 4.37.0。
+- `HeroSection.vue`：陈列骨架 `.hero-orbit--skeleton`（4/5 封面 + 三枚节点同形），仅 `shopStore.loading`
+  时出现，加载失败时不显示。
+
+### 变更
+
+- `HeroSection.vue`：删除 4.37.0 的整套展台 —— 模板 `.hero-stage*`、`.hero-stage-hint` / `-eyebrow` /
+  `-foot` 三条死规则，以及 4.37 的过期设计注释。
+- `HeroSection.vue`：**删除流星整层**（`.hero-sky-meteor` / `-one` / `-two` 三块样式 + DOM 里两枚 `<span>`
+  + `@keyframes sky-meteor`）—— 用户反馈的「突然一个亮线滑下来」就是它。
+- `HeroSection.vue`：星野漂移位移改为**平铺格子的整数倍**（近层 120×120 格子 → `translate3d(-120px, -120px, 0)`；
+  远层 300×300 → `(300px, 300px)`）。原来垂直 −90px 不是 120 的整数倍，每 52s 一轮结束瞬跳 30px，
+  整片星野「闪一下」。
+- `HeroSection.vue`：闪烁与辉光压到噪声级 —— `sky-twinkle` 7s `opacity .35 ↔ .95` → 26s `.42 ↔ .50`；
+  `sky-glow` 18s `.55 ↔ .92` + `scale(1.06)` → 34s `.5 ↔ .62` + `scale(1 → 1.02)`。
+- `assets/styles/global.css`：桌面 `.section-header` 由「三行居中」改为**两行栅格** ——
+  `grid-template-columns: minmax(0, 1fr) auto`，标题左对齐、说明单行省略（`text-overflow: ellipsis`）、
+  出口 `.section-action` 跨两行落在右侧并居中。桌面区块头 **100 → 54px**，与手机端同一条规则。
+- `HeroSection.vue`：`≤991` 单列时 `.hero-inner` 加 `align-content: center`（默认 `stretch` 会把余量
+  摊进行间，读起来像「文字与陈列之间空了一大条」）；环宽收进版心。
+- `HeroSection.vue`：`≤767` 环改成「略宽但更高」的椭圆，不再被屏幕两侧切断。
+- `HeroSection.vue`：`.hero-orbit-cover` 去掉 `max-height`、补 `width: 100%` —— 上一版竖幅被压矮而宽度
+  不跟着收，右侧漏出一条白边。
+
+### 测试
+
+- `npm run lint` 干净；`npm test` **1318 pass / 0 fail**；`npm run build` ✓（TMPDIR/TEMP/TMP 指向
+  `.dsh/verify-scratch/tmp`）。
+- 7 档视口实测（320–1920）：docH 1920 **2973** / 1440 **2793**（4.37 为 2885）/ 1024 3161 / 768 4320 /
+  390 3163 / 360 3084 / 320 3092；`overflowX` 全 0；区块头 54（桌面）/ 50（手机）；
+  首屏标题 84 / 73.08 / 59.77 / 51.58 / 35.1 / 32.4 / 30。
+- 交互实测（playwright）：点第 3 个节点 → 名称与价格切到「纯棉男士T恤 ¥89.00」、`is-active` 为 `03`；
+  主图 → `/product/7`；`看全部商品` → `/hot`；轮播 7s 后 01 → 02，悬停后 7s 保持 02。
+- 暗色实测（`localStorage['ec-theme']='dark'`）：body `rgb(11,14,20)`、卡片 `rgb(18,22,31)`、
+  环 `color(srgb 0.647 0.682 1 / 0.38)`、商品名 `rgb(232,235,242)`。
+
 ## [4.37.0] — 2026-12-03
 
 主页第四次改版：首屏右栏改成「展台 + 缩略图换页器」、星野真的动起来、首页移除分类区、手机端首屏与所有区块头重排、手机端商品标题收成一行。

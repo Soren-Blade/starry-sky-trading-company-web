@@ -1,16 +1,22 @@
 <template>
   <section class="hero">
     <!--
-      背景「星野」层（4.37.0）
+      背景「星野」层（4.38.0 修正）
 
-      为什么还是 CSS 点阵：站点叫「星辰商行」，星野是品牌语义的一部分。4.36.0 的
-      第一版只有两层极慢漂移（130s 走 90px ≈ 0.7px/s），肉眼等于静止 —— 用户直接
-      反馈「没看到动态」。这一版把动态拆成四件事，各自负责一种「活」：
-        1. 近层星点：52s 漂 120px（≈2.3px/s），能看出在走；
-        2. 远层星点：96s 反向，制造视差；
-        3. 闪烁层：更大的稀疏星点，7s / 11s 交替明暗；
-        4. 两枚流星：14s / 23s 一次，只在上半屏掠过 —— 这是「这一屏是活的」的
-           唯一明确信号，太频繁就俗，所以周期远大于一次可见时长。
+      为什么还是 CSS 点阵：站点叫「星辰商行」，星野是品牌语义的一部分。
+
+      4.37.0 的两个 bug 与根因：
+        1. **「动画后会突然一闪」**：`sky-drift` 把平铺纹理位移了 (-120px, -90px)，
+           而格子是 120×120 —— 水平 120 是整数倍（无缝），垂直 90 不是，所以每 52s
+           一轮结束时垂直方向会瞬间跳回 0（跳 30px），整片星野跟着闪一下。
+           **平铺纹理的位移必须是对应格子尺寸的整数倍**，否则永远有接缝跳变。
+        2. **「突然一个亮线滑下来」**：那是流星。一个与内容无关、只能被解释成
+           「装饰」的动效，违反「动效只解释变化，不表演」（总纲 9）。已整层删除。
+      现在的动效只剩「缓慢的视差」与「极小幅度的明暗」，两者都没有可注意的事件：
+        1. 近层星点：52s 漂一格 120×120（左上斜移，无缝循环）；
+        2. 远层星点：96s 反向漂一格 300×300（视差）；
+        3. 闪烁层：26s 明暗 0.40 ↔ 0.58（幅度刻意压在噪声级，不再是「一闪」）；
+        4. 辉光：34s 呼吸 0.50 ↔ 0.62。
       全部只动 transform / opacity，不触发重排；`prefers-reduced-motion` 下全停。
     -->
     <div class="hero-sky" aria-hidden="true">
@@ -18,8 +24,6 @@
       <span class="hero-sky-stars hero-sky-stars--far"></span>
       <span class="hero-sky-twinkle"></span>
       <span class="hero-sky-glow"></span>
-      <span class="hero-sky-meteor hero-sky-meteor--one"></span>
-      <span class="hero-sky-meteor hero-sky-meteor--two"></span>
     </div>
 
     <div class="hero-inner">
@@ -80,100 +84,83 @@
       </div>
 
       <!--
-        右侧「本期招牌」展台（4.37.0 重做）
+        右栏「轨道陈列」（4.38.0 全新设计）
 
-        4.36.0 是「一大两小」的货架：三张卡平铺，读起来像列表的缩略版，而且最上面
-        那张永远占掉大半高度。这一版换成**展台**：左边一张 4/5 的竖幅主图，右边一
-        列缩略图当换页器 —— 同一时刻只有一件商品是主角，另外两件是「可切换的证据」。
-        竖幅比 16/10 更接近商品页的主图比例，也更像橱窗而不是列表。
+        上一版是「主图 + 一列缩略图」，读起来像电商后台的图集控件：缩略图既是导航
+        又要承载商品信息，一块 84px 的方块里挤着封面、编号和描边，信息密度与体量
+        都不成立。这一版换一个构图：
+
+          · 商品**立在轨道中心**，两条极淡的椭圆环从左右两侧切过画面 —— 与品牌
+            徽标（行星 + 光环）同一套视觉语言，记忆点是「被星环抱着的商品」；
+          · 换页器不再是缩略图，而是**轨道上的三个节点**：等宽数字 01/02/03，当前
+            节点落成实心强调色。缩略图的信息（长什么样）由主图承担，节点只回答
+            「第几件」，两者不再互相兼职；
+          · 换页用交叉淡入（280ms），没有横向位移 —— 商品是「显影」而不是「滑过」。
 
         自动轮播 7s 一次，四条停止条件：悬停、键盘聚焦、页面不可见、系统减弱动效。
-        没有进度条动画就没有「还要多久」的焦虑 —— 用 01 / 03 的计数代替。
+        没有进度条就没有「还要多久」的焦虑，进度由节点与等宽计数共同表达。
       -->
       <div
         v-if="picks.length"
-        class="hero-stage u-enter"
+        class="hero-orbit u-enter"
         :style="{ '--i': 2 }"
         @mouseenter="paused = true"
         @mouseleave="paused = false"
         @focusin="paused = true"
         @focusout="paused = false"
       >
-        <div class="hero-stage-head">
-          <p class="hero-stage-eyebrow">{{ HERO.picksEyebrow }}</p>
-          <p class="hero-stage-count">
-            <span class="hero-stage-count-current">{{ formatOrder(activeIndex) }}</span>
-            <span class="hero-stage-count-total">/ {{ formatOrder(picks.length - 1) }}</span>
-          </p>
-        </div>
+        <p class="hero-orbit-eyebrow">{{ HERO.picksEyebrow }}</p>
 
-        <div class="hero-stage-body">
+        <div class="hero-orbit-canvas">
+          <span class="hero-orbit-ring hero-orbit-ring--outer" aria-hidden="true"></span>
+          <span class="hero-orbit-ring hero-orbit-ring--inner" aria-hidden="true"></span>
+
           <button
             type="button"
-            class="hero-stage-frame"
+            class="hero-orbit-frame"
             :aria-label="`查看商品 ${productName(activePick)}`"
             @click="openProduct(activePick)"
           >
-            <span class="hero-stage-cover">
-              <SmartImage
-                :key="activePick.id"
-                :src="activePick.main_image_url || activePick.image"
-                :alt="productName(activePick)"
-                fallback-icon="shopping-bag"
-              />
-            </span>
-
-            <span class="hero-stage-caption">
-              <span class="hero-stage-name">{{ productName(activePick) }}</span>
-              <span class="hero-stage-price">
-                <span class="hero-stage-price-sym">{{ priceOf(activePick).prefix }}</span>
-                <span class="hero-stage-price-int">{{ priceOf(activePick).integer }}</span>
-                <span v-if="priceOf(activePick).decimals" class="hero-stage-price-dec">
-                  .{{ priceOf(activePick).decimals }}
-                </span>
+            <Transition name="hero-orbit-swap" mode="out-in">
+              <span :key="activePick.id" class="hero-orbit-cover">
+                <SmartImage
+                  :src="activePick.main_image_url || activePick.image"
+                  :alt="productName(activePick)"
+                  fallback-icon="shopping-bag"
+                />
               </span>
-            </span>
-
-            <span class="hero-stage-hint" aria-hidden="true">
-              查看商品
-              <AppIcon name="chevron-right" />
-            </span>
+            </Transition>
           </button>
+        </div>
 
-          <ol class="hero-stage-rail">
-            <li v-for="(product, index) in picks" :key="product.id" class="hero-stage-rail-item">
+        <div class="hero-orbit-meta">
+          <span class="hero-orbit-name">{{ productName(activePick) }}</span>
+          <span class="hero-orbit-price">
+            <span class="hero-orbit-price-sym">{{ priceOf(activePick).prefix }}</span>
+            <span class="hero-orbit-price-int">{{ priceOf(activePick).integer }}</span>
+            <span v-if="priceOf(activePick).decimals" class="hero-orbit-price-dec">
+              .{{ priceOf(activePick).decimals }}
+            </span>
+          </span>
+        </div>
+
+        <div class="hero-orbit-nav">
+          <ol class="hero-orbit-nodes">
+            <li v-for="(product, index) in picks" :key="product.id">
               <button
                 type="button"
-                class="hero-stage-thumb"
+                class="hero-orbit-node"
                 :class="{ 'is-active': index === activeIndex }"
                 :aria-label="`切换到第 ${index + 1} 件招牌商品：${productName(product)}`"
                 :aria-current="index === activeIndex ? 'true' : undefined"
                 @click="select(index)"
               >
-                <span class="hero-stage-thumb-cover">
-                  <SmartImage
-                    :src="product.main_image_url || product.image"
-                    alt=""
-                    fallback-icon="shopping-bag"
-                  />
-                </span>
-                <span class="hero-stage-thumb-index">{{ formatOrder(index) }}</span>
+                {{ formatOrder(index) }}
               </button>
             </li>
           </ol>
-        </div>
 
-        <div class="hero-stage-foot">
-          <ol class="hero-stage-dots" aria-hidden="true">
-            <li
-              v-for="(product, index) in picks"
-              :key="product.id"
-              class="hero-stage-dot"
-              :class="{ 'is-active': index === activeIndex }"
-            ></li>
-          </ol>
-
-          <router-link class="hero-stage-more" to="/hot">
+          <router-link class="hero-orbit-more" to="/hot">
             {{ HERO.picksAction }}
             <AppIcon name="chevron-right" />
           </router-link>
@@ -182,20 +169,20 @@
 
       <!--
         数据未到时的占位：商品接口慢于首帧时右侧会空出一大块，看起来像首屏做坏了。
-        用一个与展台同结构的骨架撑住版面；只在「确实在加载」时出现 —— 加载失败
+        用一个与轨道陈列同结构的骨架撑住版面；只在「确实在加载」时出现 —— 加载失败
         （error）时宁可不显示，也不要留一个永远不消失的灰块。
       -->
-      <div v-else-if="shopLoading" class="hero-stage hero-stage--skeleton" aria-hidden="true">
-        <div class="hero-stage-head">
-          <p class="hero-stage-eyebrow">{{ HERO.picksEyebrow }}</p>
+      <div v-else-if="shopLoading" class="hero-orbit hero-orbit--skeleton" aria-hidden="true">
+        <p class="hero-orbit-eyebrow">{{ HERO.picksEyebrow }}</p>
+
+        <div class="hero-orbit-canvas">
+          <span class="hero-orbit-skeleton-cover u-skeleton"></span>
         </div>
 
-        <div class="hero-stage-body">
-          <span class="hero-stage-skeleton-cover u-skeleton"></span>
-
-          <ol class="hero-stage-rail">
-            <li v-for="index in 3" :key="index" class="hero-stage-rail-item">
-              <span class="hero-stage-skeleton-thumb u-skeleton"></span>
+        <div class="hero-orbit-nav">
+          <ol class="hero-orbit-nodes">
+            <li v-for="index in 3" :key="index">
+              <span class="hero-orbit-skeleton-node u-skeleton"></span>
             </li>
           </ol>
         </div>
@@ -206,17 +193,18 @@
 
 <script setup>
 /**
- * 首页首屏（4.37.0）
+ * 首页首屏（4.38.0）
  *
- * 这一版只做三件事，其余沿用 4.36.0 的结论：
+ * 这一版只动右侧与背景，左侧文案、会员速览与手机端 order 重排都沿用前几轮的结论：
  *
- *  1. **右侧换成展台**：一大（竖幅 4/5）+ 一列缩略图换页器，同一时刻只有一件商品
- *     是主角。自动轮播 7s，悬停 / 聚焦 / 页面不可见 / 减弱动效时停。
- *  2. **星野真的动起来**：两层漂移（52s / 96s 反向）+ 一层闪烁 + 两枚流星，
- *     全部 transform / opacity。
- *  3. **手机端整套重排**：`.hero-content { display: contents }` 让文字块直接成为
- *     首屏栅格的子项，于是「标题 → 展台 → 导语 → CTA」这种移动端顺序可以只靠
- *     `order` 表达，不用复制一份模板。
+ *  1. **右栏换成「轨道陈列」**：商品立在两条极淡的椭圆环中心，换页器是环上的三个
+ *     等宽数字节点（不再是缩略图）。自动轮播 7s，悬停 / 聚焦 / 页面不可见 /
+ *     减弱动效时停。
+ *  2. **星野修掉两处「故障感」**：平铺纹理的位移改成格子尺寸的整数倍（原来垂直
+ *     90px 对 120px 格子，一轮结束时跳 30px，看起来就是「突然一闪」）；流星整层
+ *     删除 —— 一个与内容无关、只能被读成装饰的动效，不如没有。
+ *  3. **手机端顺序不变**：`.hero-content { display: contents }` 让文字块直接成为
+ *     首屏栅格的子项，「标题 → 陈列 → 导语 → CTA → 承诺」只靠 `order` 表达。
  *
  * 保留的行为：`shop-click` / `learn-more-click` 事件、会员速览的 `hasBenefits`
  * 契约判断（`!== undefined`）、`--i` 入场序号。
@@ -355,7 +343,7 @@ const handleLearnMore = () => {
   overflow: hidden;
 }
 
-/* ── 背景：两层漂移星点 + 闪烁层 + 辉光 + 流星 ────────────────── */
+/* ── 背景：两层无缝漂移星点 + 极轻闪烁 + 辉光 ─────────────────── */
 .hero-sky {
   position: absolute;
   inset: 0;
@@ -397,7 +385,7 @@ const handleLearnMore = () => {
     radial-gradient(2.6px 2.6px at 44% 84%, color-mix(in srgb, var(--accent) 52%, transparent), transparent);
   background-size: 240px 240px;
   background-repeat: repeat;
-  animation: sky-twinkle 7s ease-in-out infinite;
+  animation: sky-twinkle 26s ease-in-out infinite;
 }
 
 .hero-sky-glow {
@@ -413,36 +401,7 @@ const handleLearnMore = () => {
     color-mix(in srgb, var(--accent) 15%, transparent),
     transparent 62%
   );
-  animation: sky-glow 18s ease-in-out infinite;
-}
-
-/* 流星：一条 200px 的渐变细线，斜向下掠过上半屏。周期远大于可见时长，
-   所以大多数时刻屏幕是安静的，偶尔才有一道。 */
-.hero-sky-meteor {
-  position: absolute;
-  width: 200px;
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    color-mix(in srgb, var(--accent) 70%, transparent),
-    transparent
-  );
-  opacity: 0;
-  transform: rotate(-16deg);
-}
-
-.hero-sky-meteor--one {
-  top: 16%;
-  left: 6%;
-  animation: sky-meteor 14s linear infinite;
-}
-
-.hero-sky-meteor--two {
-  top: 8%;
-  left: 46%;
-  width: 140px;
-  animation: sky-meteor 23s linear 7s infinite;
+  animation: sky-glow 34s ease-in-out infinite;
 }
 
 /* 首屏容器：吃满一屏（svh 处理手机地址栏伸缩），内容垂直居中 */
@@ -574,107 +533,130 @@ const handleLearnMore = () => {
   font-weight: var(--fw-label);
 }
 
-/* ── 右侧展台 ───────────────────────────────────────────────── */
-.hero-stage {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ec-space-3);
+/* ── 右侧「轨道陈列」 ─────────────────────────────────────── */
+.hero-orbit {
+  display: grid;
+  justify-items: center;
+  gap: var(--ec-space-4);
   min-width: 0;
 }
 
-.hero-stage-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--ec-space-3);
-}
-
-.hero-stage-eyebrow {
+.hero-orbit-eyebrow {
+  justify-self: stretch;
+  margin: 0;
   font-family: var(--font-mono);
   font-size: var(--ec-micro-size);
   font-weight: var(--fw-label);
   letter-spacing: 0.14em;
+  text-align: center;
   text-transform: uppercase;
   color: var(--text-muted);
-  margin: 0;
 }
 
-/* 计数用等宽数字：01 → 02 → 03 切换时不抖列宽 */
-.hero-stage-count {
-  display: inline-flex;
-  align-items: baseline;
-  gap: calc(var(--space-unit) * 0.5);
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: var(--ec-micro-size);
-  font-variant-numeric: tabular-nums;
-  color: var(--text-muted);
-}
-
-.hero-stage-count-current {
-  color: var(--accent);
-  font-weight: var(--fw-label);
-}
-
-.hero-stage-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 84px;
-  gap: var(--ec-space-3);
-  align-items: start;
-}
-
-/* 主图：竖幅 4/5，比 16/10 更像橱窗；max-height 按视口收，矮屏不把页脚顶出折线 */
-.hero-stage-frame {
+.hero-orbit-canvas {
   position: relative;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  place-items: center;
   width: 100%;
+  /* 环要切出画面左右，上下留出余量，否则会被父级的裁切压成一条弧 */
+  padding-block: calc(var(--space-unit) * 2.5);
+}
+
+/* 两条轨道环：外虚内实，只负责「把商品围起来」。透明度一旦高过主图，
+   商品就变成环的插图 —— 所以压到强调色的 26% / 16% */
+.hero-orbit-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  border-radius: 50%;
+  pointer-events: none;
+  translate: -50% -50%;
+}
+
+.hero-orbit-ring--outer {
+  width: calc(100% + var(--space-unit) * 10);
+  height: calc(100% - var(--space-unit) * 2);
+  border: var(--stroke-width) dashed color-mix(in srgb, var(--accent) 38%, transparent);
+}
+
+.hero-orbit-ring--inner {
+  width: calc(100% + var(--space-unit) * 3);
+  height: calc(100% - var(--space-unit) * 8);
+  border: var(--stroke-width) solid color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+.hero-orbit-frame {
+  position: relative;
+  display: block;
+  width: min(100%, 380px);
   padding: 0;
   overflow: hidden;
-  text-align: left;
   cursor: pointer;
   background: var(--bg-surface);
   border: var(--stroke-width) solid var(--border);
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-panel);
   box-shadow: var(--shadow-card);
   transition: transform var(--transition-interactive), box-shadow var(--transition-interactive),
     border-color var(--transition-interactive);
 }
 
-.hero-stage-frame:hover,
-.hero-stage-frame:focus-visible {
+.hero-orbit-frame:hover,
+.hero-orbit-frame:focus-visible {
   transform: translateY(calc(var(--space-unit) * -0.5));
   border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
   box-shadow: var(--shadow-card-hover);
 }
 
-.hero-stage-cover {
-  position: relative;
+/* 竖幅 4/5 比 16/10 更接近商品页主图，也更像橱窗。
+   宽度跟随外框（100%），高度由比例推出来 —— 上一版给 max-height 收口，
+   结果竖幅被压矮、宽度不跟着收，右侧漏出一条白边 */
+.hero-orbit-cover {
   display: block;
+  width: 100%;
   aspect-ratio: 4 / 5;
-  max-height: min(46vh, 460px);
+  /* 矮屏（如 1424×715）上 4/5 竖幅会把节点与「看全部商品」推出折线；
+     收高度而不是收宽度 —— 收宽度会再次漏出白边 */
+  max-height: min(58svh, 480px);
   overflow: hidden;
   background: var(--ec-grad-brand);
 }
 
-.hero-stage-cover :deep(img) {
+.hero-orbit-cover :deep(img) {
   width: 100%;
   height: 100%;
   object-fit: cover;
   /* 方形商品图（640×640）放进竖幅框，纵向偏上取景：图底常有一行说明字，
-     居中裁会把它切成半截贴在边缘上，比偏上裁更像「图片没加载好」。 */
+     居中裁会把它切成半截贴在边缘上，比偏上裁更像「图片没加载好」 */
   object-position: center 38%;
 }
 
-.hero-stage-caption {
+/* 换页：两帧之间交叉淡入，没有横向位移 —— 商品是「显影」而不是「滑过」 */
+.hero-orbit-swap-enter-active,
+.hero-orbit-swap-leave-active {
+  transition: opacity var(--ec-dur-base) var(--ec-ease-out),
+    transform var(--ec-dur-base) var(--ec-ease-out);
+}
+
+.hero-orbit-swap-enter-from {
+  opacity: 0;
+  transform: scale(1.015);
+}
+
+.hero-orbit-swap-leave-to {
+  opacity: 0;
+  transform: scale(0.99);
+}
+
+.hero-orbit-meta {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: var(--ec-space-2);
-  padding: calc(var(--space-unit) * 1.5) calc(var(--space-unit) * 1.75) calc(var(--space-unit) * 0.5);
+  gap: var(--ec-space-3);
+  width: min(100%, 380px);
+  margin: 0;
 }
 
-.hero-stage-name {
+.hero-orbit-name {
   min-width: 0;
   overflow: hidden;
   font-size: var(--fs-h3);
@@ -684,155 +666,93 @@ const handleLearnMore = () => {
   white-space: nowrap;
 }
 
-.hero-stage-price {
+.hero-orbit-price {
   flex: none;
   display: inline-flex;
   align-items: baseline;
   color: var(--accent);
 }
 
-.hero-stage-price-sym {
+.hero-orbit-price-sym {
   font-size: var(--ec-caption-size);
 }
 
-.hero-stage-price-int {
+.hero-orbit-price-int {
   font-family: var(--ec-font-num);
   font-size: var(--fs-h2);
   font-variant-numeric: tabular-nums;
   font-weight: var(--fw-heading);
 }
 
-.hero-stage-price-dec {
+.hero-orbit-price-dec {
   font-family: var(--ec-font-num);
   font-size: var(--ec-caption-size);
   font-variant-numeric: tabular-nums;
 }
 
-/* 「查看商品」是提示而不是第二个按钮：小字 + 箭头，贴在说明栏下方 */
-.hero-stage-hint {
-  display: inline-flex;
+/* 节点行被一条发丝线穿过：读作「轨道的那根弦」，节点是挂在弦上的刻度 */
+.hero-orbit-nav {
+  position: relative;
+  display: flex;
   align-items: center;
-  gap: calc(var(--space-unit) * 0.5);
-  padding: 0 calc(var(--space-unit) * 1.75) calc(var(--space-unit) * 1.5);
-  font-size: var(--ec-caption-size);
-  font-weight: var(--fw-label);
-  color: var(--ec-text-link);
+  justify-content: space-between;
+  gap: var(--ec-space-3);
+  width: 100%;
 }
 
-.hero-stage-rail {
+.hero-orbit-nav::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: var(--stroke-width);
+  background: var(--divider);
+}
+
+.hero-orbit-nodes {
+  position: relative;
   display: flex;
-  flex-direction: column;
   gap: var(--ec-space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/* 骨架：形状与真展台一致（大图 + 三枚缩略图），数据到达时不会跳版 */
-.hero-stage-skeleton-cover {
-  display: block;
-  aspect-ratio: 4 / 5;
-  max-height: min(46vh, 460px);
-  border-radius: var(--radius-card);
-}
-
-.hero-stage-skeleton-thumb {
-  display: block;
-  width: 84px;
-  aspect-ratio: 1 / 1;
-  border-radius: var(--radius-media);
-}
-
-.hero-stage-thumb {
-  position: relative;
-  display: block;
-  width: 84px;
+/* 节点只回答「第几件」：等宽数字 + 40×32 命中区，当前项落成实心强调色。
+   商品长什么样由主图承担，两者不再互相兼职 */
+.hero-orbit-node {
+  display: grid;
+  place-items: center;
+  width: calc(var(--space-unit) * 5);
+  height: calc(var(--space-unit) * 4);
   padding: 0;
-  overflow: hidden;
   cursor: pointer;
-  background: var(--bg-surface-2);
-  border: var(--stroke-width) solid var(--border);
-  border-radius: var(--radius-media);
-  transition: border-color var(--transition-interactive), opacity var(--transition-interactive);
-  opacity: 0.66;
-}
-
-.hero-stage-thumb:hover,
-.hero-stage-thumb:focus-visible {
-  opacity: 1;
-}
-
-/* 当前项：实心描边走强调色 + 完全不透明，其余降到 66% —— 只靠明度区分，
-   不加阴影不加放大，缩略图排得太挤时放大反而会互相压边。 */
-.hero-stage-thumb.is-active {
-  opacity: 1;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 var(--stroke-width) var(--accent);
-}
-
-.hero-stage-thumb-cover {
-  display: block;
-  aspect-ratio: 1 / 1;
-  overflow: hidden;
-  background: var(--ec-grad-brand);
-}
-
-.hero-stage-thumb-cover :deep(img) {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center 38%;
-}
-
-/* 编号只挂当前项：三枚缩略图各带一块白标签会把 84px 的图压成碎片，
-   而「现在是第几张」由上方计数 + 当前项描边已经说明，编号在这里是冗余的装饰 */
-.hero-stage-thumb-index {
-  position: absolute;
-  bottom: calc(var(--space-unit) * 0.5);
-  left: calc(var(--space-unit) * 0.75);
-  display: none;
-  padding: 0 calc(var(--space-unit) * 0.5);
   font-family: var(--font-mono);
   font-size: var(--ec-micro-size);
-  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
   background: var(--bg-surface);
+  border: var(--stroke-width) solid var(--border);
   border-radius: var(--radius-pill);
+  transition: color var(--transition-interactive), background-color var(--transition-interactive),
+    border-color var(--transition-interactive);
 }
 
-.hero-stage-thumb.is-active .hero-stage-thumb-index {
-  display: inline-block;
+.hero-orbit-node:hover,
+.hero-orbit-node:focus-visible {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  color: var(--text-primary);
 }
 
-.hero-stage-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ec-space-3);
-}
-
-/* 小圆点只做「第几张」的冗余提示（屏幕阅读器走 aria-current，这里 aria-hidden） */
-.hero-stage-dots {
-  display: flex;
-  gap: calc(var(--space-unit) * 0.75);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.hero-stage-dot {
-  width: 5px;
-  height: 5px;
-  background: var(--divider);
-  border-radius: var(--radius-pill);
-  transition: background-color var(--transition-interactive), width var(--transition-interactive);
-}
-
-.hero-stage-dot.is-active {
-  width: 16px;
+.hero-orbit-node.is-active {
+  color: var(--text-on-accent);
   background: var(--accent);
+  border-color: var(--accent);
 }
 
-.hero-stage-more {
+.hero-orbit-more {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: var(--ec-space-1);
@@ -841,84 +761,84 @@ const handleLearnMore = () => {
   font-weight: var(--fw-label);
   color: var(--ec-text-link);
   text-decoration: none;
+  background: var(--bg-surface);
   border-radius: var(--radius-pill);
 }
 
-.hero-stage-more:hover {
+.hero-orbit-more:hover {
   text-decoration: underline;
 }
 
-.hero-stage-more:focus-visible {
+.hero-orbit-more:focus-visible {
   outline: none;
   box-shadow: var(--ec-ring);
 }
 
+/* 骨架：形状与真陈列一致（竖幅主图 + 三个节点），数据到达时不会跳版 */
+.hero-orbit-skeleton-cover {
+  display: block;
+  width: min(100%, 380px);
+  aspect-ratio: 4 / 5;
+  border-radius: var(--radius-panel);
+}
+
+.hero-orbit-skeleton-node {
+  display: block;
+  width: calc(var(--space-unit) * 5);
+  height: calc(var(--space-unit) * 4);
+  border-radius: var(--radius-pill);
+}
+
 /* ── 背景动效 ──────────────────────────────────────────────── */
+/* 位移严格等于平铺格子的整数倍：120×120 的格子就漂 -120,-120；
+   300×300 的格子就漂 +300,+300。任何「非整数倍」都会在循环回到起点时跳一下。 */
 @keyframes sky-drift {
   to {
-    transform: translate3d(-120px, -90px, 0);
+    transform: translate3d(-120px, -120px, 0);
   }
 }
 
 @keyframes sky-drift-reverse {
   to {
-    transform: translate3d(80px, 60px, 0);
+    transform: translate3d(300px, 300px, 0);
   }
 }
 
+/* 明暗幅度 ±8%：低于「可被注意」的阈值，只留一点呼吸 */
 @keyframes sky-twinkle {
   0%,
   100% {
-    opacity: 0.35;
+    opacity: 0.42;
   }
-  45% {
-    opacity: 0.95;
-  }
-  70% {
-    opacity: 0.55;
+  50% {
+    opacity: 0.5;
   }
 }
 
 @keyframes sky-glow {
   0%,
   100% {
-    opacity: 0.55;
+    opacity: 0.5;
     transform: scale(1);
   }
   50% {
-    opacity: 0.92;
-    transform: scale(1.06);
+    opacity: 0.62;
+    transform: scale(1.02);
   }
 }
 
-/* 流星：前 70% 时间不可见，之后 12% 内划过并淡出，剩余时间停在屏外 */
-@keyframes sky-meteor {
-  0%,
-  62% {
-    opacity: 0;
-    transform: translate3d(0, 0, 0) rotate(-16deg);
-  }
-  68% {
-    opacity: 0.9;
-  }
-  78% {
-    opacity: 0;
-    transform: translate3d(320px, 130px, 0) rotate(-16deg);
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(320px, 130px, 0) rotate(-16deg);
-  }
-}
-
-/* 系统开了「减弱动态效果」：星野、流星、辉光全部静止 */
+/* 系统开了「减弱动态效果」：星野与辉光全部静止，换页交叉淡入也取消位移 */
 @media (prefers-reduced-motion: reduce) {
   .hero-sky-stars,
   .hero-sky-stars--far,
   .hero-sky-twinkle,
-  .hero-sky-glow,
-  .hero-sky-meteor {
+  .hero-sky-glow {
     animation: none;
+  }
+
+  .hero-orbit-swap-enter-from,
+  .hero-orbit-swap-leave-to {
+    transform: none;
   }
 }
 
@@ -928,19 +848,17 @@ const handleLearnMore = () => {
     gap: var(--ec-space-8);
   }
 
-  .hero-stage-body {
-    grid-template-columns: minmax(0, 1fr) 72px;
-  }
-
-  .hero-stage-thumb {
-    width: 72px;
+  .hero-orbit-frame {
+    width: min(100%, 340px);
   }
 }
 
-/* 740–991：单列，展台在文字下方，横向 3 个缩略图 */
+/* 740–991：单列，陈列在文字下方，轨道环横向拉平一些 */
 @media (max-width: 991px) {
   .hero-inner {
+    /* align-content 默认 stretch 会把剩余高度摊进行间，看起来像「文字与陈列之间空一大条」 */
     grid-template-columns: minmax(0, 1fr);
+    align-content: center;
     min-height: calc(100svh - var(--navbar-height));
     gap: var(--ec-space-6);
   }
@@ -949,17 +867,22 @@ const handleLearnMore = () => {
     max-width: 46ch;
   }
 
-  .hero-stage-body {
-    grid-template-columns: minmax(0, 1fr) 96px;
+  .hero-orbit-frame {
+    width: min(100%, 320px);
   }
 
-  .hero-stage-cover {
+  .hero-orbit-cover {
     aspect-ratio: 16 / 10;
     max-height: min(32vh, 320px);
   }
+  .hero-orbit-ring--outer {
+    width: calc(100% - var(--space-unit) * 2);
+    height: calc(100% - var(--space-unit) * 6);
+  }
 
-  .hero-stage-thumb {
-    width: 96px;
+  .hero-orbit-ring--inner {
+    width: calc(100% - var(--space-unit) * 12);
+    height: calc(100% - var(--space-unit) * 12);
   }
 }
 
@@ -967,7 +890,7 @@ const handleLearnMore = () => {
  * 手机端（≤767）：按手机用户的重排 —— 标题之后立刻给商品，导语与 CTAA 退到后面。
  *
  * `.hero-content { display: contents }` 让文字块不再是盒子，它的子项直接成为
- * 首屏栅格的子项，所以这里可以用 order 把「标题 → 展台 → 导语 → CTA → 承诺」
+ * 首屏栅格的子项，所以这里可以用 order 把「标题 → 陈列 → 导语 → CTA → 承诺」
  * 排出来，而不用复制一份移动端模板。
  */
 @media (max-width: 767px) {
@@ -998,9 +921,10 @@ const handleLearnMore = () => {
     line-height: 1.08;
   }
 
-  .hero-stage {
+  .hero-orbit {
     order: 3;
     margin-block: calc(var(--space-unit) * 0.5);
+    gap: var(--ec-space-2);
   }
 
   .hero-subtitle {
@@ -1037,54 +961,60 @@ const handleLearnMore = () => {
     order: 7;
   }
 
-  /* 手机上展台不再并排缩略图：主图在上，三个圆角小图并排在下方（点击换页） */
-  .hero-stage-body {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--ec-space-2);
+  /* 手机上不再有「并排缩略图」，节点本身就是换页器：
+     它们在主图下方一行，环被压扁到几乎看不见，省下的高度还给承诺那行 */
+  .hero-orbit-canvas {
+    padding-block: calc(var(--space-unit) * 1.5);
   }
 
-  .hero-stage-rail {
-    flex-direction: row;
-    justify-content: flex-start;
-    gap: var(--ec-space-2);
+  .hero-orbit-ring--outer {
+    width: calc(100% + var(--space-unit) * 5);
+    height: calc(100% - var(--space-unit) * 1);
   }
 
-  .hero-stage-thumb {
-    width: calc(var(--space-unit) * 5.5);
+  .hero-orbit-ring--inner {
+    width: calc(100% + var(--space-unit) * 1.5);
+    height: calc(100% - var(--space-unit) * 4);
   }
 
   /* 主图在手机上取 16/10：竖幅会把首屏下半屏全吃掉，商品却只看得到一小段；
      同一屏还要放下标题、导语、CTA 与三条承诺，所以宁可看图宽一些 */
-  .hero-stage-cover {
+  .hero-orbit-cover {
     aspect-ratio: 16 / 10;
     max-height: min(28vh, 240px);
   }
 
-  .hero-stage-caption {
-    padding: calc(var(--space-unit) * 1.25) calc(var(--space-unit) * 1.5)
-      calc(var(--space-unit) * 0.25);
+  .hero-orbit-meta {
+    gap: var(--ec-space-2);
   }
 
-  .hero-stage-name {
+  .hero-orbit-name {
     font-size: var(--fs-sm);
   }
 
-  .hero-stage-price-int {
+  .hero-orbit-price-int {
     font-size: var(--fs-h3);
   }
 
-  .hero-stage-hint {
-    display: none;
+  .hero-orbit-node {
+    width: calc(var(--space-unit) * 4.5);
+    height: calc(var(--space-unit) * 3.5);
   }
 
-  .hero-stage-eyebrow {
-    letter-spacing: 0.1em;
+  .hero-orbit-more {
+    font-size: var(--ec-caption-size);
   }
 
-  /* 手机上缩略图本身就是「第几张」的指示器，圆点与「看全部商品」都在下一屏有替代入口，
-     这一行整条去掉，把 ≈34px 还给承诺那行 */
-  .hero-stage-foot {
-    display: none;
+  /* 手机上画布就是那张 16/10 的封面，横跨整行的环会被屏幕两侧切断；
+     改成「略宽但更高」的椭圆，环的上下弧从封面外露出来，读作轨道而不是被裁掉的圆 */
+  .hero-orbit-ring--outer {
+    width: calc(100% + var(--space-unit) * 2);
+    height: calc(100% + var(--space-unit) * 8);
+  }
+
+  .hero-orbit-ring--inner {
+    width: calc(100% + var(--space-unit) * 0.5);
+    height: calc(100% + var(--space-unit) * 4);
   }
 }
 

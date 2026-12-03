@@ -1019,23 +1019,32 @@ button.u-tag:focus-visible {
  * 同一关系在首页重复 4 次以上才构成节奏（taste-criteria §2）。
  */
 .section-header {
-  text-align: center;
+  /* 左标题 + 右侧出口的两行栅格（4.38.0）：以前是三行居中（标题 / 说明 / 出口），
+     每块白占约 100px，两个区块就是 200px 的空白。改成两行后 54px，
+     视线也顺了 —— 扫读从左上进入，出口落在右边，不再需要「先下后上」地找。 */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  column-gap: var(--ec-space-4);
+  row-gap: var(--ec-space-1);
   margin-bottom: calc(var(--section-gap) * 0.5);
+  text-align: left;
   animation: enterUp var(--enter-duration) var(--enter-ease) both;
 }
 
 .section-title {
+  grid-column: 1;
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: var(--ec-space-3);
+  justify-content: flex-start;
+  gap: var(--ec-space-2);
+  margin: 0;
   font-family: var(--ec-font-sans);
   font-size: var(--ec-h2-size);
   font-weight: var(--ec-h2-weight);
   line-height: var(--ec-h2-lh);
   letter-spacing: var(--ec-h2-track);
   color: var(--ec-text-primary);
-  margin-bottom: var(--ec-space-2);
 }
 
 .title-icon {
@@ -1045,22 +1054,29 @@ button.u-tag:focus-visible {
 }
 
 .section-description {
-  max-width: 640px;
-  margin: 0 auto;
+  grid-column: 1;
+  max-width: none;
+  margin: 0;
+  overflow: hidden;
   font-size: var(--ec-body-size);
   line-height: var(--ec-body-lh);
   color: var(--ec-text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /*
  * 区块出口（「查看全部 →」）：首页每个区块都只是长列表的预览，
- * 没有出口时用户滚到底只能回头找顶部导航。放在说明文字下面一行，
- * 与标题同级居中 —— 它是区块的一部分，不是飘在角落的次要链接。
+ * 没有出口时用户滚到底只能回头找顶部导航。现在它跨两行落在右侧、
+ * 与标题同一条基线上 —— 与手机端同一条规则，只是字号大一号。
  */
 .section-action {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
   display: flex;
-  justify-content: center;
-  margin-top: var(--ec-space-3);
+  justify-content: flex-end;
+  margin-top: 0;
 }
 
 .section-action-link {
