@@ -74,15 +74,21 @@ const HERO_RAW = {
    * 用户三次否定「围绕商品/卡片」。首屏的任务其实是回答「这里是什么、从哪开始」，
    * 商品陈列交给下面的「热门商品」区块。`desc` 为空的那条在组件里用真实分类名补。
    */
-  indexLabel: 'INDEX',
-  indexHint: '从这里开始',
+  mapLabel: 'STAR MAP',
+  mapHint: '点一颗星，从这里开始',
+  /*
+   * 四个入口画成星图上的四颗星：以品牌徽标为圆心，四条辐线放射出去。
+   * 只用放射而不用连接线 —— 连接线会暗示「先分类再工具」这种顺序，
+   * 而这四项之间没有先后，它们只是围绕同一个圆心。
+   * `en` 是名字下方的等宽小字（与区块头的 RANKING / INDEX 同一套语气）。
+   */
   index: [
-    { no: '01', title: '商品分类', desc: '', to: '/categories' },
-    { no: '02', title: '实用工具', desc: '格式化 · 校验 · 下载 · 转换', to: '/tool' },
+    { no: '01', title: '商品分类', en: 'CATEGORIES', to: '/categories' },
+    { no: '02', title: '实用工具', en: 'TOOLS', to: '/tool' },
     // 会员中心（/member）要求登录，游客点进去会被弹回首页；
     // 权益详解页刻意不要求登录（见 router/index.js 的注释），所以首屏指向它。
-    { no: '03', title: '会员权益', desc: '签到 · 积分 · 优惠券', to: '/member/benefits' },
-    { no: '04', title: '关于星辰', desc: '服务时间 9:00–22:00', to: '/about' },
+    { no: '03', title: '会员权益', en: 'MEMBER', to: '/member/benefits' },
+    { no: '04', title: '关于星辰', en: 'ABOUT', to: '/about' },
   ],
 }
 

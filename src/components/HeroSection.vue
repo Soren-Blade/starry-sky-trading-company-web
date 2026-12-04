@@ -94,32 +94,54 @@
         三次都在换「怎么摆商品」，而问题从来不在摆法：**首屏一旦以商品为主体，
         它就是一张会动的商品卡**，再大的字、再少的边距也只是更大的卡片。
 
-        这一版不再放图。右栏换成一份四行索引：编号、名称、一行说明、一个箭头，
-        行与行之间只有发丝线。它回答的是首屏真正该回答的两件事 ——
-        「这里是什么」和「从哪开始」；商品陈列交给下面的「热门商品」。
+        这一版连「入口清单」也不做。右栏是一张**星图**：品牌徽标在圆心，四条辐线
+        放射到四个星点（分类 / 工具 / 会员 / 关于），点星点即进入。
 
-        排版上的克制：没有底色块、没有圆角、没有图标方块。唯一的「动作」是悬停时
-        行左浮出一条 accent 发丝线与箭头右移 4px —— 提示这一行可以点，不表演。
+        为什么是放射而不是连线：四个入口之间没有先后，用折线连起来会读成一条动线；
+        放射只表示「它们围绕同一个圆心」。这层结构恰好和 logo（行星 + 光环）同源，
+        所以它不像贴上去的图形，而像这家店本来就该有的东西。
       -->
-      <nav class="hero-index u-enter" :style="{ '--i': 2 }" :aria-label="HERO.indexLabel">
-        <p class="hero-index-label">
-          <span>{{ HERO.indexLabel }}</span>
-          <span class="hero-index-hint">{{ HERO.indexHint }}</span>
+      <nav class="hero-radial u-enter" :style="{ '--i': 2 }" :aria-label="HERO.mapLabel">
+        <p class="hero-radial-eyebrow">
+          <span>{{ HERO.mapLabel }}</span>
+          <span class="hero-radial-hint">{{ HERO.mapHint }}</span>
         </p>
 
-        <ol class="hero-index-list">
-          <li v-for="item in indexItems" :key="item.to" class="hero-index-item">
-            <router-link class="hero-index-row" :to="item.to">
-              <span class="hero-index-no">{{ item.no }}</span>
-              <span class="hero-index-body">
-                <span class="hero-index-title">{{ item.title }}</span>
-                <span class="hero-index-desc">{{ item.desc }}</span>
-              </span>
-              <span class="hero-index-leader" aria-hidden="true"></span>
-              <AppIcon class="hero-index-arrow" name="chevron-right" />
-            </router-link>
-          </li>
-        </ol>
+        <div class="hero-radial-plane">
+          <span class="hero-radial-orbit" aria-hidden="true"></span>
+
+          <!-- 两圈刻度：星图需要「仪器感」，否则只有四个点会像随手撒上去的。
+               用 dasharray 画刻度而不是 24 个 span —— 同样的图形，零额外节点 -->
+          <svg class="hero-radial-ticks" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+            <circle class="hero-radial-tick-ring" cx="50" cy="50" r="47" />
+            <circle class="hero-radial-tick-ring hero-radial-tick-ring--fine" cx="50" cy="50" r="43.5" />
+          </svg>
+          <span
+            v-for="(item, index) in mapItems"
+            :key="`spoke-${item.to}`"
+            class="hero-radial-spoke"
+            :style="{ '--angle': `${item.angle}deg`, '--delay': `${index * -1.6}s` }"
+            aria-hidden="true"
+          ></span>
+
+          <span class="hero-radial-core" aria-hidden="true">
+            <img class="hero-radial-mark" src="/favicon.ico" alt="" width="56" height="56" decoding="async" />
+          </span>
+
+          <router-link
+            v-for="(item, index) in mapItems"
+            :key="item.to"
+            class="hero-radial-node"
+            :style="{ '--dx': item.dx, '--dy': item.dy, '--delay': `${index * 1.4}s` }"
+            :to="item.to"
+          >
+            <span class="hero-radial-dot" aria-hidden="true"></span>
+            <span class="hero-radial-text">
+              <span class="hero-radial-name">{{ item.title }}</span>
+              <span class="hero-radial-en">{{ item.en }}</span>
+            </span>
+          </router-link>
+        </div>
       </nav>
     </div>
   </section>
@@ -127,47 +149,53 @@
 
 <script setup>
 /**
- * 首页首屏（4.40.0）
+ * 首页首屏（4.41.0）
  *
  * 与前几版的关系：
- *  1. **右栏不再是商品**：换成一列四行的站点索引（分类 / 工具 / 会员 / 关于）。
- *     理由见模板里那段注释 —— 只要首屏以商品为主体，它就还是商品卡。
- *  2. **星野沿用 4.39 的四层 + 视差**：位移是平铺格子的整数倍，没有接缝跳变；
- *     没有流星；`prefers-reduced-motion` 下全停。
+ *  1. **右栏是星图**：品牌徽标居中，四条辐线放射到四个入口。不是商品、不是列表、
+ *     也不是卡片 —— 理由见模板里那段注释。
+ *  2. **星野沿用四层 + 视差**：位移是平铺格子的整数倍（不会跳），没有流星；
+ *     `prefers-reduced-motion` 下全停。4.41 只改了它和页面下方的衔接（见样式里
+ *     `--sky-fade` 与 `.hero::after`）。
  *  3. **手机端顺序**：`.hero-content { display: contents }` 让文字块直接成为首屏
- *     弹性子项，「标题 → 导语 → CTA → 目录 → 承诺」只靠 `order` 表达。
+ *     弹性子项，「标题 → 星图 → 导语 → CTA → 承诺」只靠 `order` 表达。
  *
  * 保留的行为：`shop-click` / `learn-more-click` 事件、会员速览的 `hasBenefits`
  * 契约判断（`!== undefined`）、`--i` 入场序号。
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { storeToRefs } from 'pinia'
 
 import AppIcon from '@/components/AppIcon.vue'
 import { domUtils } from '@/utils/index.js'
 import { HERO } from '@/constants/index.js'
 import { useHeroStore } from '@/stores/hero.js'
-import { useShopStore } from '@/stores/shop.js'
 
 const emit = defineEmits(['shop-click', 'learn-more-click'])
 
 const heroStore = useHeroStore()
-const shopStore = useShopStore()
-const { shopClass } = storeToRefs(shopStore)
 
 const benefits = computed(() => heroStore.benefits || {})
 
 /**
- * 索引第一项（商品分类）的说明行用真实分类名拼，避免写死一份会和后台脱节的名录；
- * 分类还没到时给一句不承诺具体类目的兜底。
+ * 星图的几何：每个入口一个方位角（屏幕坐标，0° 指向右、90° 指向下），
+ * 距离圆心 36%。四个角度刻意取不等分（205/295/25/115），
+ * 等分会让它读成「仪表盘」，不等分才像星空里被随手命名的四颗星。
+ * dx/dy 由角度直接算出来写死，省掉运行时的三角函数。
  */
-const categoryLine = computed(() => {
-  const names = (shopClass.value || []).map((item) => item.category_name).filter(Boolean)
-  return names.length ? names.slice(0, 4).join(' · ') : '从数码到生活，四类精选'
-})
+const NODE_ANGLES = [205, 295, 25, 115]
+const NODE_DISTANCE = 36
 
-const indexItems = computed(() =>
-  (HERO.index || []).map((item) => ({ ...item, desc: item.desc || categoryLine.value }))
+const mapItems = computed(() =>
+  (HERO.index || []).map((item, index) => {
+    const angle = NODE_ANGLES[index % NODE_ANGLES.length]
+    const rad = (angle * Math.PI) / 180
+    return {
+      ...item,
+      angle,
+      dx: `${(Math.cos(rad) * NODE_DISTANCE).toFixed(2)}%`,
+      dy: `${(Math.sin(rad) * NODE_DISTANCE).toFixed(2)}%`,
+    }
+  })
 )
 
 /* ── 星野滚动视差 ────────────────────────────────────────────────
@@ -233,6 +261,19 @@ const handleLearnMore = () => {
   overflow: hidden;
 }
 
+/* 4.41.0：首屏底部的「接缝治理」。
+   天空自己已经淡出，这一层再把最后 ~14vh 收成页面底色 ——
+   于是首屏结束时两侧是同一个颜色，滚动时不会出现一条看得见的边界。 */
+.hero::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 0;
+  height: clamp(96px, 14vh, 180px);
+  background: linear-gradient(to bottom, transparent, var(--bg-page));
+  pointer-events: none;
+}
+
 /* ── 背景：四层无缝漂移星点 + 两层错峰闪烁 + 星云 + 辉光 ────────── */
 .hero-sky {
   position: absolute;
@@ -243,6 +284,10 @@ const handleLearnMore = () => {
   /* 滚动视差：JS 只更新这一个变量，位移留在合成层完成 */
   transform: translate3d(0, var(--sky-shift, 0px), 0);
   will-change: transform;
+  /* 4.41.0：整片天空在首屏下三分之一处开始退场。
+     之前天空是「到边为止」，滚动时那条边就是一道看得见的地平线，
+     读起来像从一个页面翻到另一个页面。淡出之后，天空是慢慢散掉的。 */
+  mask-image: linear-gradient(to bottom, black 58%, transparent 100%);
 }
 
 .hero-sky-stars {
@@ -321,9 +366,11 @@ const handleLearnMore = () => {
   height: 48vw;
   max-width: 860px;
   max-height: 700px;
+  /* 4.41.0 从 17% 收到 13%：这团光原本是全屏最亮的一块，
+     和下面素净的商品区放在一起，会显得首屏是「另一个页面」 */
   background: radial-gradient(
     ellipse at 50% 50%,
-    color-mix(in srgb, var(--accent) 17%, transparent),
+    color-mix(in srgb, var(--accent) 13%, transparent),
     transparent 66%
   );
   animation: sky-nebula 74s ease-in-out infinite;
@@ -385,9 +432,10 @@ const handleLearnMore = () => {
 }
 
 /* 首屏容器：吃满一屏（svh 处理手机地址栏伸缩）。
-   两栏回到版心内 —— 右栏是文本索引，不需要像橱窗那样出血。 */
+   两栏回到版心内 —— 右栏是星图，不需要出血。 */
 .hero-inner {
   position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, min(34rem, 42%));
   align-items: center;
@@ -514,24 +562,22 @@ const handleLearnMore = () => {
   font-weight: var(--fw-label);
 }
 
-/* ── 右栏「目录」 ─────────────────────────────────────────────
- * 只有两种元素：文字与发丝线。没有底色块、圆角、图标方块 —— 一旦有，
- * 它又会变成一个「卡片列表」，只是从商品卡换成了入口卡。
+/* ── 右栏「星图」 ─────────────────────────────────────────────
+ * 圆心是品牌徽标，四条辐线放射到四个入口。没有底板、没有边框、没有图标方块，
+ * 唯一的实体是四条 1px 虚实线与四个点 —— 所以它不像一块组件，像版面本身的结构。
  */
-.hero-index {
+.hero-radial {
   display: grid;
-  gap: var(--ec-space-2);
+  justify-items: center;
+  gap: var(--ec-space-3);
   min-width: 0;
 }
 
-.hero-index-label {
+.hero-radial-eyebrow {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
   gap: var(--ec-space-3);
   margin: 0;
-  padding-bottom: var(--ec-space-2);
-  border-bottom: var(--stroke-width) solid var(--divider);
   font-family: var(--font-mono);
   font-size: var(--ec-micro-size);
   font-weight: var(--fw-label);
@@ -540,133 +586,212 @@ const handleLearnMore = () => {
   color: var(--accent);
 }
 
-.hero-index-hint {
+.hero-radial-hint {
   color: var(--text-muted);
   letter-spacing: normal;
   text-transform: none;
 }
 
-.hero-index-list {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  /* 收口的那条线：目录要「合上」，否则最后一行像被截断 */
-  border-bottom: var(--stroke-width) solid var(--divider);
-}
-
-/* 行与行之间只隔一条发丝线：这是「目录」与「卡片列表」在视觉上的分界 */
-.hero-index-item + .hero-index-item {
-  border-top: var(--stroke-width) solid var(--divider);
-}
-
-/*
- * 一行 = 编号 / 名称+说明 / 引线 / 箭头。
- * 引线（点状）是「目录」最省字的一种排版：它把左侧条目与右侧箭头连起来，
- * 既填掉中间的空白，又不用加底色块或边框。
- */
-.hero-index-row {
+/* 正方形是硬约束：四个节点用百分比定位，容器一变扁，星图就被拉成椭圆 */
+.hero-radial-plane {
   position: relative;
+  width: min(100%, 30rem);
+  aspect-ratio: 1;
+  /* 节点坐标的默认值：真实值由模板 :style 逐个注入，这里给样式一个可读的基线 */
+  --dx: 0%;
+  --dy: 0%;
+}
+
+/* 圆心的柔光：把徽标从星点里「托」起来，也顺手交代了这是中心 */
+.hero-radial-plane::before {
+  content: '';
+  position: absolute;
+  inset: 9%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 50% 50%,
+    color-mix(in srgb, var(--accent) 9%, transparent),
+    transparent 68%
+  );
+}
+
+/* 一道很淡的虚线环：logo 上的行星有光环，这里呼应它，不额外引入新图形 */
+.hero-radial-orbit {
+  position: absolute;
+  inset: 6%;
+  border: var(--stroke-width) dashed color-mix(in srgb, var(--accent) 20%, transparent);
+  border-radius: 50%;
+  animation: hero-orbit-spin 160s linear infinite;
+}
+
+.hero-radial-ticks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: color-mix(in srgb, var(--accent) 30%, transparent);
+  animation: hero-orbit-spin 240s linear infinite reverse;
+}
+
+.hero-radial-tick-ring {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 0.35;
+  /* 0.35 单位描边 + 长间隙 = 一圈短刻度；数值按 100 视窗折算，
+     480px 的星图上约 1.7px 一段、间隔 28px */
+  stroke-dasharray: 0.7 5.9;
+  opacity: 0.9;
+}
+
+.hero-radial-tick-ring--fine {
+  stroke-width: 0.22;
+  stroke-dasharray: 0.35 3.35;
+  opacity: 0.5;
+}
+
+/* 辐线：从圆心向外，越往外越淡 —— 让它不与节点上的文字抢注意力 */
+.hero-radial-spoke {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--stroke-width);
+  height: 36%;
+  /* 周向与呼吸的错峰都由模板注入，默认值让样式在没有 JS 时也成立 */
+  --angle: 0deg;
+  --delay: 0s;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--accent) 46%, transparent),
+    color-mix(in srgb, var(--accent) 10%, transparent)
+  );
+  transform-origin: 50% 0;
+  transform: rotate(calc(var(--angle) - 90deg));
+  animation: hero-spoke-fade 9s ease-in-out infinite;
+  animation-delay: var(--delay, 0s);
+}
+
+.hero-radial-core {
+  position: absolute;
+  left: 50%;
+  top: 50%;
   display: grid;
-  grid-template-columns: auto minmax(0, max-content) minmax(var(--ec-space-4), 1fr) auto;
-  grid-template-rows: auto auto;
-  align-items: center;
-  gap: 0 var(--ec-space-3);
-  padding: clamp(14px, 2.1vh, 22px) 0;
+  place-items: center;
+  width: calc(var(--space-unit) * 10);
+  height: calc(var(--space-unit) * 10);
+  border: var(--stroke-width) solid var(--border);
+  border-radius: 50%;
+  background: var(--bg-surface);
+  transform: translate(-50%, -50%);
+}
+
+.hero-radial-core::after {
+  content: '';
+  position: absolute;
+  inset: calc(var(--space-unit) * -0.9);
+  border: var(--stroke-width) dashed var(--divider);
+  border-radius: 50%;
+}
+
+.hero-radial-mark {
+  display: block;
+  width: calc(var(--space-unit) * 6);
+  height: calc(var(--space-unit) * 6);
+  object-fit: contain;
+}
+
+/* 节点：点落在坐标上，文字挂在点下方 —— 这样辐线的端点一定落在点上 */
+.hero-radial-node {
+  position: absolute;
+  left: calc(50% + var(--dx));
+  top: calc(50% + var(--dy));
+  display: block;
+  transform: translate(-50%, -50%);
   color: var(--text-primary);
   text-decoration: none;
+  /* 呼吸错峰由模板注入（点继承这个变量） */
+  --delay: 0s;
+}
+
+.hero-radial-node:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 8px;
+  border-radius: var(--ec-radius-sm);
+}
+
+.hero-radial-dot {
+  display: block;
+  width: calc(var(--space-unit) * 1.25);
+  height: calc(var(--space-unit) * 1.25);
+  margin: 0 auto;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 calc(var(--space-unit) * 0.6) color-mix(in srgb, var(--accent) 14%, transparent);
+  animation: hero-star-pulse 7s ease-in-out infinite;
+  animation-delay: var(--delay, 0s);
+}
+
+.hero-radial-text {
+  position: absolute;
+  top: calc(var(--space-unit) * 2.4);
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: calc(var(--space-unit) * 0.25);
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.hero-radial-name {
+  font-family: var(--font-display);
+  font-size: clamp(16px, 1.15vw, 18px);
+  font-weight: var(--fw-heading);
+  letter-spacing: var(--tracking-display);
+  line-height: 1.2;
   transition: color var(--transition-interactive);
 }
 
-/* 悬停时行左浮出一条 accent 发丝线：提示可点，不移动文字、不铺底色 */
-.hero-index-row::before {
-  content: '';
-  position: absolute;
-  left: calc(var(--ec-space-3) * -1);
-  top: 0;
-  bottom: 0;
-  width: var(--stroke-width);
-  background: var(--accent);
-  opacity: 0;
-  transition: opacity var(--transition-interactive);
-}
-
-.hero-index-row:hover::before,
-.hero-index-row:focus-visible::before {
-  opacity: 1;
-}
-
-.hero-index-row:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 4px;
-}
-
-.hero-index-no {
-  grid-row: 1 / span 2;
-  align-self: start;
-  padding-top: 0.5em;
+.hero-radial-en {
   font-family: var(--font-mono);
   font-size: var(--ec-micro-size);
   letter-spacing: var(--tracking-label);
   color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-  transition: color var(--transition-interactive);
 }
 
-.hero-index-row:hover .hero-index-no,
-.hero-index-row:focus-visible .hero-index-no {
+.hero-radial-node:hover .hero-radial-name,
+.hero-radial-node:focus-visible .hero-radial-name {
   color: var(--accent);
 }
 
-.hero-index-body {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  display: grid;
-  gap: calc(var(--space-unit) * 0.5);
-  min-width: 0;
+.hero-radial-node:hover .hero-radial-dot {
+  box-shadow: 0 0 0 calc(var(--space-unit) * 1.1) color-mix(in srgb, var(--accent) 20%, transparent);
 }
 
-/* 引线：与名称同一行、竖向居中，安静地连到箭头。
-   用 dashed 而不是 dotted —— 1px 的点在高分屏上会被抹成灰雾，读不出「引线」。 */
-.hero-index-leader {
-  grid-column: 3;
-  grid-row: 1;
-  height: 0;
-  border-bottom: var(--stroke-width) dashed var(--border);
+@keyframes hero-orbit-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
-.hero-index-title {
-  font-family: var(--font-display);
-  font-size: clamp(20px, 1.5vw, 26px);
-  font-weight: var(--fw-heading);
-  letter-spacing: var(--tracking-display);
-  line-height: 1.2;
+@keyframes hero-star-pulse {
+  0%,
+  100% {
+    opacity: 0.72;
+  }
+
+  50% {
+    opacity: 1;
+  }
 }
 
-.hero-index-desc {
-  overflow: hidden;
-  font-size: var(--fs-sm);
-  line-height: 1.4;
-  color: var(--text-secondary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+@keyframes hero-spoke-fade {
+  0%,
+  100% {
+    opacity: 0.72;
+  }
 
-.hero-index-arrow {
-  grid-column: 4;
-  grid-row: 1 / span 2;
-  flex: none;
-  font-size: var(--fs-h3);
-  color: var(--text-muted);
-  transition:
-    transform var(--transition-interactive),
-    color var(--transition-interactive);
-}
-
-.hero-index-row:hover .hero-index-arrow,
-.hero-index-row:focus-visible .hero-index-arrow {
-  color: var(--accent);
-  transform: translateX(4px);
+  50% {
+    opacity: 1;
+  }
 }
 
 /* ── 背景动效 ──────────────────────────────────────────────── */
@@ -770,9 +895,14 @@ const handleLearnMore = () => {
     padding-block: clamp(40px, 6vh, 72px);
   }
 
-  .hero-index {
+  .hero-radial {
     width: 100%;
     max-width: none;
+  }
+
+  /* 单列时星图不必占满整行：半径跟着版心收，四个名字才不会压到版心边缘 */
+  .hero-radial-plane {
+    width: min(100%, 24rem);
   }
 
   .hero-subtitle {
@@ -781,7 +911,7 @@ const handleLearnMore = () => {
 }
 
 /* 767 以下：`.hero-content{display:contents}` 把文字块摊平，用 order 排手机端顺序。
-   手机上索引放在 CTA 之后、承诺之前 —— 先给人「能去哪」，再给「凭什么信」 */
+   星图排在标题之后、导语之前 —— 它是这一屏的「图形」，先给看，再给读 */
 @media (max-width: 767px) {
   .hero-inner {
     display: flex;
@@ -808,20 +938,19 @@ const handleLearnMore = () => {
     line-height: 1.08;
   }
 
-  .hero-subtitle {
+  .hero-radial {
     order: 3;
+    margin-top: var(--ec-space-2);
+  }
+
+  .hero-subtitle {
+    order: 4;
     font-size: var(--fs-body);
   }
 
   .hero-actions {
-    order: 4;
-    margin-top: 0;
-  }
-
-  .hero-index {
     order: 5;
-    max-width: none;
-    margin-top: var(--ec-space-2);
+    margin-top: 0;
   }
 
   .hero-features {
@@ -833,20 +962,26 @@ const handleLearnMore = () => {
     order: 7;
   }
 
-  .hero-index-row {
-    padding: calc(var(--space-unit) * 1.5) 0;
+  .hero-radial-plane {
+    width: min(100%, 19rem);
   }
 
-  .hero-index-title {
-    font-size: var(--fs-h2);
-  }
-
-  .hero-index-desc {
-    font-size: var(--ec-caption-size);
-  }
-
-  .hero-index-arrow {
+  .hero-radial-name {
     font-size: var(--fs-body);
+  }
+
+  .hero-radial-en {
+    font-size: calc(var(--ec-micro-size) * 0.9);
+  }
+
+  .hero-radial-core {
+    width: calc(var(--space-unit) * 8);
+    height: calc(var(--space-unit) * 8);
+  }
+
+  .hero-radial-mark {
+    width: calc(var(--space-unit) * 4.75);
+    height: calc(var(--space-unit) * 4.75);
   }
 }
 
@@ -878,12 +1013,16 @@ const handleLearnMore = () => {
     font-size: var(--ec-caption-size);
   }
 
-  .hero-index-label {
-    font-size: calc(var(--ec-micro-size) * 0.92);
+  .hero-radial-plane {
+    width: min(100%, 16rem);
   }
 
-  .hero-index-title {
-    font-size: var(--fs-h3);
+  .hero-radial-name {
+    font-size: var(--fs-sm);
+  }
+
+  .hero-radial-eyebrow {
+    font-size: calc(var(--ec-micro-size) * 0.92);
   }
 }
 </style>

@@ -9,6 +9,42 @@
 
 ---
 
+## [4.41.0] — 2026-12-04
+
+主页第八次改版：首屏右栏从「站点目录」换成**星图**；星野补上退场与首屏接缝治理，滚动时不再像翻到另一个页面。
+
+### 新增
+
+- `HeroSection.vue`：右栏改成**星图**（`.hero-radial`）—— 品牌徽标在圆心，四条辐线放射到
+  「商品分类 / 实用工具 / 会员权益 / 关于星辰」四个星点，每个星点带中文名 + 等宽英文小字；
+  外圈两圈刻度环（`stroke-dasharray` 画的短刻度）与一道虚线光环，刻度环 240s 反向慢转，
+  星点 7s 错峰呼吸，辐线 9s 呼吸。用**放射**而不是连接线：四个入口之间没有先后，
+  折线会读成一条动线。`prefers-reduced-motion` 下三条动画全停。
+- `constants/content.js` / `en-US/common.js`：`HERO` 的 `indexLabel` / `indexHint` 改为
+  `mapLabel`（`STAR MAP`）/ `mapHint`（`点一颗星，从这里开始`）；`index` 每项去掉长说明、加 `en`。
+
+### 变更
+
+- **星野退场**：`.hero-sky` 加 `mask-image: linear-gradient(to bottom, black 58%, transparent 100%)`，
+  星点与星云在首屏下三分之一开始散掉，而不是「到边为止」。
+- **星云亮度**：`.hero-sky-nebula--one` 的 accent 从 17% 收到 **13%** —— 它原本是全屏最亮的一块，
+  与素净的商品区并置时最像「另一个页面」。
+- **首屏接缝**：新增 `.hero::after`，用 `linear-gradient(to bottom, transparent, var(--bg-page))`
+  盖住最后 `clamp(96px, 14vh, 180px)`，首屏结束时两侧同色。
+- **手机端顺序**：星图从第 5 位提前到第 3 位（标题之后、导语之前）—— 图形先给看，文字后给读；
+  手机上星图 256px、节点名 14px。
+- `test/designTokens.test.js`：`RUNTIME_SCOPED_VARS` 增加 `--angle` / `--dx` / `--dy` / `--delay`
+  （星图节点几何与呼吸错峰由模板 `:style` 注入，与 `--i`、`--sky-shift` 同一条规矩）。
+
+### 测试
+
+- `npm run lint` 干净；`npm test` **1318 pass / 0 fail**；`npm run build` ✓。
+- 7 档实测（Edge headless）：1920 页高 2973 / 1440 **2793** / 1424×765 2658 / 1024 3161 /
+  768 4320 / 390 **3227** / 320 3172；星图直径 480 → 429 → 384 → 256；`overflowX` 全 0，控制台 0 error。
+- 四个节点游客态实测直达 `/categories`、`/tool`、`/member/benefits`、`/about`；
+  暗色下页面 `rgb(11,14,20)`、徽标盘 `rgb(18,22,31)`、节点名 `rgb(232,235,242)`。
+- 接缝实测（滚到首屏底边前 55% 处截图）：天空已淡出为页面底色，与「热门商品」之间无可见边界。
+
 ## [4.40.0] — 2026-12-04
 
 主页第七次改版：首屏右栏**不再放商品**，改成一份四行站点索引（目录）。旧的通顶橱窗整块删除。

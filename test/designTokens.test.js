@@ -131,6 +131,12 @@ const RUNTIME_SCOPED_VARS = [
   // 首屏星野的滚动视差位移（px），HeroSection 在 rAF 里用
   // el.style.setProperty('--sky-shift', …) 注入，样式侧只负责消费
   '--sky-shift',
+  // 首屏星图的节点几何：周向角（deg）、圆心偏移（%），以及星点/辐线的呼吸错峰（s）。
+  // HeroSection 用 :style 逐个注入，样式侧只负责消费
+  '--angle',
+  '--dx',
+  '--dy',
+  '--delay',
 ]
 
 /** 统一断点（见 variables.css 末尾的文档注释与 project-ui-system Skill） */
