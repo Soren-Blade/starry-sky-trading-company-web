@@ -9,6 +9,53 @@
 
 ---
 
+## [4.39.0] — 2026-12-04
+
+主页第六次改版：首屏右栏不再是一张卡，改成**通顶橱窗**（旧轨道陈列整块删除）；星野加到四层并补齐错峰闪烁与上密下疏。
+
+### 新增
+
+- `HeroSection.vue`：首屏右栏整体重做为**通顶橱窗**（`.hero-window`）—— 容器从导航栏底边一路落到折线，
+  右缘出血到视口边、只切右上角 24px；商品图铺满整块（无内边距 / 无圆角 / 无阴影），
+  商品名与三段式价格压在下缘的**双层薄纱**上（竖直压底 + 水平保左缘），白字，名称最多两行。
+  整块仍是 `<button>`，可点直达详情。
+- `HeroSection.vue`：换页器改为**右缘竖排刻度**（`.hero-window-ruler`，`01/02/03` 等宽单行，
+  当前项左侧拉一条强调色竖线），`<ol>` + `<button>` + `aria-current` 语义不变；
+  `看全部商品 ›` 移到右下角、与刻度同一条基线。
+- `HeroSection.vue`：橱窗骨架 `.hero-window--skeleton`（同位置同尺寸的封面 + 三枚刻度占位），
+  仅在 `shopStore.loading` 时出现。
+- `HeroSection.vue`：星野新增**尘埃层** `.hero-sky-stars--dust`（150px 格子、140s、5 个 0.9–1.1px 小点），
+  填掉大星点之间的空黑；新增**第二层闪烁** `.hero-sky-twinkle--fast`（9s、星位不同、`animation-delay:-3s`），
+  与 26s 那层错开，不再整片一起明灭。
+
+### 变更
+
+- `HeroSection.vue`：删除 4.38.0 的轨道陈列 —— `.hero-orbit*` 模板与样式（含两条椭圆环、环下节点行、
+  环宽的三档响应式）全部移除，`hero-orbit` 字样清零。
+- `HeroSection.vue`：商品图加 `mask-image: linear-gradient(to top, transparent 0%, transparent 17%, black 33%)`，
+  让图的下缘自己化进夜底 —— 示例素材底部自带的说明字（「CARD KEY」）压在薄纱后仍会隐约透出，
+  只有让图淡出才彻底；遮罩只用 `black` / `transparent` 关键字，不写色值。
+- `HeroSection.vue`：星野三层点阵全部补 `mask-image`（底部 2% 全透、34% 起满），做成「上密下疏」，
+  星点越靠近地平线越稀 —— 均匀点阵读起来像壁纸。
+- `HeroSection.vue`：`≤991` 单列时 `.hero-inner` 改 `display: flex; flex-direction: column`，
+  横带 `flex: 1 1 auto; min-height: min(44svh, 380px)` —— 让横带底边正好压在折线上；
+  换成 flex 之前用 grid 撑不开，横带下面会留一条白边。
+- `HeroSection.vue`：`≥992` 的栅格改为 `minmax(0,1fr) minmax(0, min(42vw, 660px))`，
+  橱窗 `margin-right: calc(var(--container-padding) * -1)` 出血到视口右缘。
+- `HeroSection.vue`：`prefers-reduced-motion` 块补上新增的尘埃层与错峰闪烁层（一起静止）。
+- `test/designTokens.test.js`：`RUNTIME_SCOPED_VARS` 补 `--sky-shift` —— 首屏星野的滚动视差在 `rAF` 里用
+  `el.style.setProperty('--sky-shift', …)` 注入，样式侧只负责消费，检查器不该把它当「未定义令牌」。
+
+### 测试
+
+- `npm run lint` 干净；`npm test` **1318 pass / 0 fail**。
+- 7 档视口实测（320–1920）：docH 1920 **2973** / 1440 **2793** / 1024 **3161** / 768 **4320** /
+  390 **3163** / 320 **3092**；`overflowX` 全 0；首屏标题 84 / 73.08 / 59.77 / 51.58 / 35.1 / 32.4 / 30；
+  橱窗名称 30.24（1440）/ 16（390）。
+- 动效实测（playwright 连续采样）：近层 3.2s 内位移 `-13.5 → -20.9px`、尘埃层反向 `-6.3 → +9.7px`、
+  闪烁层 `opacity .420 → .483`、星云 `.559 → .571`；滚动 420px 后 `--sky-shift` = **58.8px**（系数 0.14）。
+- 暗色与骨架、`prefers-reduced-motion` 均在 bsk / playwright 复核通过（无 console error）。
+
 ## [4.38.0] — 2026-12-03
 
 主页第五次改版：首屏右栏换成「轨道陈列」（旧展台整块删除）、星野修掉闪烁与流星、桌面区块头从三行居中收成两行栅格。

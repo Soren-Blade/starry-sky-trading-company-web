@@ -128,6 +128,9 @@ const RUNTIME_SCOPED_VARS = [
   // 底部 Tab Bar 选中项序号，BottomNav 用 :style="{ '--nav-index': activeIndex }"
   // 注入，供共享胶囊与其软尾做 translateX 位移
   '--nav-index',
+  // 首屏星野的滚动视差位移（px），HeroSection 在 rAF 里用
+  // el.style.setProperty('--sky-shift', …) 注入，样式侧只负责消费
+  '--sky-shift',
 ]
 
 /** 统一断点（见 variables.css 末尾的文档注释与 project-ui-system Skill） */
