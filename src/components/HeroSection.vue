@@ -1,11 +1,11 @@
 <template>
   <section class="hero">
     <!--
-      背景「星野」层（4.39.0）
+      背景「星野」层
 
       为什么还是 CSS 点阵：站点叫「星辰商行」，星野是品牌语义的一部分。
 
-      4.37.0 的两个 bug 与根因（4.38.0 已修，此处留档避免回退）：
+      4.37 的两个 bug 与根因（4.38 已修，此处留档避免回退）：
         1. **「动画后会突然一闪」**：`sky-drift` 把平铺纹理位移了 (-120px, -90px)，
            而格子是 120×120 —— 水平 120 是整数倍（无缝），垂直 90 不是，所以每 52s
            一轮结束时垂直方向会瞬间跳回 0（跳 30px），整片星野跟着闪一下。
@@ -13,14 +13,9 @@
         2. **「突然一个亮线滑下来」**：那是流星。一个与内容无关、只能被解释成
            「装饰」的动效，违反「动效只解释变化，不表演」（总纲 9）。已整层删除。
 
-      4.39.0 的加法都是「纵深」，不是「事件」：
-        1. 近层星点：52s 漂一格 120×120（左上斜移，无缝循环）；
-        2. 中层星点：78s 反向漂一格 200×200，尺寸介于远近之间 —— 三层才有真视差；
-        3. 远层星点：96s 反向漂一格 300×300，几乎不动；
-        4. 闪烁层：26s 明暗 0.40 ↔ 0.58（幅度压在噪声级，不再是「一闪」）；
-        5. 星云：两团 accent / 紫的低透明度柔光，74s / 92s 缓慢漂移；
-        6. 滚动视差：整层按 `scrollY * 0.14` 滞后上移（JS 只写一个 CSS 变量）；
-        7. 辉光：34s 呼吸 0.50 ↔ 0.62。
+      4.39 的加法都是「纵深」，不是「事件」：
+        近 120px/52s、中 200px/78s 反向、远 300px/96s、尘埃 150px/140s，
+        两层错峰闪烁（26s / 9s）、两团星云（74s / 92s）、滚动视差（0.14 倍）。
       全部只动 transform / opacity，不触发重排；`prefers-reduced-motion` 下全停。
     -->
     <div ref="skyRef" class="hero-sky" aria-hidden="true">
@@ -93,204 +88,87 @@
       </div>
 
       <!--
-        右栏「橱窗」（4.39.0 全新设计 —— 不再是一个卡片）
+        右栏「目录」（4.40.0 —— 首屏不再放商品）
 
-        前两版都在「卡片」里做文章：主图 + 缩略图 rail、主图 + 环 + 节点。三次看下来
-        只记住「一个框里放了张图」，说明问题不在框里怎么排，而在「框」本身：卡片是
-        一件被框起来的物品，它天然把商品缩成一个控件；而首屏真正要卖的是东西本身。
+        前三版都把右栏做成了商品的容器：主图 + 缩略图 → 主图 + 环 + 节点 → 通顶橱窗。
+        三次都在换「怎么摆商品」，而问题从来不在摆法：**首屏一旦以商品为主体，
+        它就是一张会动的商品卡**，再大的字、再少的边距也只是更大的卡片。
 
-        这一版把容器拆掉，换成一扇开向夜空的门：
-          · 三面不闭合 —— 上、下贴着首屏的两条边，右侧伸出视口边缘（越界裁切），
-            只留左侧一条发丝线与文案栏对齐；它读作「版面的一道竖栏」，而不是
-            「浮在页面上的盒子」；
-          · 商品图铺满整栏（cover，纵向偏上取景），左下角压商品名与价格，字压在
-            自下而上的薄纱上 —— 深色商品底与浅色商品底都能读；
-          · 换页器贴右缘竖排：01 / 02 / 03，当前项拉出一条 accent 竖线（刻度，不是圆点）；
-          · 右下角一条「看全部商品 ›」引线，压在栏内。
+        这一版不再放图。右栏换成一份四行索引：编号、名称、一行说明、一个箭头，
+        行与行之间只有发丝线。它回答的是首屏真正该回答的两件事 ——
+        「这里是什么」和「从哪开始」；商品陈列交给下面的「热门商品」。
 
-        自动轮播 7s 一次，四条停止条件：悬停、键盘聚焦、页面不可见、系统减弱动效。
+        排版上的克制：没有底色块、没有圆角、没有图标方块。唯一的「动作」是悬停时
+        行左浮出一条 accent 发丝线与箭头右移 4px —— 提示这一行可以点，不表演。
       -->
-      <div v-if="picks.length" class="hero-window u-enter" :style="{ '--i': 2 }">
-        <button
-          type="button"
-          class="hero-window-frame"
-          :aria-label="`查看商品 ${productName(activePick)}`"
-          @click="openProduct(activePick)"
-          @mouseenter="paused = true"
-          @mouseleave="paused = false"
-          @focusin="paused = true"
-          @focusout="paused = false"
-        >
-          <Transition name="hero-window-swap" mode="out-in">
-            <span :key="activePick.id" class="hero-window-art">
-              <SmartImage
-                :src="activePick.main_image_url || activePick.image"
-                :alt="productName(activePick)"
-                fallback-icon="shopping-bag"
-              />
-            </span>
-          </Transition>
+      <nav class="hero-index u-enter" :style="{ '--i': 2 }" :aria-label="HERO.indexLabel">
+        <p class="hero-index-label">
+          <span>{{ HERO.indexLabel }}</span>
+          <span class="hero-index-hint">{{ HERO.indexHint }}</span>
+        </p>
 
-          <span class="hero-window-scrim" aria-hidden="true"></span>
-
-          <span class="hero-window-copy">
-            <span class="hero-window-eyebrow">{{ HERO.picksEyebrow }}</span>
-            <span class="hero-window-name">{{ productName(activePick) }}</span>
-            <span class="hero-window-price">
-              <span class="hero-window-price-sym">{{ priceOf(activePick).prefix }}</span>
-              <span class="hero-window-price-int">{{ priceOf(activePick).integer }}</span>
-              <span v-if="priceOf(activePick).decimals" class="hero-window-price-dec">
-                .{{ priceOf(activePick).decimals }}
+        <ol class="hero-index-list">
+          <li v-for="item in indexItems" :key="item.to" class="hero-index-item">
+            <router-link class="hero-index-row" :to="item.to">
+              <span class="hero-index-no">{{ item.no }}</span>
+              <span class="hero-index-body">
+                <span class="hero-index-title">{{ item.title }}</span>
+                <span class="hero-index-desc">{{ item.desc }}</span>
               </span>
-            </span>
-          </span>
-        </button>
-
-        <ol class="hero-window-ruler" aria-label="招牌商品换页">
-          <li v-for="(product, index) in picks" :key="product.id">
-            <button
-              type="button"
-              class="hero-window-tick"
-              :class="{ 'is-active': index === activeIndex }"
-              :aria-label="`切换到第 ${index + 1} 件招牌商品：${productName(product)}`"
-              :aria-current="index === activeIndex ? 'true' : undefined"
-              @click="select(index)"
-            >
-              {{ formatOrder(index) }}
-            </button>
+              <span class="hero-index-leader" aria-hidden="true"></span>
+              <AppIcon class="hero-index-arrow" name="chevron-right" />
+            </router-link>
           </li>
         </ol>
-
-        <router-link class="hero-window-more" to="/hot">
-          {{ HERO.picksAction }}
-          <AppIcon name="chevron-right" />
-        </router-link>
-      </div>
-
-      <!--
-        数据未到时的占位：与橱窗同尺寸同位置（不跳版），只在「确实在加载」时出现 ——
-        加载失败（error）时宁可不显示，也不要留一个永远不消失的灰块。
-      -->
-      <div v-else-if="shopLoading" class="hero-window hero-window--skeleton" aria-hidden="true">
-        <span class="hero-window-skeleton-art u-skeleton"></span>
-      </div>
+      </nav>
     </div>
   </section>
 </template>
 
 <script setup>
 /**
- * 首页首屏（4.38.0）
+ * 首页首屏（4.40.0）
  *
- * 这一版只动右侧与背景，左侧文案、会员速览与手机端 order 重排都沿用前几轮的结论：
- *
- *  1. **右栏换成「轨道陈列」**：商品立在两条极淡的椭圆环中心，换页器是环上的三个
- *     等宽数字节点（不再是缩略图）。自动轮播 7s，悬停 / 聚焦 / 页面不可见 /
- *     减弱动效时停。
- *  2. **星野修掉两处「故障感」**：平铺纹理的位移改成格子尺寸的整数倍（原来垂直
- *     90px 对 120px 格子，一轮结束时跳 30px，看起来就是「突然一闪」）；流星整层
- *     删除 —— 一个与内容无关、只能被读成装饰的动效，不如没有。
- *  3. **手机端顺序不变**：`.hero-content { display: contents }` 让文字块直接成为
- *     首屏栅格的子项，「标题 → 陈列 → 导语 → CTA → 承诺」只靠 `order` 表达。
+ * 与前几版的关系：
+ *  1. **右栏不再是商品**：换成一列四行的站点索引（分类 / 工具 / 会员 / 关于）。
+ *     理由见模板里那段注释 —— 只要首屏以商品为主体，它就还是商品卡。
+ *  2. **星野沿用 4.39 的四层 + 视差**：位移是平铺格子的整数倍，没有接缝跳变；
+ *     没有流星；`prefers-reduced-motion` 下全停。
+ *  3. **手机端顺序**：`.hero-content { display: contents }` 让文字块直接成为首屏
+ *     弹性子项，「标题 → 导语 → CTA → 目录 → 承诺」只靠 `order` 表达。
  *
  * 保留的行为：`shop-click` / `learn-more-click` 事件、会员速览的 `hasBenefits`
  * 契约判断（`!== undefined`）、`--i` 入场序号。
  */
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
-import { useRouter } from 'vue-router'
 
 import AppIcon from '@/components/AppIcon.vue'
-import SmartImage from '@/components/SmartImage.vue'
-import { domUtils, formatUtils } from '@/utils/index.js'
+import { domUtils } from '@/utils/index.js'
 import { HERO } from '@/constants/index.js'
 import { useHeroStore } from '@/stores/hero.js'
 import { useShopStore } from '@/stores/shop.js'
-import { useThemeStore } from '@/stores/theme.js'
 
 const emit = defineEmits(['shop-click', 'learn-more-click'])
 
-const ROTATE_MS = 7000
-
-const router = useRouter()
 const heroStore = useHeroStore()
 const shopStore = useShopStore()
-const themeStore = useThemeStore()
-const { shopInfo } = storeToRefs(shopStore)
-const shopLoading = computed(() => shopStore.loading)
+const { shopClass } = storeToRefs(shopStore)
 
 const benefits = computed(() => heroStore.benefits || {})
 
-/** 招牌商品：取商品列表前三件（列表本身已按服务端排序） */
-const picks = computed(() => (shopInfo.value || []).slice(0, 3))
-
-const activeIndex = ref(0)
-const paused = ref(false)
-
-const activePick = computed(() => picks.value[activeIndex.value] || picks.value[0] || {})
-
-/** 商品数量变化（首屏数据晚于渲染到达）时把索引收回范围内 */
-watch(picks, (list) => {
-  if (activeIndex.value > list.length - 1) activeIndex.value = 0
+/**
+ * 索引第一项（商品分类）的说明行用真实分类名拼，避免写死一份会和后台脱节的名录；
+ * 分类还没到时给一句不承诺具体类目的兜底。
+ */
+const categoryLine = computed(() => {
+  const names = (shopClass.value || []).map((item) => item.category_name).filter(Boolean)
+  return names.length ? names.slice(0, 4).join(' · ') : '从数码到生活，四类精选'
 })
 
-/* ── 自动轮播：四条停止条件 ─────────────────────────────────────
- * 定时器只在「有 2 件以上、没暂停、没减弱动效」时跑；用 watch 管暂停状态，
- * 避免在 setInterval 里每秒判断一次。
- */
-let rotateTimer = null
-let reduceMotion = false
-
-const stopRotate = () => {
-  if (rotateTimer) {
-    clearInterval(rotateTimer)
-    rotateTimer = null
-  }
-}
-
-const startRotate = () => {
-  stopRotate()
-  if (reduceMotion || paused.value || picks.value.length < 2) return
-  rotateTimer = setInterval(() => {
-    if (document.hidden) return
-    activeIndex.value = (activeIndex.value + 1) % picks.value.length
-  }, ROTATE_MS)
-}
-
-watch([paused, picks], startRotate)
-
-const select = (index) => {
-  activeIndex.value = index
-  // 手选之后重新计时：否则刚点的这张可能只剩 1s 就被换走
-  startRotate()
-}
-
-/** 货币描述来自主题（技术风主题是 `$` 且不带小数），与商品卡同一口径 */
-const currency = computed(() => ({
-  prefix: themeStore.pricePrefix,
-  decimals: themeStore.priceDecimals,
-}))
-
-const priceOf = (product) => formatUtils.splitPrice(product?.price, currency.value)
-
-/**
- * 商品名：服务端字段是 `main_title`（商品卡的 h3 也取这个），
- * 兜底 `title` 是历史数据/工具卡片的兼容写法。
- */
-const productName = (product) => product?.main_title || product?.title || '商品'
-
-const formatOrder = (index) => String(index + 1).padStart(2, '0')
-
-const openProduct = (product) => {
-  const id = Number(product?.id)
-  if (!Number.isFinite(id)) return
-  router.push({ name: 'ProductDetail', params: { id } })
-}
-
-const handleVisibility = () => {
-  if (document.hidden) stopRotate()
-  else startRotate()
-}
+const indexItems = computed(() =>
+  (HERO.index || []).map((item) => ({ ...item, desc: item.desc || categoryLine.value }))
+)
 
 /* ── 星野滚动视差 ────────────────────────────────────────────────
  * 首屏往下滚时，星野比内容「慢半拍」（等效于整体下移一点），这点错位就是纵深。
@@ -299,6 +177,7 @@ const handleVisibility = () => {
  */
 const skyRef = ref(null)
 let skyRaf = 0
+let reduceMotion = false
 
 const applySkyShift = () => {
   skyRaf = 0
@@ -319,19 +198,13 @@ onMounted(() => {
   heroStore.fetchPersona({ silent: true })
 
   reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  document.addEventListener('visibilitychange', handleVisibility)
-
   if (!reduceMotion) {
     window.addEventListener('scroll', scheduleSkyShift, { passive: true })
     scheduleSkyShift()
   }
-
-  startRotate()
 })
 
 onBeforeUnmount(() => {
-  stopRotate()
-  document.removeEventListener('visibilitychange', handleVisibility)
   window.removeEventListener('scroll', scheduleSkyShift)
   if (skyRaf) cancelAnimationFrame(skyRaf)
 })
@@ -342,7 +215,7 @@ const handleShopNow = () => {
 
 const handleLearnMore = () => {
   emit('learn-more-click')
-  // 分类区在 4.37.0 从首页移除（导航栏已有入口），「了解更多」改为落到商品区
+  // 分类区在 4.37.0 从首页移除（导航栏与首屏目录都有入口），「了解更多」落到商品区
   domUtils.smoothScroll('#hot-products-section')
 }
 </script>
@@ -511,33 +384,25 @@ const handleLearnMore = () => {
   animation: sky-glow 34s ease-in-out infinite;
 }
 
-/* 首屏容器：吃满一屏（svh 处理手机地址栏伸缩）
- *
- * 与 4.38.0 的差别：**右侧不再吃容器内边距**。
- * 橱窗要伸出视口右缘才读作「版面的一道竖栏」，所以容器宽度放满、只在左侧留出版心
- * 的对齐线（`max(container-padding, (100% - container-max)/2)`）；竖直方向的呼吸
- * 交给文案块自己（`.hero-content` 的 padding-block）—— 这样橱窗才能从容器顶端贯通
- * 到底端，而不是被上下内边距压成一个带留白的盒子。
- */
+/* 首屏容器：吃满一屏（svh 处理手机地址栏伸缩）。
+   两栏回到版心内 —— 右栏是文本索引，不需要像橱窗那样出血。 */
 .hero-inner {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, min(42vw, 760px));
-  align-items: stretch;
-  gap: clamp(var(--ec-space-4), 3vw, var(--ec-space-12));
+  grid-template-columns: minmax(0, 1fr) minmax(0, min(34rem, 42%));
+  align-items: center;
+  gap: clamp(var(--ec-space-8), 6vw, var(--ec-space-16));
+  max-width: var(--container-max);
+  margin: 0 auto;
   min-height: calc(100svh - var(--navbar-height));
-  padding-left: max(var(--container-padding), calc((100% - var(--container-max)) / 2));
-  padding-right: 0;
+  padding: clamp(48px, 8vh, 112px) var(--container-padding);
 }
 
 .hero-content {
   display: flex;
   flex-direction: column;
-  align-self: center;
   gap: var(--ec-space-4);
   min-width: 0;
-  padding-block: clamp(48px, 8vh, 112px) clamp(40px, 7vh, 96px);
-  padding-right: var(--ec-space-2);
 }
 
 .hero-eyebrow {
@@ -649,252 +514,164 @@ const handleLearnMore = () => {
   font-weight: var(--fw-label);
 }
 
-/* ── 右侧「橱窗」 ─────────────────────────────────────────────
- * 四件事让它不像卡片：
- *   1) 没有圆角、没有四边框（只有左侧一条发丝线）、没有阴影；
- *   2) 上下贴住首屏的两条边、右缘伸到视口外 —— 三面越界，读作版面竖栏；
- *   3) 名称 / 价格 / 刻度都压在图上，而不是排在框下面；
- *   4) 换页器是右缘的竖排刻度，不是一排圆点或缩略图。
+/* ── 右栏「目录」 ─────────────────────────────────────────────
+ * 只有两种元素：文字与发丝线。没有底色块、圆角、图标方块 —— 一旦有，
+ * 它又会变成一个「卡片列表」，只是从商品卡换成了入口卡。
  */
-.hero-window {
-  position: relative;
-  align-self: stretch;
-  min-width: 0;
-  min-height: 100%;
-}
-
-.hero-window-frame {
-  position: absolute;
-  inset: 0;
-  display: block;
-  width: 100%;
-  padding: 0;
-  overflow: hidden;
-  cursor: pointer;
-  text-align: left;
-  background: var(--ec-neutral-950);
-  border: 0;
-  border-left: var(--stroke-width) solid var(--divider);
-}
-
-.hero-window-frame:focus-visible {
-  outline: none;
-  box-shadow: var(--ec-ring);
-}
-
-.hero-window-art {
-  position: absolute;
-  inset: 0;
-  display: block;
-  overflow: hidden;
-  /* 图的下缘自己「化进」夜底：示例素材的底部有一行自带说明字，
-     给它压一层半透明薄纱只能把它压灰，压不掉；让它随图一起淡出才彻底。
-     淡出用关键字 black/transparent，不写色值（EC L-01）。
-     14% 处就压到 0 —— 15% 高度正是商品名那一带，再高一点图上文字就会透出来。 */
-  mask-image: linear-gradient(to top, transparent 0%, transparent 17%, black 33%);
-}
-
-.hero-window-art :deep(img) {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  /* 方形商品图（640×640）铺进竖栏：纵向偏上取景，把主体留在画面上半部 */
-  object-position: center 40%;
-}
-
-/* 双层薄纱：竖直一层把下半压到近实底（图上自带的文字与图形到这儿要消失），
-   水平一层保左下角 —— 商品图左上、右下都可能很亮，只压竖直方向盖不住左缘。
-   两层叠加后，图的上半部仍保持原样 */
-.hero-window-scrim {
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(
-      to top,
-      color-mix(in srgb, var(--ec-neutral-950) 88%, transparent) 0%,
-      color-mix(in srgb, var(--ec-neutral-950) 54%, transparent) 30%,
-      transparent 58%
-    ),
-    linear-gradient(
-      to right,
-      color-mix(in srgb, var(--ec-neutral-950) 46%, transparent) 0%,
-      transparent 52%
-    );
-}
-
-.hero-window-copy {
-  position: absolute;
-  right: clamp(var(--ec-space-6), 5vw, calc(var(--space-unit) * 9));
-  bottom: clamp(var(--ec-space-6), 6vh, calc(var(--space-unit) * 10));
-  left: clamp(var(--ec-space-5), 4vw, calc(var(--space-unit) * 8));
+.hero-index {
   display: grid;
-  gap: var(--ec-space-3);
-  color: var(--ec-white);
+  gap: var(--ec-space-2);
+  min-width: 0;
 }
 
-/* 标签本身不承载信息（右侧刻度已说明这是三件里的一件），
-   它只负责把「这是精选」这件事说出口，所以压到最小、最淡 */
-.hero-window-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ec-space-2);
+.hero-index-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--ec-space-3);
+  margin: 0;
+  padding-bottom: var(--ec-space-2);
+  border-bottom: var(--stroke-width) solid var(--divider);
   font-family: var(--font-mono);
   font-size: var(--ec-micro-size);
   font-weight: var(--fw-label);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: color-mix(in srgb, var(--ec-white) 66%, transparent);
+  letter-spacing: var(--tracking-label);
+  text-transform: var(--label-transform);
+  color: var(--accent);
 }
 
-.hero-window-eyebrow::before {
-  content: '';
-  width: var(--ec-space-4);
-  height: var(--stroke-width);
-  background: var(--ec-white);
+.hero-index-hint {
+  color: var(--text-muted);
+  letter-spacing: normal;
+  text-transform: none;
 }
 
-/* 名称最多两行：图上的字是标题，不是商品描述 */
-.hero-window-name {
-  display: -webkit-box;
-  overflow: hidden;
-  font-family: var(--font-display);
-  font-size: clamp(var(--fs-h2), 2.1vw, calc(var(--space-unit) * 5));
-  font-weight: var(--fw-display);
-  letter-spacing: var(--tracking-display);
-  line-height: 1.16;
-  color: var(--ec-white);
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.hero-window-price {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 2px;
-  color: var(--ec-white);
-}
-
-.hero-window-price-sym {
-  font-size: var(--ec-caption-size);
-}
-
-.hero-window-price-int {
-  font-family: var(--ec-font-num);
-  font-size: clamp(var(--fs-h2), 2vw, calc(var(--space-unit) * 4.5));
-  font-variant-numeric: tabular-nums;
-  font-weight: var(--fw-heading);
-}
-
-.hero-window-price-dec {
-  font-family: var(--ec-font-num);
-  font-size: var(--ec-caption-size);
-  font-variant-numeric: tabular-nums;
-}
-
-/* 右缘刻度：竖排 01/02/03，当前项在左侧拉出一条 accent 竖线 */
-.hero-window-ruler {
-  position: absolute;
-  top: 50%;
-  right: clamp(var(--ec-space-3), 2.2vw, var(--ec-space-6));
-  display: flex;
-  flex-direction: column;
-  gap: var(--ec-space-2);
+.hero-index-list {
+  display: grid;
   margin: 0;
   padding: 0;
   list-style: none;
-  translate: 0 -50%;
+  /* 收口的那条线：目录要「合上」，否则最后一行像被截断 */
+  border-bottom: var(--stroke-width) solid var(--divider);
 }
 
-.hero-window-tick {
+/* 行与行之间只隔一条发丝线：这是「目录」与「卡片列表」在视觉上的分界 */
+.hero-index-item + .hero-index-item {
+  border-top: var(--stroke-width) solid var(--divider);
+}
+
+/*
+ * 一行 = 编号 / 名称+说明 / 引线 / 箭头。
+ * 引线（点状）是「目录」最省字的一种排版：它把左侧条目与右侧箭头连起来，
+ * 既填掉中间的空白，又不用加底色块或边框。
+ */
+.hero-index-row {
   position: relative;
   display: grid;
-  place-items: center;
-  width: calc(var(--space-unit) * 3.5);
-  height: calc(var(--space-unit) * 3);
-  padding: 0;
-  cursor: pointer;
-  font-family: var(--font-mono);
-  font-size: var(--ec-micro-size);
-  font-variant-numeric: tabular-nums;
-  color: color-mix(in srgb, var(--ec-white) 62%, transparent);
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-pill);
+  grid-template-columns: auto minmax(0, max-content) minmax(var(--ec-space-4), 1fr) auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  gap: 0 var(--ec-space-3);
+  padding: clamp(14px, 2.1vh, 22px) 0;
+  color: var(--text-primary);
+  text-decoration: none;
   transition: color var(--transition-interactive);
 }
 
-.hero-window-tick:hover,
-.hero-window-tick:focus-visible {
-  color: var(--ec-white);
-  outline: none;
-  box-shadow: var(--ec-ring);
-}
-
-.hero-window-tick.is-active {
-  color: var(--ec-white);
-}
-
-.hero-window-tick.is-active::before {
+/* 悬停时行左浮出一条 accent 发丝线：提示可点，不移动文字、不铺底色 */
+.hero-index-row::before {
   content: '';
   position: absolute;
-  top: 50%;
-  left: calc(var(--space-unit) * -1.25);
-  width: 2px;
-  height: calc(var(--space-unit) * 2.5);
+  left: calc(var(--ec-space-3) * -1);
+  top: 0;
+  bottom: 0;
+  width: var(--stroke-width);
   background: var(--accent);
-  translate: 0 -50%;
-}
-
-.hero-window-more {
-  position: absolute;
-  right: clamp(var(--ec-space-4), 3vw, var(--ec-space-8));
-  bottom: clamp(var(--ec-space-3), 4vh, var(--ec-space-6));
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ec-space-1);
-  padding: var(--ec-space-1) var(--ec-space-2);
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-label);
-  color: var(--ec-white);
-  text-decoration: none;
-  border-radius: var(--radius-pill);
-}
-
-.hero-window-more:hover {
-  text-decoration: underline;
-}
-
-.hero-window-more:focus-visible {
-  outline: none;
-  box-shadow: var(--ec-ring);
-}
-
-/* 换页：交叉淡入，没有位移 —— 商品是「显影」而不是「滑过」 */
-.hero-window-swap-enter-active,
-.hero-window-swap-leave-active {
-  transition: opacity var(--ec-dur-base) var(--ec-ease-out);
-}
-
-.hero-window-swap-enter-from,
-.hero-window-swap-leave-to {
   opacity: 0;
+  transition: opacity var(--transition-interactive);
 }
 
-/* 骨架：与橱窗同位同尺寸，数据到达时不跳版 */
-.hero-window--skeleton {
-  min-height: 100%;
+.hero-index-row:hover::before,
+.hero-index-row:focus-visible::before {
+  opacity: 1;
 }
 
-.hero-window-skeleton-art {
-  display: block;
-  width: 100%;
-  height: 100%;
-  min-height: inherit;
+.hero-index-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.hero-index-no {
+  grid-row: 1 / span 2;
+  align-self: start;
+  padding-top: 0.5em;
+  font-family: var(--font-mono);
+  font-size: var(--ec-micro-size);
+  letter-spacing: var(--tracking-label);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  transition: color var(--transition-interactive);
+}
+
+.hero-index-row:hover .hero-index-no,
+.hero-index-row:focus-visible .hero-index-no {
+  color: var(--accent);
+}
+
+.hero-index-body {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: grid;
+  gap: calc(var(--space-unit) * 0.5);
+  min-width: 0;
+}
+
+/* 引线：与名称同一行、竖向居中，安静地连到箭头。
+   用 dashed 而不是 dotted —— 1px 的点在高分屏上会被抹成灰雾，读不出「引线」。 */
+.hero-index-leader {
+  grid-column: 3;
+  grid-row: 1;
+  height: 0;
+  border-bottom: var(--stroke-width) dashed var(--border);
+}
+
+.hero-index-title {
+  font-family: var(--font-display);
+  font-size: clamp(20px, 1.5vw, 26px);
+  font-weight: var(--fw-heading);
+  letter-spacing: var(--tracking-display);
+  line-height: 1.2;
+}
+
+.hero-index-desc {
+  overflow: hidden;
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+  color: var(--text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hero-index-arrow {
+  grid-column: 4;
+  grid-row: 1 / span 2;
+  flex: none;
+  font-size: var(--fs-h3);
+  color: var(--text-muted);
+  transition:
+    transform var(--transition-interactive),
+    color var(--transition-interactive);
+}
+
+.hero-index-row:hover .hero-index-arrow,
+.hero-index-row:focus-visible .hero-index-arrow {
+  color: var(--accent);
+  transform: translateX(4px);
 }
 
 /* ── 背景动效 ──────────────────────────────────────────────── */
 /* 位移严格等于平铺格子的整数倍：120×120 的格子就漂 -120,-120；
-   300×300 的格子就漂 +300,+300。任何「非整数倍」都会在循环回到起点时跳一下。 */
+    300×300 的格子就漂 +300,+300。任何「非整数倍」都会在循环回到起点时跳一下。 */
 @keyframes sky-drift {
   to {
     transform: translate3d(-120px, -120px, 0);
@@ -957,7 +734,7 @@ const handleLearnMore = () => {
   }
 }
 
-/* 系统开了「减弱动态效果」：星野、星云与辉光全部静止，换页只留淡入淡出 */
+/* 系统开了「减弱动态效果」：星野、星云与辉光全部静止 */
 @media (prefers-reduced-motion: reduce) {
   .hero-sky-stars,
   .hero-sky-stars--mid,
@@ -978,84 +755,43 @@ const handleLearnMore = () => {
 /* ── 响应式：断点统一 1199 / 991 / 767 / 575 ────────────────── */
 @media (max-width: 1199px) {
   .hero-inner {
-    /* 版心收窄时橱窗跟着收，否则文案栏会被挤到只剩 300px */
-    grid-template-columns: minmax(0, 1fr) minmax(0, min(46vw, 560px));
-    gap: var(--ec-space-6);
+    /* 版心收窄时右栏跟着收，否则文案栏会被挤到只剩 300px */
+    grid-template-columns: minmax(0, 1fr) minmax(0, min(28rem, 44%));
+    gap: var(--ec-space-8);
   }
 }
 
-/* 740–991：单列。橱窗不再占半屏，改成一条横带（左右也出血） */
+/* 992 以下单列：索引落在文案下面，宽度收到 34rem 以内（整行太宽不好扫读） */
 @media (max-width: 991px) {
   .hero-inner {
-    /* 单列时改用 flex：橱窗要从文字块底部一路撑到首屏底边，
-       用 grid 的 align-content 只能把剩余高度摊成空白，撑不开横带 */
-    display: flex;
-    flex-direction: column;
-    min-height: calc(100svh - var(--navbar-height));
-    gap: var(--ec-space-5);
-    padding-inline: var(--container-padding);
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    gap: var(--ec-space-8);
+    padding-block: clamp(40px, 6vh, 72px);
   }
 
-  .hero-content {
-    padding-block: clamp(32px, 5vh, 64px) 0;
-    padding-right: 0;
+  .hero-index {
+    width: 100%;
+    max-width: none;
   }
 
   .hero-subtitle {
     max-width: 46ch;
   }
-
-  .hero-window {
-    /* flex:1 吃掉首屏剩余高度，横带的底边正好压在折线上 */
-    flex: 1 1 auto;
-    height: auto;
-    min-height: min(44svh, 380px);
-    margin-inline: calc(var(--container-padding) * -1);
-  }
-
-  /* 横带里刻度改横排，落在右下角 */
-  .hero-window-ruler {
-    top: auto;
-    right: clamp(var(--ec-space-4), 3vw, var(--ec-space-6));
-    bottom: clamp(var(--ec-space-4), 4vh, var(--ec-space-6));
-    flex-direction: row;
-    translate: none;
-  }
-
-  .hero-window-tick.is-active::before {
-    top: auto;
-    bottom: calc(var(--space-unit) * -0.5);
-    left: 50%;
-    width: calc(var(--space-unit) * 1.5);
-    height: 2px;
-    translate: -50% 0;
-  }
-
-  /* 区块头已经有「查看全部商品」，带内不再重复一次出口 */
-  .hero-window-more {
-    display: none;
-  }
 }
 
-/*
- * 手机端（≤767）：按手机用户的重排 —— 标题之后立刻给商品，导语与 CTAA 退到后面。
- *
- * `.hero-content { display: contents }` 让文字块不再是盒子，它的子项直接成为
- * 首屏栅格的子项，所以这里可以用 order 把「标题 → 陈列 → 导语 → CTA → 承诺」
- * 排出来，而不用复制一份移动端模板。
- */
+/* 767 以下：`.hero-content{display:contents}` 把文字块摊平，用 order 排手机端顺序。
+   手机上索引放在 CTA 之后、承诺之前 —— 先给人「能去哪」，再给「凭什么信」 */
 @media (max-width: 767px) {
   .hero-inner {
     display: flex;
     flex-direction: column;
-    /* 内容比一屏短时上下均分留白；比一屏长时从顶部开始排，不会把标题推出屏幕 */
     justify-content: center;
+    /* 基础规则里为两栏栅格写了 align-items: center；切成 flex 后它会让每个子项
+       缩成内容宽（按钮变成一小块），这里必须拉回 stretch */
     align-items: stretch;
-    gap: var(--ec-space-2);
-    /* 手机首屏的「一屏」要扣掉底部固定导航：否则最后一条内容会被压进导航条下面 */
-    min-height: calc(100svh - var(--navbar-height) - var(--bottom-nav-height));
-    padding: calc(var(--space-unit) * 3) calc(var(--container-padding) * var(--mobile-padding-scale))
-      calc(var(--space-unit) * 2);
+    gap: var(--ec-space-4);
+    padding: calc(var(--space-unit) * 4) calc(var(--container-padding) * var(--mobile-padding-scale));
   }
 
   .hero-content {
@@ -1072,123 +808,82 @@ const handleLearnMore = () => {
     line-height: 1.08;
   }
 
-  .hero-window {
-    order: 3;
-    height: min(40svh, 320px);
-    margin-block: calc(var(--space-unit) * 0.5);
-    /* 手机上橱窗左右都出血：贴着屏幕两边，视觉上是「一条横贯的夜空」 */
-    margin-inline: calc(var(--container-padding) * var(--mobile-padding-scale) * -1);
-  }
-
-  .hero-window-copy {
-    right: calc(var(--space-unit) * 10);
-    bottom: calc(var(--space-unit) * 3.5);
-    left: calc(var(--space-unit) * 2.5);
-    gap: var(--ec-space-1);
-  }
-
-  .hero-window-name {
-    font-size: var(--fs-h3);
-  }
-
-  .hero-window-price-int {
-    font-size: var(--fs-h2);
-  }
-
-  .hero-window-ruler {
-    top: calc(var(--space-unit) * 2);
-    right: calc(var(--space-unit) * 2);
-    bottom: auto;
-    gap: var(--ec-space-1);
-  }
-
-  .hero-window-tick {
-    width: calc(var(--space-unit) * 3);
-    height: calc(var(--space-unit) * 2.5);
-  }
-
   .hero-subtitle {
-    order: 4;
-    max-width: none;
+    order: 3;
     font-size: var(--fs-body);
-    line-height: 1.65;
   }
 
   .hero-actions {
-    order: 5;
+    order: 4;
     margin-top: 0;
+  }
+
+  .hero-index {
+    order: 5;
+    max-width: none;
+    margin-top: var(--ec-space-2);
   }
 
   .hero-features {
     order: 6;
     margin-top: 0;
-    gap: calc(var(--space-unit) * 0.5) var(--ec-space-3);
-    font-size: var(--ec-caption-size);
-  }
-
-  /* 手机上三条承诺压成一行小字：它们的作用是「让第一次来的人放心」，
-     不需要各占一块胶囊；同时把每个 chip 的内边距与边框去掉，省下 ≈12px 高度。 */
-  .hero-feature {
-    gap: calc(var(--space-unit) * 0.5);
-    font-size: var(--ec-caption-size);
-  }
-
-  .hero-feature + .hero-feature::before {
-    margin-right: var(--ec-space-1);
   }
 
   .hero-members {
     order: 7;
   }
+
+  .hero-index-row {
+    padding: calc(var(--space-unit) * 1.5) 0;
+  }
+
+  .hero-index-title {
+    font-size: var(--fs-h2);
+  }
+
+  .hero-index-desc {
+    font-size: var(--ec-caption-size);
+  }
+
+  .hero-index-arrow {
+    font-size: var(--fs-body);
+  }
 }
 
-/*
- * 窄手机（≤575）：CTA 主次分明 —— 主按钮满宽，次按钮退成文字链；
- * 承诺压成一行滚动小胶囊，不再占三行。
- */
 @media (max-width: 575px) {
   .hero-actions {
     flex-direction: column;
     align-items: stretch;
   }
 
+  /* 手机上两个等重满宽按钮会互相抵消：次级动作退成文字链 */
   .hero-actions .u-btn-secondary {
     height: auto;
-    padding: var(--ec-space-1) 0;
-    border-color: transparent;
-    background: transparent;
+    padding: var(--ec-space-2) 0;
     justify-content: flex-start;
+    background: transparent;
+    border-color: transparent;
     font-size: var(--fs-sm);
     color: var(--accent);
   }
 
-  .hero-actions .u-btn-secondary:hover:not(:disabled) {
+  .hero-actions .u-btn-secondary:hover {
     background: transparent;
     text-decoration: underline;
+    transform: none;
   }
 
   .hero-features {
-    flex-wrap: wrap;
-    gap: calc(var(--space-unit) * 0.5) var(--ec-space-2);
-    padding-bottom: 0;
+    gap: var(--ec-space-1) var(--ec-space-3);
+    font-size: var(--ec-caption-size);
   }
 
-  /* 一行小字时不再用竖线分隔：横排挤在一起，线会像断开的边框 */
-  .hero-feature + .hero-feature::before {
-    content: none;
+  .hero-index-label {
+    font-size: calc(var(--ec-micro-size) * 0.92);
   }
 
-  .hero-feature {
-    flex: none;
-    padding: 0;
-    font-size: var(--ec-micro-size);
-    background: transparent;
-    border: 0;
-    border-radius: 0;
-  }
-
-  .hero-title {
-    font-size: clamp(30px, 9vw, 40px);
+  .hero-index-title {
+    font-size: var(--fs-h3);
   }
 }
 </style>

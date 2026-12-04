@@ -30,6 +30,14 @@ export default {
     ],
     picksEyebrow: 'Picked for you',
     picksAction: 'See all products',
+    indexLabel: 'INDEX',
+    indexHint: 'Start here',
+    index: [
+      { title: 'Categories', desc: '' },
+      { title: 'Utilities', desc: 'Format · Verify · Download · Convert' },
+      { title: 'Membership', desc: 'Check-in · Points · Coupons' },
+      { title: 'About', desc: 'Service 9:00–22:00' },
+    ],
   },
   sections: {
     categories: {

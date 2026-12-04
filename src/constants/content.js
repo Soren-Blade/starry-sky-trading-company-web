@@ -67,9 +67,23 @@ const HERO_RAW = {
     { icon: 'zap', text: '快速配送' },
     { icon: 'credit-card', text: '安全支付' },
   ],
-  /** 首屏右侧「本期招牌」货架：眉标 + 出口（4.36.0 起右侧放商品，不再放品牌徽标） */
-  picksEyebrow: 'Picked for you · 本期招牌',
-  picksAction: '看全部商品',
+  /**
+   * 首屏右侧「目录」：四个入口，纯文字索引（4.40.0 起）
+   *
+   * 首屏不再放商品：前三版都把首屏做成了商品的容器（货架 → 展台 → 橱窗），
+   * 用户三次否定「围绕商品/卡片」。首屏的任务其实是回答「这里是什么、从哪开始」，
+   * 商品陈列交给下面的「热门商品」区块。`desc` 为空的那条在组件里用真实分类名补。
+   */
+  indexLabel: 'INDEX',
+  indexHint: '从这里开始',
+  index: [
+    { no: '01', title: '商品分类', desc: '', to: '/categories' },
+    { no: '02', title: '实用工具', desc: '格式化 · 校验 · 下载 · 转换', to: '/tool' },
+    // 会员中心（/member）要求登录，游客点进去会被弹回首页；
+    // 权益详解页刻意不要求登录（见 router/index.js 的注释），所以首屏指向它。
+    { no: '03', title: '会员权益', desc: '签到 · 积分 · 优惠券', to: '/member/benefits' },
+    { no: '04', title: '关于星辰', desc: '服务时间 9:00–22:00', to: '/about' },
+  ],
 }
 
 /**
