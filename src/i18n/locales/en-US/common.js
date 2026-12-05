@@ -30,14 +30,10 @@ export default {
     ],
     picksEyebrow: 'Picked for you',
     picksAction: 'See all products',
-    mapLabel: 'STAR MAP',
-    mapHint: 'Pick a star to start',
-    index: [
-      { title: 'Categories', en: 'CATEGORIES' },
-      { title: 'Utilities', en: 'TOOLS' },
-      { title: 'Membership', en: 'MEMBER' },
-      { title: 'About', en: 'ABOUT' },
-    ],
+    posterMetaTop: 'SINCE 2026',
+    posterMetaBottom: 'Daily 9:00 – 22:00',
+    posterRail: 'SELECTED GOODS',
+    posterPromisesLabel: 'Our promises',
   },
   sections: {
     categories: {

@@ -27,6 +27,8 @@
       <span class="hero-sky-twinkle hero-sky-twinkle--fast"></span>
       <span class="hero-sky-nebula hero-sky-nebula--one"></span>
       <span class="hero-sky-nebula hero-sky-nebula--two"></span>
+      <!-- 4.42.0：第三团光放在右栏文字后面，很淡 —— 竖排店名背后有一层光，字才不会浮在纯底色上 -->
+      <span class="hero-sky-nebula hero-sky-nebula--three"></span>
       <span class="hero-sky-glow"></span>
     </div>
 
@@ -49,12 +51,7 @@
           </button>
         </div>
 
-        <ul class="hero-features u-enter" :style="{ '--i': 4 }">
-          <li v-for="feature in HERO.features" :key="feature.text" class="hero-feature">
-            <AppIcon class="hero-feature-icon" :name="feature.icon" />
-            <span>{{ feature.text }}</span>
-          </li>
-        </ul>
+        <!-- 三条承诺挪到右栏的刊头下沿（4.42.0）：左栏只留「说什么」，右栏承担「信什么」 -->
 
         <!--
           会员速览（契约 §4.22 `GET /heroApi/getHeroPersona`）。
@@ -101,48 +98,34 @@
         放射只表示「它们围绕同一个圆心」。这层结构恰好和 logo（行星 + 光环）同源，
         所以它不像贴上去的图形，而像这家店本来就该有的东西。
       -->
-      <nav class="hero-radial u-enter" :style="{ '--i': 2 }" :aria-label="HERO.mapLabel">
-        <p class="hero-radial-eyebrow">
-          <span>{{ HERO.mapLabel }}</span>
-          <span class="hero-radial-hint">{{ HERO.mapHint }}</span>
+      <!--
+        右栏「刊头」（4.42.0）
+
+        前五版依次是：货架 → 展台 → 轨道陈列 → 通顶橱窗 → 星图。前四版都以商品为主体，
+        第五版换成了入口索引 —— 但它仍然在「陈列与导引」的语汇里（图 / 列表 / 图上的链接）。
+        用户这次的判词是「换一种风格，不要商品的设计也不要目录的设计」。
+
+        所以这一版既不放商品，也不放入口，改做**一页刊头**：竖排的店名、两条边注、
+        一行字母间隔放大的承诺。它不承担任何点击，只承担气质 —— 这是杂志封面会做的事，
+        也是这个站此前五版都没试过的语域：不是面板，不是卡片，是排版本身。
+      -->
+      <aside class="hero-poster u-enter" :style="{ '--i': 2 }">
+        <p class="hero-poster-meta">
+          <span>{{ HERO.posterMetaTop }}</span>
+          <span class="hero-poster-meta-time">{{ HERO.posterMetaBottom }}</span>
         </p>
 
-        <div class="hero-radial-plane">
-          <span class="hero-radial-orbit" aria-hidden="true"></span>
-
-          <!-- 两圈刻度：星图需要「仪器感」，否则只有四个点会像随手撒上去的。
-               用 dasharray 画刻度而不是 24 个 span —— 同样的图形，零额外节点 -->
-          <svg class="hero-radial-ticks" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
-            <circle class="hero-radial-tick-ring" cx="50" cy="50" r="47" />
-            <circle class="hero-radial-tick-ring hero-radial-tick-ring--fine" cx="50" cy="50" r="43.5" />
-          </svg>
-          <span
-            v-for="(item, index) in mapItems"
-            :key="`spoke-${item.to}`"
-            class="hero-radial-spoke"
-            :style="{ '--angle': `${item.angle}deg`, '--delay': `${index * -1.6}s` }"
-            aria-hidden="true"
-          ></span>
-
-          <span class="hero-radial-core" aria-hidden="true">
-            <img class="hero-radial-mark" src="/favicon.ico" alt="" width="56" height="56" decoding="async" />
-          </span>
-
-          <router-link
-            v-for="(item, index) in mapItems"
-            :key="item.to"
-            class="hero-radial-node"
-            :style="{ '--dx': item.dx, '--dy': item.dy, '--delay': `${index * 1.4}s` }"
-            :to="item.to"
-          >
-            <span class="hero-radial-dot" aria-hidden="true"></span>
-            <span class="hero-radial-text">
-              <span class="hero-radial-name">{{ item.title }}</span>
-              <span class="hero-radial-en">{{ item.en }}</span>
-            </span>
-          </router-link>
+        <div class="hero-poster-body">
+          <p class="hero-poster-rail" aria-hidden="true">{{ HERO.posterRail }}</p>
+          <p class="hero-poster-word" lang="zh-Hans">{{ SITE.name }}</p>
         </div>
-      </nav>
+
+        <ul class="hero-poster-promises" :aria-label="HERO.posterPromisesLabel">
+          <li v-for="feature in HERO.features" :key="feature.text" class="hero-poster-promise">
+            {{ feature.text }}
+          </li>
+        </ul>
+      </aside>
     </div>
   </section>
 </template>
@@ -167,7 +150,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
 import AppIcon from '@/components/AppIcon.vue'
 import { domUtils } from '@/utils/index.js'
-import { HERO } from '@/constants/index.js'
+import { HERO, SITE } from '@/constants/index.js'
 import { useHeroStore } from '@/stores/hero.js'
 
 const emit = defineEmits(['shop-click', 'learn-more-click'])
@@ -175,28 +158,6 @@ const emit = defineEmits(['shop-click', 'learn-more-click'])
 const heroStore = useHeroStore()
 
 const benefits = computed(() => heroStore.benefits || {})
-
-/**
- * 星图的几何：每个入口一个方位角（屏幕坐标，0° 指向右、90° 指向下），
- * 距离圆心 36%。四个角度刻意取不等分（205/295/25/115），
- * 等分会让它读成「仪表盘」，不等分才像星空里被随手命名的四颗星。
- * dx/dy 由角度直接算出来写死，省掉运行时的三角函数。
- */
-const NODE_ANGLES = [205, 295, 25, 115]
-const NODE_DISTANCE = 36
-
-const mapItems = computed(() =>
-  (HERO.index || []).map((item, index) => {
-    const angle = NODE_ANGLES[index % NODE_ANGLES.length]
-    const rad = (angle * Math.PI) / 180
-    return {
-      ...item,
-      angle,
-      dx: `${(Math.cos(rad) * NODE_DISTANCE).toFixed(2)}%`,
-      dy: `${(Math.sin(rad) * NODE_DISTANCE).toFixed(2)}%`,
-    }
-  })
-)
 
 /* ── 星野滚动视差 ────────────────────────────────────────────────
  * 首屏往下滚时，星野比内容「慢半拍」（等效于整体下移一点），这点错位就是纵深。
@@ -277,17 +238,17 @@ const handleLearnMore = () => {
 /* ── 背景：四层无缝漂移星点 + 两层错峰闪烁 + 星云 + 辉光 ────────── */
 .hero-sky {
   position: absolute;
-  /* 四边各外扩一圈：视差与漂移都在推它，贴着边裁会露白 */
-  inset: -6%;
+  /* 四边各外扩一圈：分层视差里最快的尘埃层要移 1.45 倍位移，贴着边裁会露白 */
+  inset: -12%;
   overflow: hidden;
   pointer-events: none;
-  /* 滚动视差：JS 只更新这一个变量，位移留在合成层完成 */
-  transform: translate3d(0, var(--sky-shift, 0px), 0);
-  will-change: transform;
+  /* 4.42.0：视差从「整片一起移」改成「每层按自己的系数移」。
+     整片同移只有平移、没有纵深；分层之后近层快、远层慢，滚动时能看到视差。
+     系数写在每一层自己的 translate 上，这里不再接 transform。 */
   /* 4.41.0：整片天空在首屏下三分之一处开始退场。
      之前天空是「到边为止」，滚动时那条边就是一道看得见的地平线，
      读起来像从一个页面翻到另一个页面。淡出之后，天空是慢慢散掉的。 */
-  mask-image: linear-gradient(to bottom, black 58%, transparent 100%);
+  mask-image: linear-gradient(to bottom, black 56%, transparent 96%);
 }
 
 .hero-sky-stars {
@@ -305,6 +266,7 @@ const handleLearnMore = () => {
   background-size: 120px 120px;
   background-repeat: repeat;
   animation: sky-drift 52s linear infinite;
+  translate: 0 calc(var(--sky-shift, 0px) * 0.55);
 }
 
 /* 第二层（中层）：更疏、更慢、反向，尺寸介于远近之间 —— 三层不同速度才有纵深 */
@@ -316,6 +278,7 @@ const handleLearnMore = () => {
   background-size: 200px 200px;
   opacity: 0.85;
   animation: sky-drift-mid 78s linear infinite reverse;
+  translate: 0 calc(var(--sky-shift, 0px) * 0.78);
 }
 
 /* 第三层（远层）：最疏、最慢，几乎不动，只提供「无限远」的底 */
@@ -323,6 +286,7 @@ const handleLearnMore = () => {
   background-size: 300px 300px;
   opacity: 0.7;
   animation: sky-drift-reverse 96s linear infinite;
+  translate: 0 calc(var(--sky-shift, 0px) * 1);
 }
 
 /* 第四层（尘埃层）：0.9~1.1px 的细密小点，比其它层都密但仍不抢眼。
@@ -338,6 +302,7 @@ const handleLearnMore = () => {
   background-size: 150px 150px;
   opacity: 0.55;
   animation: sky-drift-dust 140s linear infinite;
+  translate: 0 calc(var(--sky-shift, 0px) * 1.45);
 }
 
 /* 星空在天空里是「上密下疏」：越靠近地平线越稀。用遮罩做这一步，
@@ -374,6 +339,7 @@ const handleLearnMore = () => {
     transparent 66%
   );
   animation: sky-nebula 74s ease-in-out infinite;
+  translate: 0 calc(var(--sky-shift, 0px) * 0.28);
 }
 
 .hero-sky-nebula--two {
@@ -389,6 +355,25 @@ const handleLearnMore = () => {
     transparent 68%
   );
   animation: sky-nebula 92s ease-in-out infinite reverse;
+  translate: 0 calc(var(--sky-shift, 0px) * 0.42);
+}
+
+/* 第三团：4.42.0 新增，压在右栏文字背后。强度只有 7% —— 它不该被认出来是「一团光」，
+   只该让竖排的字底下不是一块死底色。周期 58s，与另外两团错开，三团不会一起明灭 */
+.hero-sky-nebula--three {
+  top: 34%;
+  right: 6%;
+  width: 30vw;
+  height: 26vw;
+  max-width: 440px;
+  max-height: 380px;
+  background: radial-gradient(
+    ellipse at 50% 50%,
+    color-mix(in srgb, var(--accent) 7%, transparent),
+    transparent 70%
+  );
+  animation: sky-nebula 58s ease-in-out infinite;
+  translate: 0 calc(var(--sky-shift, 0px) * 0.6);
 }
 
 /* 闪烁层：更亮的稀疏星点，只做明暗，不做位移 —— 位移交给上面几层。
@@ -403,6 +388,7 @@ const handleLearnMore = () => {
   background-size: 240px 240px;
   background-repeat: repeat;
   animation: sky-twinkle 26s ease-in-out infinite;
+  translate: 0 calc(var(--sky-shift, 0px) * 1.2);
 }
 
 .hero-sky-twinkle--fast {
@@ -412,6 +398,7 @@ const handleLearnMore = () => {
     radial-gradient(1.8px 1.8px at 8% 66%, color-mix(in srgb, var(--accent) 46%, transparent), transparent);
   background-size: 190px 190px;
   animation-duration: 9s;
+  translate: 0 calc(var(--sky-shift, 0px) * 1.35);
   animation-delay: -3s;
 }
 
@@ -429,6 +416,7 @@ const handleLearnMore = () => {
     transparent 62%
   );
   animation: sky-glow 34s ease-in-out infinite;
+  translate: 0 calc(var(--sky-shift, 0px) * 0.22);
 }
 
 /* 首屏容器：吃满一屏（svh 处理手机地址栏伸缩）。
@@ -490,40 +478,6 @@ const handleLearnMore = () => {
   margin-top: var(--ec-space-2);
 }
 
-/* 三条承诺：横向排、发丝竖线分隔 */
-.hero-features {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--ec-space-2) var(--ec-space-4);
-  margin: var(--ec-space-2) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.hero-feature {
-  display: inline-flex;
-  align-items: center;
-  gap: calc(var(--space-unit) * 0.75);
-  font-size: var(--fs-sm);
-  letter-spacing: var(--tracking-label);
-  color: var(--text-secondary);
-}
-
-.hero-feature + .hero-feature::before {
-  content: '';
-  width: var(--stroke-width);
-  height: 12px;
-  margin-right: var(--ec-space-2);
-  background: var(--divider);
-}
-
-.hero-feature-icon {
-  flex: none;
-  font-size: var(--fs-body);
-  line-height: 1;
-  color: var(--accent);
-}
 
 /* ── 会员速览：一行胶囊，只有拿得到 benefits 时才存在 ─────────── */
 .hero-members {
@@ -562,236 +516,97 @@ const handleLearnMore = () => {
   font-weight: var(--fw-label);
 }
 
-/* ── 右栏「星图」 ─────────────────────────────────────────────
- * 圆心是品牌徽标，四条辐线放射到四个入口。没有底板、没有边框、没有图标方块，
- * 唯一的实体是四条 1px 虚实线与四个点 —— 所以它不像一块组件，像版面本身的结构。
+/* ── 右栏「刊头」 ─────────────────────────────────────────────
+ * 一页竖排的店名 + 两条边注 + 一行承诺。没有图、没有列表、没有链接。
+ * 它贴着版心的右缘，像书页的切口（fore-edge）—— 排版本身就是这一屏的视觉。
  */
-.hero-radial {
+.hero-poster {
   display: grid;
-  justify-items: center;
-  gap: var(--ec-space-3);
+  grid-template-rows: auto 1fr auto;
+  justify-items: end;
+  gap: var(--ec-space-6);
   min-width: 0;
 }
 
-.hero-radial-eyebrow {
-  display: flex;
-  align-items: baseline;
-  gap: var(--ec-space-3);
+.hero-poster-meta {
+  display: grid;
+  justify-items: end;
+  gap: calc(var(--space-unit) * 0.5);
   margin: 0;
   font-family: var(--font-mono);
   font-size: var(--ec-micro-size);
-  font-weight: var(--fw-label);
   letter-spacing: var(--tracking-label);
   text-transform: var(--label-transform);
-  color: var(--accent);
+  color: var(--text-muted);
 }
 
-.hero-radial-hint {
-  color: var(--text-muted);
+/* 第二行是给人读的营业时间，回到正文语气与字距，不与上面那行「刊号」混在一起 */
+.hero-poster-meta-time {
+  font-family: var(--font-body);
   letter-spacing: normal;
   text-transform: none;
 }
 
-/* 正方形是硬约束：四个节点用百分比定位，容器一变扁，星图就被拉成椭圆 */
-.hero-radial-plane {
-  position: relative;
-  width: min(100%, 30rem);
-  aspect-ratio: 1;
-  /* 节点坐标的默认值：真实值由模板 :style 逐个注入，这里给样式一个可读的基线 */
-  --dx: 0%;
-  --dy: 0%;
+.hero-poster-body {
+  display: flex;
+  align-items: center;
+  gap: var(--ec-space-5);
 }
 
-/* 圆心的柔光：把徽标从星点里「托」起来，也顺手交代了这是中心 */
-.hero-radial-plane::before {
-  content: '';
-  position: absolute;
-  inset: 9%;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle at 50% 50%,
-    color-mix(in srgb, var(--accent) 9%, transparent),
-    transparent 68%
-  );
-}
-
-/* 一道很淡的虚线环：logo 上的行星有光环，这里呼应它，不额外引入新图形 */
-.hero-radial-orbit {
-  position: absolute;
-  inset: 6%;
-  border: var(--stroke-width) dashed color-mix(in srgb, var(--accent) 20%, transparent);
-  border-radius: 50%;
-  animation: hero-orbit-spin 160s linear infinite;
-}
-
-.hero-radial-ticks {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  color: color-mix(in srgb, var(--accent) 30%, transparent);
-  animation: hero-orbit-spin 240s linear infinite reverse;
-}
-
-.hero-radial-tick-ring {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 0.35;
-  /* 0.35 单位描边 + 长间隙 = 一圈短刻度；数值按 100 视窗折算，
-     480px 的星图上约 1.7px 一段、间隔 28px */
-  stroke-dasharray: 0.7 5.9;
-  opacity: 0.9;
-}
-
-.hero-radial-tick-ring--fine {
-  stroke-width: 0.22;
-  stroke-dasharray: 0.35 3.35;
-  opacity: 0.5;
-}
-
-/* 辐线：从圆心向外，越往外越淡 —— 让它不与节点上的文字抢注意力 */
-.hero-radial-spoke {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: var(--stroke-width);
-  height: 36%;
-  /* 周向与呼吸的错峰都由模板注入，默认值让样式在没有 JS 时也成立 */
-  --angle: 0deg;
-  --delay: 0s;
-  background: linear-gradient(
-    to bottom,
-    color-mix(in srgb, var(--accent) 46%, transparent),
-    color-mix(in srgb, var(--accent) 10%, transparent)
-  );
-  transform-origin: 50% 0;
-  transform: rotate(calc(var(--angle) - 90deg));
-  animation: hero-spoke-fade 9s ease-in-out infinite;
-  animation-delay: var(--delay, 0s);
-}
-
-.hero-radial-core {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  display: grid;
-  place-items: center;
-  width: calc(var(--space-unit) * 10);
-  height: calc(var(--space-unit) * 10);
-  border: var(--stroke-width) solid var(--border);
-  border-radius: 50%;
-  background: var(--bg-surface);
-  transform: translate(-50%, -50%);
-}
-
-.hero-radial-core::after {
-  content: '';
-  position: absolute;
-  inset: calc(var(--space-unit) * -0.9);
-  border: var(--stroke-width) dashed var(--divider);
-  border-radius: 50%;
-}
-
-.hero-radial-mark {
-  display: block;
-  width: calc(var(--space-unit) * 6);
-  height: calc(var(--space-unit) * 6);
-  object-fit: contain;
-}
-
-/* 节点：点落在坐标上，文字挂在点下方 —— 这样辐线的端点一定落在点上 */
-.hero-radial-node {
-  position: absolute;
-  left: calc(50% + var(--dx));
-  top: calc(50% + var(--dy));
-  display: block;
-  transform: translate(-50%, -50%);
-  color: var(--text-primary);
-  text-decoration: none;
-  /* 呼吸错峰由模板注入（点继承这个变量） */
-  --delay: 0s;
-}
-
-.hero-radial-node:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 8px;
-  border-radius: var(--ec-radius-sm);
-}
-
-.hero-radial-dot {
-  display: block;
-  width: calc(var(--space-unit) * 1.25);
-  height: calc(var(--space-unit) * 1.25);
-  margin: 0 auto;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 calc(var(--space-unit) * 0.6) color-mix(in srgb, var(--accent) 14%, transparent);
-  animation: hero-star-pulse 7s ease-in-out infinite;
-  animation-delay: var(--delay, 0s);
-}
-
-.hero-radial-text {
-  position: absolute;
-  top: calc(var(--space-unit) * 2.4);
-  left: 50%;
-  display: grid;
-  justify-items: center;
-  gap: calc(var(--space-unit) * 0.25);
-  transform: translateX(-50%);
-  white-space: nowrap;
-}
-
-.hero-radial-name {
-  font-family: var(--font-display);
-  font-size: clamp(16px, 1.15vw, 18px);
-  font-weight: var(--fw-heading);
-  letter-spacing: var(--tracking-display);
-  line-height: 1.2;
-  transition: color var(--transition-interactive);
-}
-
-.hero-radial-en {
+/* 左边一条竖线 + 旋转的字母注：杂志刊头常见的一笔，成本极低，气质全靠它 */
+.hero-poster-rail {
+  margin: 0;
+  padding-left: var(--ec-space-2);
+  border-left: var(--stroke-width) solid var(--divider);
   font-family: var(--font-mono);
   font-size: var(--ec-micro-size);
-  letter-spacing: var(--tracking-label);
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
   color: var(--text-muted);
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
 }
 
-.hero-radial-node:hover .hero-radial-name,
-.hero-radial-node:focus-visible .hero-radial-name {
-  color: var(--accent);
+/* 竖排店名：交给 writing-mode，不拆 span —— 拆字会让读屏逐字念。
+   字号跟视口走，1440 下 4 个字占 4×104×1.06 ≈ 441px，正好落在首屏的中段。 */
+.hero-poster-word {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(56px, 6.4vw, 104px);
+  font-weight: var(--fw-display);
+  line-height: 1;
+  letter-spacing: 0.06em;
+  color: var(--text-primary);
+  writing-mode: vertical-rl;
+  text-orientation: upright;
 }
 
-.hero-radial-node:hover .hero-radial-dot {
-  box-shadow: 0 0 0 calc(var(--space-unit) * 1.1) color-mix(in srgb, var(--accent) 20%, transparent);
+/* 三条承诺：只在字距上做文章，不加图标、不加底色 */
+.hero-poster-promises {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0;
+  margin: 0;
+  padding: var(--ec-space-3) 0 0;
+  list-style: none;
+  border-top: var(--stroke-width) solid var(--border);
 }
 
-@keyframes hero-orbit-spin {
-  to {
-    transform: rotate(360deg);
-  }
+.hero-poster-promise {
+  font-size: var(--fs-sm);
+  letter-spacing: 0.18em;
+  color: var(--text-secondary);
 }
 
-@keyframes hero-star-pulse {
-  0%,
-  100% {
-    opacity: 0.72;
-  }
-
-  50% {
-    opacity: 1;
-  }
-}
-
-@keyframes hero-spoke-fade {
-  0%,
-  100% {
-    opacity: 0.72;
-  }
-
-  50% {
-    opacity: 1;
-  }
+.hero-poster-promise + .hero-poster-promise::before {
+  content: '';
+  display: inline-block;
+  width: var(--stroke-width);
+  height: 0.9em;
+  margin: 0 var(--ec-space-3);
+  vertical-align: -0.1em;
+  background: var(--divider);
 }
 
 /* ── 背景动效 ──────────────────────────────────────────────── */
@@ -886,7 +701,7 @@ const handleLearnMore = () => {
   }
 }
 
-/* 992 以下单列：索引落在文案下面，宽度收到 34rem 以内（整行太宽不好扫读） */
+/* 992 以下单列：刊头落到文案下面，整块居中 —— 此时它是这一屏的「题头」，不再贴右缘 */
 @media (max-width: 991px) {
   .hero-inner {
     grid-template-columns: minmax(0, 1fr);
@@ -895,14 +710,18 @@ const handleLearnMore = () => {
     padding-block: clamp(40px, 6vh, 72px);
   }
 
-  .hero-radial {
+  .hero-poster {
+    justify-items: center;
     width: 100%;
-    max-width: none;
+    gap: var(--ec-space-5);
   }
 
-  /* 单列时星图不必占满整行：半径跟着版心收，四个名字才不会压到版心边缘 */
-  .hero-radial-plane {
-    width: min(100%, 24rem);
+  .hero-poster-word {
+    font-size: clamp(60px, 9vw, 92px);
+  }
+
+  .hero-poster-promises {
+    justify-content: center;
   }
 
   .hero-subtitle {
@@ -911,7 +730,7 @@ const handleLearnMore = () => {
 }
 
 /* 767 以下：`.hero-content{display:contents}` 把文字块摊平，用 order 排手机端顺序。
-   星图排在标题之后、导语之前 —— 它是这一屏的「图形」，先给看，再给读 */
+   刊头排在标题之后、导语之前 —— 它是这一屏的「题头」，先给看，再给读 */
 @media (max-width: 767px) {
   .hero-inner {
     display: flex;
@@ -938,9 +757,21 @@ const handleLearnMore = () => {
     line-height: 1.08;
   }
 
-  .hero-radial {
-    order: 3;
+  /* 手机上刊头排在 CTA 之后：标题、导语、按钮先说清「能做什么」，
+     竖排名与承诺留在屏尾收束，像一页书的版权页 */
+  .hero-poster {
+    order: 6;
+    gap: var(--ec-space-3);
     margin-top: var(--ec-space-2);
+  }
+
+  /* 手机上省掉那行旋转的字母注：竖排店名已经是足够的记号，再加一条就成装饰 */
+  .hero-poster-rail {
+    display: none;
+  }
+
+  .hero-poster-word {
+    font-size: clamp(56px, 15vw, 76px);
   }
 
   .hero-subtitle {
@@ -953,35 +784,8 @@ const handleLearnMore = () => {
     margin-top: 0;
   }
 
-  .hero-features {
-    order: 6;
-    margin-top: 0;
-  }
-
   .hero-members {
     order: 7;
-  }
-
-  .hero-radial-plane {
-    width: min(100%, 19rem);
-  }
-
-  .hero-radial-name {
-    font-size: var(--fs-body);
-  }
-
-  .hero-radial-en {
-    font-size: calc(var(--ec-micro-size) * 0.9);
-  }
-
-  .hero-radial-core {
-    width: calc(var(--space-unit) * 8);
-    height: calc(var(--space-unit) * 8);
-  }
-
-  .hero-radial-mark {
-    width: calc(var(--space-unit) * 4.75);
-    height: calc(var(--space-unit) * 4.75);
   }
 }
 
@@ -1008,21 +812,22 @@ const handleLearnMore = () => {
     transform: none;
   }
 
-  .hero-features {
-    gap: var(--ec-space-1) var(--ec-space-3);
+  .hero-poster-word {
+    font-size: clamp(52px, 16vw, 64px);
+    letter-spacing: 0.02em;
+  }
+
+  .hero-poster-meta {
+    gap: 0;
+  }
+
+  .hero-poster-promise {
     font-size: var(--ec-caption-size);
+    letter-spacing: 0.12em;
   }
 
-  .hero-radial-plane {
-    width: min(100%, 16rem);
-  }
-
-  .hero-radial-name {
-    font-size: var(--fs-sm);
-  }
-
-  .hero-radial-eyebrow {
-    font-size: calc(var(--ec-micro-size) * 0.92);
+  .hero-poster-promise + .hero-poster-promise::before {
+    margin: 0 var(--ec-space-2);
   }
 }
 </style>
