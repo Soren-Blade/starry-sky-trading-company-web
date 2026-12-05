@@ -85,46 +85,29 @@
       </div>
 
       <!--
-        右栏「目录」（4.40.0 —— 首屏不再放商品）
+        右栏「斜切大字」（4.43.0）
 
-        前三版都把右栏做成了商品的容器：主图 + 缩略图 → 主图 + 环 + 节点 → 通顶橱窗。
-        三次都在换「怎么摆商品」，而问题从来不在摆法：**首屏一旦以商品为主体，
-        它就是一张会动的商品卡**，再大的字、再少的边距也只是更大的卡片。
-
-        这一版连「入口清单」也不做。右栏是一张**星图**：品牌徽标在圆心，四条辐线
-        放射到四个星点（分类 / 工具 / 会员 / 关于），点星点即进入。
-
-        为什么是放射而不是连线：四个入口之间没有先后，用折线连起来会读成一条动线；
-        放射只表示「它们围绕同一个圆心」。这层结构恰好和 logo（行星 + 光环）同源，
-        所以它不像贴上去的图形，而像这家店本来就该有的东西。
+        到 4.42 为止右栏依次是：货架 / 展台 / 轨道陈列 / 通顶橱窗 / 星图 / 刊头。
+        前四版放商品，第五版放入口，第六版换成竖排刊头 —— 都是「把一个东西摆进右栏」。
+        用户的判词只剩三个字：「继续换」。所以这次换的不是摆法，是**方向**：
+        让字横过来、斜过去、越过版心右缘被裁掉。裁掉是重点 —— 它是版面的边界，
+        不是一张画。没有边框、没有底板、没有图片，也没有一个可以点的东西。
       -->
-      <!--
-        右栏「刊头」（4.42.0）
-
-        前五版依次是：货架 → 展台 → 轨道陈列 → 通顶橱窗 → 星图。前四版都以商品为主体，
-        第五版换成了入口索引 —— 但它仍然在「陈列与导引」的语汇里（图 / 列表 / 图上的链接）。
-        用户这次的判词是「换一种风格，不要商品的设计也不要目录的设计」。
-
-        所以这一版既不放商品，也不放入口，改做**一页刊头**：竖排的店名、两条边注、
-        一行字母间隔放大的承诺。它不承担任何点击，只承担气质 —— 这是杂志封面会做的事，
-        也是这个站此前五版都没试过的语域：不是面板，不是卡片，是排版本身。
-      -->
-      <aside class="hero-poster u-enter" :style="{ '--i': 2 }">
-        <p class="hero-poster-meta">
-          <span>{{ HERO.posterMetaTop }}</span>
-          <span class="hero-poster-meta-time">{{ HERO.posterMetaBottom }}</span>
+      <aside class="hero-slab u-enter" :style="{ '--i': 2 }">
+        <p class="hero-slab-kicker">
+          {{ HERO.posterMetaTop }} · {{ HERO.posterMetaBottom }}
         </p>
 
-        <div class="hero-poster-body">
-          <p class="hero-poster-rail" aria-hidden="true">{{ HERO.posterRail }}</p>
-          <p class="hero-poster-word" lang="zh-Hans">{{ SITE.name }}</p>
-        </div>
+        <p class="hero-slab-word" lang="zh-Hans">{{ SITE.name }}</p>
 
-        <ul class="hero-poster-promises" :aria-label="HERO.posterPromisesLabel">
-          <li v-for="feature in HERO.features" :key="feature.text" class="hero-poster-promise">
+        <span class="hero-slab-rule" aria-hidden="true"></span>
+
+        <p class="hero-slab-sub" :aria-label="HERO.posterPromisesLabel">
+          <span v-for="(feature, index) in HERO.features" :key="feature.text" class="hero-slab-subitem">
+            <span v-if="index > 0" class="hero-slab-dot" aria-hidden="true">·</span>
             {{ feature.text }}
-          </li>
-        </ul>
+          </span>
+        </p>
       </aside>
     </div>
   </section>
@@ -516,97 +499,77 @@ const handleLearnMore = () => {
   font-weight: var(--fw-label);
 }
 
-/* ── 右栏「刊头」 ─────────────────────────────────────────────
- * 一页竖排的店名 + 两条边注 + 一行承诺。没有图、没有列表、没有链接。
- * 它贴着版心的右缘，像书页的切口（fore-edge）—— 排版本身就是这一屏的视觉。
+/* ── 右栏「斜切大字」 ─────────────────────────────────────────
+ * 一行巨大的店名，整体斜切 −7°，越过版心右缘被裁掉；上面一行等宽注释、下面一条
+ * 细线与一行字距放大的承诺。没有图、没有列表、没有链接 —— 右栏只是版面。
  */
-.hero-poster {
+.hero-slab {
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto 1fr auto auto;
   justify-items: end;
-  gap: var(--ec-space-6);
+  align-content: center;
+  gap: var(--ec-space-5);
   min-width: 0;
+  /* 让大字有资格越过版心右缘：容器不裁，裁的是 section */
+  margin-right: calc(var(--container-padding) * -1);
+  padding-right: var(--container-padding);
 }
 
-.hero-poster-meta {
-  display: grid;
-  justify-items: end;
-  gap: calc(var(--space-unit) * 0.5);
+.hero-slab-kicker {
   margin: 0;
   font-family: var(--font-mono);
   font-size: var(--ec-micro-size);
   letter-spacing: var(--tracking-label);
   text-transform: var(--label-transform);
   color: var(--text-muted);
+  white-space: nowrap;
 }
 
-/* 第二行是给人读的营业时间，回到正文语气与字距，不与上面那行「刊号」混在一起 */
-.hero-poster-meta-time {
-  font-family: var(--font-body);
-  letter-spacing: normal;
-  text-transform: none;
-}
-
-.hero-poster-body {
-  display: flex;
-  align-items: center;
-  gap: var(--ec-space-5);
-}
-
-/* 左边一条竖线 + 旋转的字母注：杂志刊头常见的一笔，成本极低，气质全靠它 */
-.hero-poster-rail {
-  margin: 0;
-  padding-left: var(--ec-space-2);
-  border-left: var(--stroke-width) solid var(--divider);
-  font-family: var(--font-mono);
-  font-size: var(--ec-micro-size);
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
-}
-
-/* 竖排店名：交给 writing-mode，不拆 span —— 拆字会让读屏逐字念。
-   字号跟视口走，1440 下 4 个字占 4×104×1.06 ≈ 441px，正好落在首屏的中段。 */
-.hero-poster-word {
+/* 斜切大字：字号跟着视口走，128px 时 4 个字约 512px 宽，
+   再加 −7° 的旋转，右侧必然出界 —— 出界是这一版的构图，不是 bug */
+.hero-slab-word {
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(56px, 6.4vw, 104px);
+  font-size: clamp(68px, 10.2vw, 150px);
   font-weight: var(--fw-display);
-  line-height: 1;
-  letter-spacing: 0.06em;
+  line-height: 0.92;
+  letter-spacing: -0.01em;
   color: var(--text-primary);
-  writing-mode: vertical-rl;
-  text-orientation: upright;
+  white-space: nowrap;
+  transform: rotate(-7deg);
+  transform-origin: right center;
 }
 
-/* 三条承诺：只在字距上做文章，不加图标、不加底色 */
-.hero-poster-promises {
+/* 细线：与大字同角度、同起点，压在大字下缘，像印刷厂的裁切线 */
+.hero-slab-rule {
+  width: 100%;
+  height: var(--stroke-width);
+  background: linear-gradient(to left, var(--accent), transparent);
+  opacity: 0.5;
+  transform: rotate(-7deg);
+  transform-origin: right center;
+}
+
+.hero-slab-sub {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
+  align-items: center;
   gap: 0;
   margin: 0;
-  padding: var(--ec-space-3) 0 0;
-  list-style: none;
-  border-top: var(--stroke-width) solid var(--border);
-}
-
-.hero-poster-promise {
-  font-size: var(--fs-sm);
-  letter-spacing: 0.18em;
+  font-size: var(--ec-caption-size);
+  letter-spacing: 0.2em;
   color: var(--text-secondary);
 }
 
-.hero-poster-promise + .hero-poster-promise::before {
-  content: '';
-  display: inline-block;
-  width: var(--stroke-width);
-  height: 0.9em;
-  margin: 0 var(--ec-space-3);
-  vertical-align: -0.1em;
-  background: var(--divider);
+.hero-slab-subitem {
+  display: inline-flex;
+  align-items: center;
+}
+
+.hero-slab-dot {
+  margin: 0 var(--ec-space-2);
+  color: var(--divider);
 }
 
 /* ── 背景动效 ──────────────────────────────────────────────── */
@@ -701,7 +664,7 @@ const handleLearnMore = () => {
   }
 }
 
-/* 992 以下单列：刊头落到文案下面，整块居中 —— 此时它是这一屏的「题头」，不再贴右缘 */
+/* 992 以下单列：斜切大字落到文案下面并居中 —— 此时它是这一屏的「题头」，不再越过右缘 */
 @media (max-width: 991px) {
   .hero-inner {
     grid-template-columns: minmax(0, 1fr);
@@ -710,17 +673,24 @@ const handleLearnMore = () => {
     padding-block: clamp(40px, 6vh, 72px);
   }
 
-  .hero-poster {
+  .hero-slab {
     justify-items: center;
     width: 100%;
-    gap: var(--ec-space-5);
+    gap: var(--ec-space-4);
+    margin-right: 0;
+    padding-right: 0;
   }
 
-  .hero-poster-word {
-    font-size: clamp(60px, 9vw, 92px);
+  .hero-slab-word {
+    font-size: clamp(64px, 10vw, 104px);
+    transform-origin: center;
   }
 
-  .hero-poster-promises {
+  .hero-slab-rule {
+    transform-origin: center;
+  }
+
+  .hero-slab-sub {
     justify-content: center;
   }
 
@@ -730,7 +700,7 @@ const handleLearnMore = () => {
 }
 
 /* 767 以下：`.hero-content{display:contents}` 把文字块摊平，用 order 排手机端顺序。
-   刊头排在标题之后、导语之前 —— 它是这一屏的「题头」，先给看，再给读 */
+   斜切大字排在 CTA 之后，作为屏尾的一枚印记 */
 @media (max-width: 767px) {
   .hero-inner {
     display: flex;
@@ -757,21 +727,21 @@ const handleLearnMore = () => {
     line-height: 1.08;
   }
 
-  /* 手机上刊头排在 CTA 之后：标题、导语、按钮先说清「能做什么」，
-     竖排名与承诺留在屏尾收束，像一页书的版权页 */
-  .hero-poster {
+  .hero-slab {
     order: 6;
-    gap: var(--ec-space-3);
-    margin-top: var(--ec-space-2);
+    gap: var(--ec-space-2);
+    margin-top: var(--ec-space-1);
   }
 
-  /* 手机上省掉那行旋转的字母注：竖排店名已经是足够的记号，再加一条就成装饰 */
-  .hero-poster-rail {
-    display: none;
+  .hero-slab-word {
+    font-size: clamp(52px, 15vw, 72px);
+    transform: rotate(-5deg);
   }
 
-  .hero-poster-word {
-    font-size: clamp(56px, 15vw, 76px);
+  .hero-slab-kicker {
+    font-size: calc(var(--ec-micro-size) * 0.95);
+    white-space: normal;
+    text-align: center;
   }
 
   .hero-subtitle {
@@ -812,22 +782,17 @@ const handleLearnMore = () => {
     transform: none;
   }
 
-  .hero-poster-word {
-    font-size: clamp(52px, 16vw, 64px);
-    letter-spacing: 0.02em;
+  .hero-slab-word {
+    font-size: clamp(46px, 14vw, 60px);
   }
 
-  .hero-poster-meta {
-    gap: 0;
+  .hero-slab-sub {
+    font-size: var(--ec-micro-size);
+    letter-spacing: 0.1em;
   }
 
-  .hero-poster-promise {
-    font-size: var(--ec-caption-size);
-    letter-spacing: 0.12em;
-  }
-
-  .hero-poster-promise + .hero-poster-promise::before {
-    margin: 0 var(--ec-space-2);
+  .hero-slab-dot {
+    margin: 0 var(--ec-space-1);
   }
 }
 </style>

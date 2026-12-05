@@ -9,6 +9,33 @@
 
 ---
 
+## [4.43.0] — 2026-12-05
+
+主页第十次改版：首屏右栏从「竖排刊头」换成**横排斜切的大字**（−7°，右缘出血被裁），
+用版面的裁切代替一切装饰。星野维持 4.42 的分层视差，未改参数。
+
+### 新增
+
+- `HeroSection.vue`：右栏换成 `.hero-slab` —— 一行等宽注释（`SINCE 2026 · 每日 9:00 – 22:00`）+
+  `<p class="hero-slab-word">` 巨号店名（`clamp(68px, 10.2vw, 150px)`、`rotate(-7deg)`、`transform-origin: right center`）+
+  一条同角度、由右向左渐隐的 accent 细线（`.hero-slab-rule`）+ 一行字距 0.2em 的三条承诺（`.hero-slab-sub`）。
+  大字靠 `margin-right: calc(var(--container-padding) * -1)` 越过版心右缘，再由 `.hero` 的 `overflow: hidden` 裁掉。
+
+### 变更
+
+- 删除 4.42 的竖排刊头样式与结构（`.hero-poster*`、`writing-mode`、旋转边注），
+  `HERO` 常量沿用 `posterMetaTop / posterMetaBottom / posterPromisesLabel`，`posterRail` 不再使用。
+- 响应式：≤991 大字居中、`transform-origin` 改 `center`、`margin-right` 归零（否则手机上被切半个）；
+  ≤767 排到 CTA 之后（第 6 位）、字号 `clamp(52px, 15vw, 72px)`、角度 −5°；≤575 字号 46–60px、承诺降到 micro。
+- 三条承诺从刊头下沿移到斜线下方，仍只作为标签（不可点）。
+
+### 测试
+
+- `npm run lint` 干净；`npm test` 1318 pass / 0 fail；`npm run build` ✓。
+- Edge headless 7 档：页高 1920 2973 / 1440 2793 / 1424×765 2658 / 1024 3161 / 768 4320 / 390 3227 / 320 3156；
+  字号 150 / 146.9 / 145.2 / 104.4 / 76.8 / 54.6 / 46px；`overflowX` 全 0、console 0 error。
+- 暗色：大字 `#E8EBF2`、注释 `#858FA2`、斜线 blue-300；浅色大字为正文墨色。
+
 ## [4.42.0] — 2026-12-05
 
 主页第九次改版：首屏右栏从「星图」换成**一页刊头**（竖排店名 + 边注 + 承诺，零链接）；星野改成**分层视差**并补第三团星云。
