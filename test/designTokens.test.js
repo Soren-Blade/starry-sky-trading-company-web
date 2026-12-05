@@ -131,15 +131,14 @@ const RUNTIME_SCOPED_VARS = [
   // 首屏星野的滚动视差位移（px），HeroSection 在 rAF 里用
   // el.style.setProperty('--sky-shift', …) 注入，样式侧只负责消费
   '--sky-shift',
-  // 首屏「星辰坐标」的扫掠进度（0–1），HeroSection 用 :style="{ '--stage-energy': … }"
-  // 注入（定时递增），样式侧只负责把它画成竖条
-  '--stage-energy',
-  // 首屏十字游标的落点（百分比），模板从商品坐标算好后注入
-  '--active-x',
-  '--active-y',
-  // 首屏坐标点的落点（百分比），每个点各写一份
-  '--x',
-  '--y',
+  // 首屏夜空面板的前景色组：HeroSection 在 .hero 上就地定义（面板恒为夜色，
+  // 不随主题切换），子元素只消费，不进 :root 以免污染全站
+  '--hero-ink',
+  '--hero-muted',
+  '--hero-faint',
+  '--hero-accent',
+  '--hero-rule',
+
 ]
 
 /** 统一断点（见 variables.css 末尾的文档注释与 project-ui-system Skill） */
