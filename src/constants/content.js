@@ -79,6 +79,10 @@ const HERO_RAW = {
   posterMetaBottom: '每日 9:00 – 22:00',
   posterRail: 'SELECTED GOODS',
   posterPromisesLabel: '我们对商品的承诺',
+  // 4.45.0 首屏右栏：星辰坐标（横轴数量 / 纵轴价格）
+  stageKicker: 'STAR COORDINATES',
+  stageReadUnit: '件在架',
+  stageAxis: '横轴 货量  ·  纵轴 价格  ·  按住可加速',
 }
 
 /**

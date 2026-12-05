@@ -34,6 +34,9 @@ export default {
     posterMetaBottom: 'Daily 9:00 – 22:00',
     posterRail: 'SELECTED GOODS',
     posterPromisesLabel: 'Our promises',
+  stageKicker: 'STAR COORDINATES',
+  stageReadUnit: 'in stock',
+  stageAxis: 'x stock  ·  y price  ·  hold to accelerate',
   },
   sections: {
     categories: {

@@ -9,6 +9,34 @@
 
 ---
 
+## [4.45.0] — 2026-12-05
+
+主页第十二次改版：首屏右栏从「星辰钟」换成**一张星辰坐标** —— 横轴货量、纵轴价格，
+三件在架商品按价格落点；按住加速、← → 切换，十字游标跟随当前点。
+
+### 新增
+
+- `HeroSection.vue`：`.hero-stage` 系列 —— 4×4 网格盒子（`aspect-ratio: 1.24`）、纵轴价格刻度、
+  横轴货量布局（18% / 55% / 92%）、三个 `<button class="hero-stage-point">`（名字 + 价格 + 光晕）、
+  十字游标（`--active-x` / `--active-y`）、扫掠条（`--stage-energy`）、读数 `STAR COORDINATES / 03 件在架`。
+- 交互：`@pointerdown` 按住加速（1.2s → 0.26s 一格）、`@pointerup/leave/cancel` 松开恢复、`← →` 切换、
+  点选/聚焦切换；`aria-label` 一次读出「在架几件、当前哪件、多少钱」。
+- `HERO.stageKicker / stageReadUnit / stageAxis`（中英各一份）。
+
+### 变更
+
+- 星野视差幅度 0.14 → **0.22**，上限从一屏放到一屏半；四层系数不变（近 0.55 / 中 0.78 / 远 1 / 尘埃 1.45）。
+- 最右一列点的标签翻到左边（`is-flush`），避免被盒子裁掉；手机端只保留当前点的名字。
+- 删掉 4.44 的表盘样式与 `OPEN_MINUTE / CLOSE_MINUTE / now / clockText / isOpen / openState` 等脚本。
+- `test/designTokens.test.js`：运行时注入的变量白名单去掉 `--now-angle`，加入
+  `--stage-energy / --active-x / --active-y / --x / --y`。
+
+### 测试
+
+- `npm run lint` 干净；`npm test` 1318/1318；`npm run build` ✓ 15.22s。
+- 实测 7 档：1920/1440/1424/1024/768/390/320 页高 2973 / 2793 / 2658 / 3161 / 4376 / 3227 / 3156；
+  盒子 484×390（≥1024）、720×581（768）、352×234（390）；`overflowX` 全 0、console 0 error。
+- 交互实测：按住 1.7s 当前点 01 → 02，`aria-label` 同步；`←` 键回退；无 console error。
 ## [4.44.0] — 2026-12-05
 
 主页第十一次改版：首屏右栏从「斜切大字」换成**一台会走的钟**。

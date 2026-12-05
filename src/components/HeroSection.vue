@@ -85,38 +85,78 @@
       </div>
 
       <!--
-        右栏「星辰钟」（4.44.0）
+        右栏「星辰坐标」（4.45.0）
 
-        右栏换过七次：货架 / 展台 / 轨道陈列 / 通顶橱窗 / 目录 / 星图 / 竖排刊头 / 斜切大字。
-        用户每次的判词都只有一句「继续换」—— 所以这次不再换「摆什么」或「怎么排」，
-        换**种类**：放一台会走的钟。
+        右栏此前是货架、展台、轨道陈列、通顶橱窗、目录、星图、竖排刊头、斜切大字、星辰钟。
+        用户的判词始终是「继续换」。这一版不再「摆东西」，也不只是「排字」：
+        它画的是两张轴 —— 横轴是店里的商品数量，纵轴是价格。右侧三件在架商品按价格落在轴上，
+        先点到的那束十字亮起，其余点暗下去，底部的扫掠条把这一屏的「电量」走完再换下一个点。
 
-        24 小时一圈，指针走的是「一天过了多少」，不是 12 小时制时针；营业时段 9:00–22:00
-        用 accent 弧标出来，中心是此刻的时间与「营业中 / 已打烊」。它没有链接、不卖东西，
-        但它是这个站唯一「活着」的东西 —— 星辰与时间同源，钟是这家店的名字。
+        它不卖东西、没有链接，但每一格都是真数据：坐标是这一屏唯一一件不会说谎的东西。
       -->
-      <aside class="hero-clock u-enter" :style="{ '--i': 2 }">
-        <p class="hero-clock-kicker">{{ HERO.posterMetaTop }} · 星辰钟</p>
-
-        <div
-          class="hero-clock-dial"
-          :style="{ '--now-angle': nowAngle }"
-          role="img"
-          :aria-label="clockLabel"
-        >
-          <span class="hero-clock-ring" aria-hidden="true"></span>
-          <span class="hero-clock-hours" aria-hidden="true"></span>
-          <span class="hero-clock-ticks" aria-hidden="true"></span>
-          <span class="hero-clock-hand" aria-hidden="true"></span>
-
-          <span class="hero-clock-core">
-            <span class="hero-clock-time">{{ clockText }}</span>
-            <span class="hero-clock-state" :class="{ 'is-open': isOpen }">{{ openState }}</span>
-          </span>
+      <div
+        ref="stageRef"
+        class="hero-stage u-enter"
+        :style="{ '--i': 2, '--stage-energy': stageEnergy }"
+        role="img"
+        :aria-label="stageLabel"
+        tabindex="0"
+        @pointerdown="startStage"
+        @pointerup="stopStage"
+        @pointerleave="stopStage"
+        @pointercancel="stopStage"
+        @keydown.right.prevent="nudgeShot(1)"
+        @keydown.left.prevent="nudgeShot(-1)"
+      >
+        <div class="hero-stage-head">
+          <p class="hero-stage-kicker">{{ HERO.stageKicker }}</p>
+          <p class="hero-stage-read">
+            <span class="hero-stage-read-num">{{ stageReadNo }}</span>
+            <span>{{ HERO.stageReadUnit }}</span>
+          </p>
         </div>
 
-        <p class="hero-clock-foot">{{ HERO.posterMetaBottom }}</p>
-      </aside>
+        <div class="hero-stage-plot" :style="{ '--active-x': stageFocus.left, '--active-y': stageFocus.top }">
+          <span class="hero-stage-grid" aria-hidden="true"></span>
+          <span class="hero-stage-cross" aria-hidden="true"></span>
+          <span class="hero-stage-sweep" aria-hidden="true"></span>
+
+          <span
+            v-for="(tick, index) in stageYTicks"
+            :key="`y-${index}`"
+            class="hero-stage-tick hero-stage-tick--y"
+            :style="{ top: tick.top }"
+            aria-hidden="true"
+          ></span>
+
+          <span
+            v-for="(tick, index) in stageXTicks"
+            :key="`x-${index}`"
+            class="hero-stage-tick hero-stage-tick--x"
+            :style="{ left: tick.left }"
+            aria-hidden="true"
+          ></span>
+
+          <button
+            v-for="(shot, index) in shots"
+            :key="shot.id"
+            type="button"
+            class="hero-stage-point"
+            :class="{ 'is-active': index === activeShot, 'is-flush': index === shots.length - 1 }"
+            :style="{ '--x': shot.left, '--y': shot.top }"
+            @focus="focusShot(index)"
+            @click="focusShot(index)"
+          >
+            <span class="hero-stage-dot" aria-hidden="true"></span>
+            <span class="hero-stage-label">
+              <span class="hero-stage-label-name">{{ shot.title }}</span>
+              <span class="hero-stage-label-price">{{ shot.price }}</span>
+            </span>
+          </button>
+        </div>
+
+        <p class="hero-stage-axis">{{ HERO.stageAxis }}</p>
+      </div>
     </div>
   </section>
 </template>
@@ -138,11 +178,13 @@
  * 契约判断（`!== undefined`）、`--i` 入场序号。
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { storeToRefs } from 'pinia'
 
 import AppIcon from '@/components/AppIcon.vue'
 import { domUtils } from '@/utils/index.js'
 import { HERO } from '@/constants/index.js'
 import { useHeroStore } from '@/stores/hero.js'
+import { useShopStore } from '@/stores/shop.js'
 
 const emit = defineEmits(['shop-click', 'learn-more-click'])
 
@@ -150,29 +192,107 @@ const heroStore = useHeroStore()
 
 const benefits = computed(() => heroStore.benefits || {})
 
-/* ── 星辰钟 ────────────────────────────────────────────────────
- * 24 小时转一圈：指针表示「今天已经过了多少」，而不是 12 小时制时针（那样一天转两圈）。
- * 只在分钟变化时重算，30s 一跳，不打帧；`prefers-reduced-motion` 与它无关 —— 它不是动效，
- * 是「现在几点」。
- * 营业时段 9:00–22:00 在表盘上用一段 accent 弧标出，中心显示此刻与营业状态。
+/* ── 星辰坐标 ──────────────────────────────────────────────────
+ * 横轴 = 店里的商品数量（点越靠右，排在越后面），纵轴 = 价格（贵者居上）。
+ * 三件在架商品按价格排布，先点到的那束十字亮起；按住（或键盘左右）可以让扫掠条加速，
+ * 走完一格就换下一个点。它不是动效：扫掠条走的是「当前读数还差多少」。
  */
-const OPEN_MINUTE = 9 * 60
-const CLOSE_MINUTE = 22 * 60
+const { shopInfo } = storeToRefs(useShopStore())
 
-const now = ref(new Date())
-const minutesOfDay = computed(() => now.value.getHours() * 60 + now.value.getMinutes())
-const nowAngle = computed(() => `${((minutesOfDay.value / 1440) * 360).toFixed(1)}deg`)
-const clockText = computed(
-  () => `${String(now.value.getHours()).padStart(2, '0')}:${String(now.value.getMinutes()).padStart(2, '0')}`,
-)
-const isOpen = computed(
-  () => minutesOfDay.value >= OPEN_MINUTE && minutesOfDay.value < CLOSE_MINUTE,
-)
-const openState = computed(() => (isOpen.value ? '营业中' : '已打烊'))
-const clockLabel = computed(
-  () => `星辰钟：现在 ${clockText.value}，${openState.value}，营业时间每日 9:00 至 22:00`,
-)
-let clockTimer = 0
+
+const shots = computed(() => {
+  const priced = (shopInfo.value || [])
+    .filter((item) => Number(item.price) > 0)
+    .sort((left, right) => Number(right.price) - Number(left.price))
+    .slice(0, 3)
+
+  const prices = priced.map((item) => Number(item.price))
+  const max = Math.max(...prices, 1)
+  const min = Math.min(...prices)
+  const spread = max - min || 1
+
+  return priced.map((item, index) => {
+    const price = Number(item.price)
+    // 纵轴留 8% 内边距，避免点贴到框线上；只有一件时落在中线
+    const top = priced.length > 1 ? 8 + ((max - price) / spread) * 84 : 50
+    // 横轴同样是「数据坐标」：按序号铺开，不往左边堆卡片
+    const left = priced.length > 1 ? 18 + (index / (priced.length - 1)) * 74 : 50
+
+    return {
+      id: item.id,
+      title: item.main_title || item.title || '',
+      price: `¥${price >= 1000 ? price.toLocaleString('zh-CN') : price}`,
+      top: `${top.toFixed(1)}%`,
+      left: `${left.toFixed(1)}%`,
+    }
+  })
+})
+
+const activeShot = ref(0)
+const stageEnergy = ref(0)
+const stageRef = ref(null)
+let stageTimer = 0
+
+const STAGE_STEP = 0.12
+const STAGE_TICK = 1200
+const STAGE_HOLD_TICK = 260
+
+const currentShot = computed(() => shots.value[activeShot.value] || null)
+const stageReadNo = computed(() => String(shots.value.length).padStart(2, '0'))
+/* 十字游标落在当前点上；没有商品时退回画面中心 */
+const stageFocus = computed(() => currentShot.value || { left: '50%', top: '50%' })
+const stageLabel = computed(() => {
+  const head = `星辰坐标：在架 ${shots.value.length} 件商品，按价格从高到低排在纵轴上`
+  return currentShot.value ? `${head}，当前 ${currentShot.value.title}，${currentShot.value.price}` : head
+})
+
+const stageYTicks = computed(() => {
+  const prices = shots.value.map((shot) => Number(String(shot.price).replace(/[^\d.]/g, '')))
+  const max = Math.max(...prices, 1)
+  const tick = (value) => `¥${value >= 1000 ? value.toLocaleString('zh-CN') : value}`
+  return [
+    { top: '8%', label: tick(max) },
+    { top: '50%', label: tick(Math.round(max / 2)) },
+    { top: '92%', label: '0' },
+  ]
+})
+
+const stageXTicks = [0, 25, 50, 75, 100].map((left) => ({ left: `${left}%` }))
+
+const advanceStage = () => {
+  stageEnergy.value = Math.min(1, stageEnergy.value + STAGE_STEP)
+  if (stageEnergy.value >= 1) {
+    stageEnergy.value = 0
+    activeShot.value = (activeShot.value + 1) % Math.max(shots.value.length, 1)
+  }
+}
+
+/* 默认慢走（一格 10s），按住加速到 2.6s —— 长按是「我要快点看下一件」，不是装饰 */
+const startStage = (event) => {
+  if (event && event.type === 'pointerdown' && event.button !== 0) return
+  stopStage()
+  const holding = Boolean(event && event.type === 'pointerdown')
+  stageTimer = window.setInterval(advanceStage, holding ? STAGE_HOLD_TICK : STAGE_TICK)
+}
+
+const stopStage = () => {
+  if (stageTimer) {
+    window.clearInterval(stageTimer)
+    stageTimer = 0
+  }
+}
+
+const focusShot = (index) => {
+  activeShot.value = index
+  stageEnergy.value = 0
+}
+
+const nudgeShot = (delta) => {
+  const total = shots.value.length
+  if (!total) return
+  activeShot.value = (activeShot.value + delta + total) % total
+  stageEnergy.value = 0
+}
 
 /* ── 星野滚动视差 ────────────────────────────────────────────────
  * 首屏往下滚时，星野比内容「慢半拍」（等效于整体下移一点），这点错位就是纵深。
@@ -188,7 +308,7 @@ const applySkyShift = () => {
   const el = skyRef.value
   if (!el) return
   // 只在一屏之内生效：滚过一屏后星野早已出画，再算就是白烧帧
-  const shift = Math.min(window.scrollY || 0, window.innerHeight) * 0.14
+  const shift = Math.min(window.scrollY || 0, window.innerHeight * 1.5) * 0.22
   el.style.setProperty('--sky-shift', `${shift.toFixed(1)}px`)
 }
 
@@ -207,16 +327,14 @@ onMounted(() => {
     scheduleSkyShift()
   }
 
-  // 30s 一跳足够：表盘刻度是分钟级的，秒针刻意没做（它会把注意力从标题上吸走）
-  clockTimer = window.setInterval(() => {
-    now.value = new Date()
-  }, 30000)
+  // 慢走起步：读数是「这一屏还差多少」，不是轮播；按住才加速
+  startStage()
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', scheduleSkyShift)
   if (skyRaf) cancelAnimationFrame(skyRaf)
-  if (clockTimer) window.clearInterval(clockTimer)
+  stopStage()
 })
 
 const handleShopNow = () => {
@@ -541,15 +659,33 @@ const handleLearnMore = () => {
  * 一张 24 小时的表盘：刻度 15° 一格、营业时段 9:00–22:00 用 accent 弧标出、
  * 指针走「一天过了多少」、中心是此刻与营业状态。没有链接，也不卖东西。
  */
-.hero-clock {
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: var(--ec-space-5);
+/* ── 右栏：星辰坐标（4.45.0）──────────────────────────────── */
+.hero-stage {
+  /* 扫掠进度 0–1，模板每 1.2s 递增一次；CSS 只负责把它画成一条竖条 */
+  --stage-energy: 0;
+  --active-x: 50%;
+  --active-y: 50%;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--ec-space-4);
   min-width: 0;
+  outline: none;
 }
 
-.hero-clock-kicker {
+.hero-stage:focus-visible .hero-stage-plot {
+  box-shadow: var(--ec-ring);
+}
+
+.hero-stage-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--ec-space-4);
+}
+
+.hero-stage-kicker {
   margin: 0;
   font-family: var(--font-mono);
   font-size: var(--ec-micro-size);
@@ -559,120 +695,203 @@ const handleLearnMore = () => {
   white-space: nowrap;
 }
 
-.hero-clock-dial {
-  /* 默认值与 --sky-shift 同一规矩：模板用 :style 覆盖，CSS 里必须有兜底，
-     否则未挂载时 rotate(var(--now-angle)) 会整条声明失效（指向 12 点）。 */
-  --now-angle: 0deg;
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: min(100%, 340px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle at 50% 50%,
-    color-mix(in srgb, var(--accent) 4%, transparent),
-    transparent 72%
-  );
+.hero-stage-read {
+  display: flex;
+  align-items: baseline;
+  gap: var(--ec-space-2);
+  margin: 0;
+  font-size: var(--ec-caption-size);
+  color: var(--text-secondary);
 }
 
-/* 外圈：一圈发丝线，像表壳的边缘 */
-.hero-clock-ring {
+.hero-stage-read-num {
+  font-family: var(--font-mono);
+  font-size: var(--fs-h3);
+  line-height: 1;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-stage-plot {
+  position: relative;
+  aspect-ratio: 1.24;
+  border: var(--stroke-width) solid var(--border);
+  border-radius: var(--radius-panel);
+  /* 极淡的 4×4 网格：坐标要有底，但不能抢点 */
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--divider) 85%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--divider) 85%, transparent) 1px, transparent 1px);
+  background-size: 25% 25%;
+  overflow: hidden;
+  cursor: crosshair;
+  touch-action: manipulation;
+}
+
+.hero-stage-grid {
   position: absolute;
   inset: 0;
-  border-radius: 50%;
-  border: var(--stroke-width) solid var(--border);
-}
-
-/* 营业时段弧：conic-gradient 从 135°（9:00）扫到 330°（22:00），再用遮罩只留一圈细环 */
-.hero-clock-hours {
-  position: absolute;
-  inset: 3%;
-  border-radius: 50%;
-  background: conic-gradient(
-    from 135deg,
-    var(--accent) 0deg 195deg,
-    transparent 195deg 360deg
+  background: radial-gradient(
+    circle at 50% 50%,
+    color-mix(in srgb, var(--accent) 5%, transparent),
+    transparent 68%
   );
-  mask-image: radial-gradient(circle, transparent 66%, black 67%, black 73%, transparent 74%);
-  opacity: 0.75;
+  pointer-events: none;
 }
 
-/* 刻度：15° 一格（24 格 = 24 小时），每 90° 一格更长 */
-.hero-clock-ticks {
-  position: absolute;
-  inset: 6%;
-  border-radius: 50%;
-  background: repeating-conic-gradient(
-    from 0deg,
-    color-mix(in srgb, var(--text-muted) 60%, transparent) 0deg 0.6deg,
-    transparent 0.6deg 15deg
-  );
-  mask-image: radial-gradient(circle, transparent 75%, black 76%, black 81%, transparent 82%);
-}
-
-/* 指针：从圆心指向外缘，绕圆心旋转；角度由 --now-angle 交给模板算 */
-.hero-clock-hand {
-  position: absolute;
-  left: 50%;
-  top: 12%;
-  bottom: 50%;
-  width: 2px;
-  margin-left: -1px;
-  background: linear-gradient(to bottom, var(--accent), color-mix(in srgb, var(--accent) 22%, transparent) 88%);
-  transform-origin: 50% 100%;
-  transform: translateX(-50%) rotate(var(--now-angle, 0deg));
-}
-
-.hero-clock-hand::after {
+/* 十字：从当前点拉出横竖两条发丝线，读起来像示波器上的游标 */
+.hero-stage-cross::before,
+.hero-stage-cross::after {
   content: '';
   position: absolute;
-  left: 50%;
-  top: calc(var(--space-unit) * -0.5);
+  background: color-mix(in srgb, var(--accent) 38%, transparent);
+}
+
+.hero-stage-cross::before {
+  left: 0;
+  right: 0;
+  top: var(--active-y);
+  height: var(--stroke-width);
+}
+
+.hero-stage-cross::after {
+  top: 0;
+  bottom: 0;
+  left: var(--active-x);
+  width: var(--stroke-width);
+}
+
+/* 扫掠条：读数的「电量」，走满一格换下一个点 */
+.hero-stage-sweep {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--stage-energy) * 100%);
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--accent) 14%, transparent),
+    transparent
+  );
+  pointer-events: none;
+}
+
+.hero-stage-tick {
+  position: absolute;
+  background: var(--divider);
+}
+
+.hero-stage-tick--y {
+  left: 0;
+  width: calc(var(--space-unit) * 0.75);
+  height: var(--stroke-width);
+}
+
+.hero-stage-tick--y .hero-stage-tick-label {
+  position: absolute;
+  left: calc(var(--space-unit) * 1.5);
+  top: 50%;
+  transform: translateY(-50%);
+  font-family: var(--font-mono);
+  font-size: var(--ec-micro-size);
+  line-height: 1;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.hero-stage-tick--x {
+  bottom: 0;
+  width: var(--stroke-width);
+  height: calc(var(--space-unit) * 0.75);
+}
+
+.hero-stage-point {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  display: flex;
+  align-items: center;
+  gap: var(--ec-space-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  transform: translate(0, -50%);
+  text-align: left;
+  opacity: 0.5;
+  transition: opacity var(--ec-dur-base) var(--ec-ease-out);
+}
+
+.hero-stage-point.is-active {
+  z-index: 2;
+  opacity: 1;
+}
+
+/* 最右一列点：标签翻到点的左边，否则会被框裁掉半截 */
+.hero-stage-point.is-flush {
+  flex-direction: row-reverse;
+  transform: translate(-100%, -50%);
+  text-align: right;
+}
+
+.hero-stage-point.is-flush .hero-stage-label {
+  justify-items: end;
+}
+
+.hero-stage-dot {
+  flex: none;
   width: calc(var(--space-unit) * 1);
   height: calc(var(--space-unit) * 1);
-  margin-left: calc(var(--space-unit) * -0.5);
+  border: var(--stroke-width) solid var(--accent);
   border-radius: 50%;
-  background: var(--accent);
-}
-
-/* 圆心：一刻的时间 + 营业状态。用等宽数字，跳分钟时不会左右抖 */
-.hero-clock-core {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  gap: var(--ec-space-1);
-  padding: var(--ec-space-4) var(--ec-space-5);
-  border-radius: var(--radius-pill);
   background: var(--bg-surface);
-  box-shadow: var(--shadow-card);
 }
 
-.hero-clock-time {
-  font-family: var(--font-mono);
-  font-size: var(--fs-h1);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.02em;
-  line-height: 1;
+.hero-stage-point.is-active .hero-stage-dot {
+  background: var(--accent);
+  box-shadow: 0 0 0 calc(var(--space-unit) * 0.5) color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.hero-stage-label {
+  display: grid;
+  gap: 2px;
+}
+
+.hero-stage-label-name {
+  max-width: 16ch;
+  overflow: hidden;
+  font-size: var(--ec-caption-size);
+  line-height: 1.3;
+  color: var(--text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hero-stage-point.is-active .hero-stage-label-name {
+  /* 当前点的名字不截断：它是这一屏唯一一句「完整的话」 */
+  max-width: 22ch;
+  font-size: var(--fs-body);
   color: var(--text-primary);
 }
 
-.hero-clock-state {
-  font-size: var(--ec-caption-size);
-  letter-spacing: 0.16em;
+.hero-stage-label-price {
+  font-family: var(--font-mono);
+  font-size: var(--ec-micro-size);
+  line-height: 1.2;
   color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
-.hero-clock-state.is-open {
+.hero-stage-point.is-active .hero-stage-label-price {
   color: var(--accent);
 }
 
-.hero-clock-foot {
+.hero-stage-axis {
   margin: 0;
-  font-size: var(--ec-caption-size);
-  letter-spacing: 0.2em;
-  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--ec-micro-size);
+  letter-spacing: var(--tracking-label);
+  color: var(--text-muted);
 }
+
 /* ── 背景动效 ──────────────────────────────────────────────── */
 /* 位移严格等于平铺格子的整数倍：120×120 的格子就漂 -120,-120；
     300×300 的格子就漂 +300,+300。任何「非整数倍」都会在循环回到起点时跳一下。 */
@@ -774,17 +993,9 @@ const handleLearnMore = () => {
     padding-block: clamp(40px, 6vh, 72px);
   }
 
-  .hero-clock {
+  .hero-stage {
     width: 100%;
-    gap: var(--ec-space-4);
-  }
-
-  .hero-clock-dial {
-    width: min(100%, 300px);
-  }
-
-  .hero-clock-time {
-    font-size: var(--fs-h2);
+    gap: var(--ec-space-3);
   }
   .hero-subtitle {
     max-width: 46ch;
@@ -792,7 +1003,7 @@ const handleLearnMore = () => {
 }
 
 /* 767 以下：`.hero-content{display:contents}` 把文字块摊平，用 order 排手机端顺序。
-   星辰钟排在 CTA 之后，作为屏尾的一枚印记 */
+   星辰坐标排在 CTA 之后，作为屏尾的一枚读数 */
 @media (max-width: 767px) {
   .hero-inner {
     display: flex;
@@ -819,19 +1030,18 @@ const handleLearnMore = () => {
     line-height: 1.08;
   }
 
-  .hero-clock {
+  .hero-stage {
     order: 6;
     gap: var(--ec-space-3);
     margin-top: var(--ec-space-1);
   }
 
-  .hero-clock-dial {
-    width: min(72vw, 264px);
+  .hero-stage-plot {
+    aspect-ratio: 1.5;
   }
 
-  .hero-clock-kicker {
+  .hero-stage-kicker {
     white-space: normal;
-    text-align: center;
   }
 
   .hero-subtitle {
@@ -872,16 +1082,22 @@ const handleLearnMore = () => {
     transform: none;
   }
 
-  .hero-clock-dial {
-    width: min(76vw, 240px);
+  /* 手机上只留当前点的名字：三个被截断的名字比一个完整的更乱 */
+  .hero-stage-point:not(.is-active) .hero-stage-label {
+    display: none;
   }
 
-  .hero-clock-time {
-    font-size: var(--fs-h3);
+  .hero-stage-label-name {
+    max-width: 12ch;
+    font-size: var(--ec-micro-size);
   }
 
-  .hero-clock-core {
-    padding: var(--ec-space-3) var(--ec-space-4);
+  .hero-stage-point.is-active .hero-stage-label-name {
+    font-size: var(--ec-caption-size);
+  }
+
+  .hero-stage-tick--y .hero-stage-tick-label {
+    font-size: var(--ec-micro-size);
   }
 }
 </style>
