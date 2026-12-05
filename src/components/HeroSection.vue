@@ -85,29 +85,37 @@
       </div>
 
       <!--
-        右栏「斜切大字」（4.43.0）
+        右栏「星辰钟」（4.44.0）
 
-        到 4.42 为止右栏依次是：货架 / 展台 / 轨道陈列 / 通顶橱窗 / 星图 / 刊头。
-        前四版放商品，第五版放入口，第六版换成竖排刊头 —— 都是「把一个东西摆进右栏」。
-        用户的判词只剩三个字：「继续换」。所以这次换的不是摆法，是**方向**：
-        让字横过来、斜过去、越过版心右缘被裁掉。裁掉是重点 —— 它是版面的边界，
-        不是一张画。没有边框、没有底板、没有图片，也没有一个可以点的东西。
+        右栏换过七次：货架 / 展台 / 轨道陈列 / 通顶橱窗 / 目录 / 星图 / 竖排刊头 / 斜切大字。
+        用户每次的判词都只有一句「继续换」—— 所以这次不再换「摆什么」或「怎么排」，
+        换**种类**：放一台会走的钟。
+
+        24 小时一圈，指针走的是「一天过了多少」，不是 12 小时制时针；营业时段 9:00–22:00
+        用 accent 弧标出来，中心是此刻的时间与「营业中 / 已打烊」。它没有链接、不卖东西，
+        但它是这个站唯一「活着」的东西 —— 星辰与时间同源，钟是这家店的名字。
       -->
-      <aside class="hero-slab u-enter" :style="{ '--i': 2 }">
-        <p class="hero-slab-kicker">
-          {{ HERO.posterMetaTop }} · {{ HERO.posterMetaBottom }}
-        </p>
+      <aside class="hero-clock u-enter" :style="{ '--i': 2 }">
+        <p class="hero-clock-kicker">{{ HERO.posterMetaTop }} · 星辰钟</p>
 
-        <p class="hero-slab-word" lang="zh-Hans">{{ SITE.name }}</p>
+        <div
+          class="hero-clock-dial"
+          :style="{ '--now-angle': nowAngle }"
+          role="img"
+          :aria-label="clockLabel"
+        >
+          <span class="hero-clock-ring" aria-hidden="true"></span>
+          <span class="hero-clock-hours" aria-hidden="true"></span>
+          <span class="hero-clock-ticks" aria-hidden="true"></span>
+          <span class="hero-clock-hand" aria-hidden="true"></span>
 
-        <span class="hero-slab-rule" aria-hidden="true"></span>
-
-        <p class="hero-slab-sub" :aria-label="HERO.posterPromisesLabel">
-          <span v-for="(feature, index) in HERO.features" :key="feature.text" class="hero-slab-subitem">
-            <span v-if="index > 0" class="hero-slab-dot" aria-hidden="true">·</span>
-            {{ feature.text }}
+          <span class="hero-clock-core">
+            <span class="hero-clock-time">{{ clockText }}</span>
+            <span class="hero-clock-state" :class="{ 'is-open': isOpen }">{{ openState }}</span>
           </span>
-        </p>
+        </div>
+
+        <p class="hero-clock-foot">{{ HERO.posterMetaBottom }}</p>
       </aside>
     </div>
   </section>
@@ -133,7 +141,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
 import AppIcon from '@/components/AppIcon.vue'
 import { domUtils } from '@/utils/index.js'
-import { HERO, SITE } from '@/constants/index.js'
+import { HERO } from '@/constants/index.js'
 import { useHeroStore } from '@/stores/hero.js'
 
 const emit = defineEmits(['shop-click', 'learn-more-click'])
@@ -141,6 +149,30 @@ const emit = defineEmits(['shop-click', 'learn-more-click'])
 const heroStore = useHeroStore()
 
 const benefits = computed(() => heroStore.benefits || {})
+
+/* ── 星辰钟 ────────────────────────────────────────────────────
+ * 24 小时转一圈：指针表示「今天已经过了多少」，而不是 12 小时制时针（那样一天转两圈）。
+ * 只在分钟变化时重算，30s 一跳，不打帧；`prefers-reduced-motion` 与它无关 —— 它不是动效，
+ * 是「现在几点」。
+ * 营业时段 9:00–22:00 在表盘上用一段 accent 弧标出，中心显示此刻与营业状态。
+ */
+const OPEN_MINUTE = 9 * 60
+const CLOSE_MINUTE = 22 * 60
+
+const now = ref(new Date())
+const minutesOfDay = computed(() => now.value.getHours() * 60 + now.value.getMinutes())
+const nowAngle = computed(() => `${((minutesOfDay.value / 1440) * 360).toFixed(1)}deg`)
+const clockText = computed(
+  () => `${String(now.value.getHours()).padStart(2, '0')}:${String(now.value.getMinutes()).padStart(2, '0')}`,
+)
+const isOpen = computed(
+  () => minutesOfDay.value >= OPEN_MINUTE && minutesOfDay.value < CLOSE_MINUTE,
+)
+const openState = computed(() => (isOpen.value ? '营业中' : '已打烊'))
+const clockLabel = computed(
+  () => `星辰钟：现在 ${clockText.value}，${openState.value}，营业时间每日 9:00 至 22:00`,
+)
+let clockTimer = 0
 
 /* ── 星野滚动视差 ────────────────────────────────────────────────
  * 首屏往下滚时，星野比内容「慢半拍」（等效于整体下移一点），这点错位就是纵深。
@@ -174,11 +206,17 @@ onMounted(() => {
     window.addEventListener('scroll', scheduleSkyShift, { passive: true })
     scheduleSkyShift()
   }
+
+  // 30s 一跳足够：表盘刻度是分钟级的，秒针刻意没做（它会把注意力从标题上吸走）
+  clockTimer = window.setInterval(() => {
+    now.value = new Date()
+  }, 30000)
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', scheduleSkyShift)
   if (skyRaf) cancelAnimationFrame(skyRaf)
+  if (clockTimer) window.clearInterval(clockTimer)
 })
 
 const handleShopNow = () => {
@@ -499,23 +537,19 @@ const handleLearnMore = () => {
   font-weight: var(--fw-label);
 }
 
-/* ── 右栏「斜切大字」 ─────────────────────────────────────────
- * 一行巨大的店名，整体斜切 −7°，越过版心右缘被裁掉；上面一行等宽注释、下面一条
- * 细线与一行字距放大的承诺。没有图、没有列表、没有链接 —— 右栏只是版面。
+/* ── 右栏「星辰钟」 ───────────────────────────────────────────
+ * 一张 24 小时的表盘：刻度 15° 一格、营业时段 9:00–22:00 用 accent 弧标出、
+ * 指针走「一天过了多少」、中心是此刻与营业状态。没有链接，也不卖东西。
  */
-.hero-slab {
+.hero-clock {
   display: grid;
-  grid-template-rows: auto 1fr auto auto;
-  justify-items: end;
+  justify-items: center;
   align-content: center;
   gap: var(--ec-space-5);
   min-width: 0;
-  /* 让大字有资格越过版心右缘：容器不裁，裁的是 section */
-  margin-right: calc(var(--container-padding) * -1);
-  padding-right: var(--container-padding);
 }
 
-.hero-slab-kicker {
+.hero-clock-kicker {
   margin: 0;
   font-family: var(--font-mono);
   font-size: var(--ec-micro-size);
@@ -525,53 +559,120 @@ const handleLearnMore = () => {
   white-space: nowrap;
 }
 
-/* 斜切大字：字号跟着视口走，128px 时 4 个字约 512px 宽，
-   再加 −7° 的旋转，右侧必然出界 —— 出界是这一版的构图，不是 bug */
-.hero-slab-word {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: clamp(68px, 10.2vw, 150px);
-  font-weight: var(--fw-display);
-  line-height: 0.92;
-  letter-spacing: -0.01em;
+.hero-clock-dial {
+  /* 默认值与 --sky-shift 同一规矩：模板用 :style 覆盖，CSS 里必须有兜底，
+     否则未挂载时 rotate(var(--now-angle)) 会整条声明失效（指向 12 点）。 */
+  --now-angle: 0deg;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(100%, 340px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 50% 50%,
+    color-mix(in srgb, var(--accent) 4%, transparent),
+    transparent 72%
+  );
+}
+
+/* 外圈：一圈发丝线，像表壳的边缘 */
+.hero-clock-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: var(--stroke-width) solid var(--border);
+}
+
+/* 营业时段弧：conic-gradient 从 135°（9:00）扫到 330°（22:00），再用遮罩只留一圈细环 */
+.hero-clock-hours {
+  position: absolute;
+  inset: 3%;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 135deg,
+    var(--accent) 0deg 195deg,
+    transparent 195deg 360deg
+  );
+  mask-image: radial-gradient(circle, transparent 66%, black 67%, black 73%, transparent 74%);
+  opacity: 0.75;
+}
+
+/* 刻度：15° 一格（24 格 = 24 小时），每 90° 一格更长 */
+.hero-clock-ticks {
+  position: absolute;
+  inset: 6%;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    color-mix(in srgb, var(--text-muted) 60%, transparent) 0deg 0.6deg,
+    transparent 0.6deg 15deg
+  );
+  mask-image: radial-gradient(circle, transparent 75%, black 76%, black 81%, transparent 82%);
+}
+
+/* 指针：从圆心指向外缘，绕圆心旋转；角度由 --now-angle 交给模板算 */
+.hero-clock-hand {
+  position: absolute;
+  left: 50%;
+  top: 12%;
+  bottom: 50%;
+  width: 2px;
+  margin-left: -1px;
+  background: linear-gradient(to bottom, var(--accent), color-mix(in srgb, var(--accent) 22%, transparent) 88%);
+  transform-origin: 50% 100%;
+  transform: translateX(-50%) rotate(var(--now-angle, 0deg));
+}
+
+.hero-clock-hand::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: calc(var(--space-unit) * -0.5);
+  width: calc(var(--space-unit) * 1);
+  height: calc(var(--space-unit) * 1);
+  margin-left: calc(var(--space-unit) * -0.5);
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* 圆心：一刻的时间 + 营业状态。用等宽数字，跳分钟时不会左右抖 */
+.hero-clock-core {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: var(--ec-space-1);
+  padding: var(--ec-space-4) var(--ec-space-5);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.hero-clock-time {
+  font-family: var(--font-mono);
+  font-size: var(--fs-h1);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  line-height: 1;
   color: var(--text-primary);
-  white-space: nowrap;
-  transform: rotate(-7deg);
-  transform-origin: right center;
 }
 
-/* 细线：与大字同角度、同起点，压在大字下缘，像印刷厂的裁切线 */
-.hero-slab-rule {
-  width: 100%;
-  height: var(--stroke-width);
-  background: linear-gradient(to left, var(--accent), transparent);
-  opacity: 0.5;
-  transform: rotate(-7deg);
-  transform-origin: right center;
+.hero-clock-state {
+  font-size: var(--ec-caption-size);
+  letter-spacing: 0.16em;
+  color: var(--text-muted);
 }
 
-.hero-slab-sub {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 0;
+.hero-clock-state.is-open {
+  color: var(--accent);
+}
+
+.hero-clock-foot {
   margin: 0;
   font-size: var(--ec-caption-size);
   letter-spacing: 0.2em;
   color: var(--text-secondary);
 }
-
-.hero-slab-subitem {
-  display: inline-flex;
-  align-items: center;
-}
-
-.hero-slab-dot {
-  margin: 0 var(--ec-space-2);
-  color: var(--divider);
-}
-
 /* ── 背景动效 ──────────────────────────────────────────────── */
 /* 位移严格等于平铺格子的整数倍：120×120 的格子就漂 -120,-120；
     300×300 的格子就漂 +300,+300。任何「非整数倍」都会在循环回到起点时跳一下。 */
@@ -664,7 +765,7 @@ const handleLearnMore = () => {
   }
 }
 
-/* 992 以下单列：斜切大字落到文案下面并居中 —— 此时它是这一屏的「题头」，不再越过右缘 */
+/* 992 以下单列：星辰钟落到文案下面并居中 —— 此时它是这一屏的收尾，不再需要右缘的构图 */
 @media (max-width: 991px) {
   .hero-inner {
     grid-template-columns: minmax(0, 1fr);
@@ -673,34 +774,25 @@ const handleLearnMore = () => {
     padding-block: clamp(40px, 6vh, 72px);
   }
 
-  .hero-slab {
-    justify-items: center;
+  .hero-clock {
     width: 100%;
     gap: var(--ec-space-4);
-    margin-right: 0;
-    padding-right: 0;
   }
 
-  .hero-slab-word {
-    font-size: clamp(64px, 10vw, 104px);
-    transform-origin: center;
+  .hero-clock-dial {
+    width: min(100%, 300px);
   }
 
-  .hero-slab-rule {
-    transform-origin: center;
+  .hero-clock-time {
+    font-size: var(--fs-h2);
   }
-
-  .hero-slab-sub {
-    justify-content: center;
-  }
-
   .hero-subtitle {
     max-width: 46ch;
   }
 }
 
 /* 767 以下：`.hero-content{display:contents}` 把文字块摊平，用 order 排手机端顺序。
-   斜切大字排在 CTA 之后，作为屏尾的一枚印记 */
+   星辰钟排在 CTA 之后，作为屏尾的一枚印记 */
 @media (max-width: 767px) {
   .hero-inner {
     display: flex;
@@ -727,19 +819,17 @@ const handleLearnMore = () => {
     line-height: 1.08;
   }
 
-  .hero-slab {
+  .hero-clock {
     order: 6;
-    gap: var(--ec-space-2);
+    gap: var(--ec-space-3);
     margin-top: var(--ec-space-1);
   }
 
-  .hero-slab-word {
-    font-size: clamp(52px, 15vw, 72px);
-    transform: rotate(-5deg);
+  .hero-clock-dial {
+    width: min(72vw, 264px);
   }
 
-  .hero-slab-kicker {
-    font-size: calc(var(--ec-micro-size) * 0.95);
+  .hero-clock-kicker {
     white-space: normal;
     text-align: center;
   }
@@ -782,17 +872,16 @@ const handleLearnMore = () => {
     transform: none;
   }
 
-  .hero-slab-word {
-    font-size: clamp(46px, 14vw, 60px);
+  .hero-clock-dial {
+    width: min(76vw, 240px);
   }
 
-  .hero-slab-sub {
-    font-size: var(--ec-micro-size);
-    letter-spacing: 0.1em;
+  .hero-clock-time {
+    font-size: var(--fs-h3);
   }
 
-  .hero-slab-dot {
-    margin: 0 var(--ec-space-1);
+  .hero-clock-core {
+    padding: var(--ec-space-3) var(--ec-space-4);
   }
 }
 </style>
