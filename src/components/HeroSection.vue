@@ -26,6 +26,7 @@
       下半屏压着一道极淡的行星地平线（不是装饰：它给了「摄影位置」，让星野有上下之分）。
     -->
     <span class="hero-scrim" aria-hidden="true"></span>
+    <span class="hero-horizon" aria-hidden="true"></span>
 
     <div class="hero-inner">
       <div class="hero-content">
@@ -34,13 +35,8 @@
           {{ HERO.eyebrow }}
         </p>
 
-        <h1 class="hero-title u-enter" :style="{ '--i': 1 }">
-          {{ titleParts.pre }}<em v-if="titleParts.em" class="hero-title-em">{{ titleParts.em }}</em>{{ titleParts.post }}
-        </h1>
-      </div>
+        <h1 class="hero-title u-enter" :style="{ '--i': 1 }">{{ HERO.title }}</h1>
 
-      <!-- 正文层：地平线之后、行星表面之上 -->
-      <div class="hero-foot">
         <p class="hero-subtitle u-enter" :style="{ '--i': 2 }">{{ HERO.subtitle }}</p>
 
         <div class="hero-actions u-enter" :style="{ '--i': 3 }">
@@ -88,9 +84,6 @@
         </ul>
       </div>
     </div>
-
-    <!-- 行星边缘放在正文之后：它要压过标题的下半截 -->
-    <span class="hero-horizon" aria-hidden="true"></span>
   </section>
 </template>
 
@@ -116,15 +109,6 @@ const emit = defineEmits(['shop-click', 'learn-more-click'])
 const heroStore = useHeroStore()
 
 const benefits = computed(() => heroStore.benefits || {})
-
-/* 标题里单独挑出「星辰」两个字上色。
- * 只在标题里出现「星辰」时拆，英文标题整句照旧，不把文案拆成不可翻译的碎片。 */
-const titleParts = computed(() => {
-  const title = HERO.title || ''
-  const at = title.indexOf('星辰')
-  if (at < 0) return { pre: title, em: '', post: '' }
-  return { pre: title.slice(0, at), em: '星辰', post: title.slice(at + 2) }
-})
 
 /* ── 星野滚动视差 ────────────────────────────────────────────────
  * 首屏往下滚时，星野比内容「慢半拍」（等效于整体下移一点），这点错位就是纵深。
@@ -171,33 +155,26 @@ const handleShopNow = () => {
 
 const handleLearnMore = () => {
   emit('learn-more-click')
-  // 4.48.0：「了解更多」不再和「立即购物」跳到同一处 —— 一颗按钮去商品（买），
-  // 另一颗去工具区（用）。工具区没渲染（游客/接口失败）时退回页面顶部，至少不跳空。
-  if (!domUtils.smoothScroll('#hot-tools-section')) {
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
+  // 分类区在 4.37.0 从首页移除（导航栏与首屏目录都有入口），「了解更多」落到商品区
+  domUtils.smoothScroll('#hot-products-section')
 }
 </script>
 
 <style scoped>
 /* ── 首屏容器 ──────────────────────────────────────────────── */
-/* 4.47.0：首屏跟着主题走。
-   浅色主题是一张「印刷星图」（近白纸面、蓝墨星点、淡蓝地平线），
-   深色主题是「夜空」（深墨底、亮蓝星点、发光的行星边缘）——
-   同一套结构、同一组局部变量，只由主题令牌给出两套取值。 */
+/* 首屏是一块「夜空面板」，不随主题变 —— 星点画在白底上不叫星空。
+   面板内部所有前景色都由这里的一组局部变量给出，主题切换只影响面板下方的页面。 */
 .hero {
-  --hero-ink: var(--text-primary);
-  --hero-muted: var(--text-secondary);
-  --hero-faint: var(--ec-text-tertiary);
-  --hero-accent: var(--accent);
-  --hero-rule: var(--divider);
-  --hero-sky-1: color-mix(in srgb, var(--accent) 9%, var(--bg-page));
-  --hero-sky-2: color-mix(in srgb, var(--accent) 4%, var(--bg-page));
+  --hero-ink: var(--ec-neutral-0);
+  --hero-muted: color-mix(in srgb, var(--ec-neutral-0) 68%, transparent);
+  --hero-faint: color-mix(in srgb, var(--ec-neutral-0) 46%, transparent);
+  --hero-accent: var(--ec-blue-300);
+  --hero-rule: color-mix(in srgb, var(--ec-neutral-0) 16%, transparent);
   position: relative;
   width: 100%;
   overflow: hidden;
   isolation: isolate;
-  background: linear-gradient(180deg, var(--hero-sky-1), var(--hero-sky-2) 46%, var(--bg-page));
+  background: var(--ec-neutral-950);
   color: var(--hero-ink);
 }
 
@@ -236,15 +213,15 @@ const handleLearnMore = () => {
 
 .hero-sky-stars {
   background-image:
-    radial-gradient(2px 2px at 12% 18%, color-mix(in srgb, var(--accent) 78%, transparent), transparent 62%),
-    radial-gradient(1.7px 1.7px at 48% 32%, color-mix(in srgb, var(--accent) 46%, transparent), transparent 62%),
+    radial-gradient(2px 2px at 12% 18%, var(--accent), transparent 62%),
+    radial-gradient(1.7px 1.7px at 48% 32%, color-mix(in srgb, var(--text-primary) 62%, transparent), transparent 62%),
     radial-gradient(2.2px 2.2px at 76% 12%, color-mix(in srgb, var(--accent) 80%, transparent), transparent 62%),
-    radial-gradient(1.5px 1.5px at 24% 62%, color-mix(in srgb, var(--accent) 34%, transparent), transparent 62%),
+    radial-gradient(1.5px 1.5px at 24% 62%, color-mix(in srgb, var(--text-primary) 50%, transparent), transparent 62%),
     radial-gradient(1.9px 1.9px at 88% 48%, color-mix(in srgb, var(--accent) 70%, transparent), transparent 62%),
     radial-gradient(1.4px 1.4px at 64% 78%, color-mix(in srgb, var(--text-primary) 44%, transparent), transparent 62%),
-    radial-gradient(1.2px 1.2px at 34% 88%, color-mix(in srgb, var(--accent) 40%, transparent), transparent 62%),
-    radial-gradient(1px 1px at 92% 84%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 62%),
-    radial-gradient(1.1px 1.1px at 8% 44%, color-mix(in srgb, var(--accent) 36%, transparent), transparent 62%);
+    radial-gradient(1.2px 1.2px at 34% 88%, color-mix(in srgb, var(--accent) 55%, transparent), transparent 62%),
+    radial-gradient(1px 1px at 92% 84%, color-mix(in srgb, var(--text-primary) 40%, transparent), transparent 62%),
+    radial-gradient(1.1px 1.1px at 8% 44%, color-mix(in srgb, var(--accent) 46%, transparent), transparent 62%);
   background-size: 120px 120px;
   opacity: 0.85;
   animation: sky-drift 52s linear infinite;
@@ -361,8 +338,8 @@ const handleLearnMore = () => {
 
 .hero-sky-glow {
   position: absolute;
-  left: 34%;
-  top: 59%;
+  left: 50%;
+  top: 46%;
   width: 120vw;
   height: 90vh;
   translate: -50% -50%;
@@ -377,45 +354,23 @@ const handleLearnMore = () => {
 
 /* ── 地平线：底部一道极淡的行星弧，给星野一个「摄影位置」 ────────── */
 
-/* 行星边缘：一个直径 210vw 的巨圆，弧顶落在标题中线附近 ——
-   于是「探索星辰之美」压在弧线前面，两个被上色的字正好骑在顶缘高光上。
-   弧本身只有顶缘一像素的线，其余是极淡的体积光，不抢标题。 */
-/* 行星边缘：一条线 + 一整块「地面」。
-   4.47 之前这里画的是发光的球面（那层白色的东西就是它）——
-   这一版把球面换成页面本色：标题的下半截被行星吞掉，靠的是「地面」而不是一层雾。
-   地平线在 DOM 里排在正文之后，z-index 高于标题、低于正文层，于是它压在字上、不压按钮。 */
 .hero-horizon {
   position: absolute;
-  left: 34%;
-  top: 59%;
-  width: 210vw;
-  min-width: 1500px;
-  aspect-ratio: 1;
-  transform: translateX(-50%);
-  z-index: 4;
+  left: -25%;
+  right: -25%;
+  bottom: -58vh;
+  z-index: 0;
+  height: 78vh;
   border-radius: 50%;
-  border-top: 1px solid color-mix(in srgb, var(--accent) 82%, transparent);
-  background: linear-gradient(180deg,
-    color-mix(in srgb, var(--accent) 7%, var(--bg-page)) 0%,
-    color-mix(in srgb, var(--accent) 2%, var(--bg-page)) 5%,
-    var(--bg-page) 14%);
-  box-shadow: 0 -10px 34px -14px color-mix(in srgb, var(--accent) 55%, transparent);
+  background: radial-gradient(
+    ellipse at 50% 0%,
+    color-mix(in srgb, var(--accent) 10%, transparent),
+    transparent 62%
+  );
+  box-shadow: 0 -1px 0 0 color-mix(in srgb, var(--accent) 26%, transparent);
   pointer-events: none;
 }
 
-/* 顶缘正中一段更亮的「日出」：宽度约等于标题，落在「星辰」两个字后面 */
-.hero-horizon::before {
-  content: "";
-  position: absolute;
-  inset: clamp(-110px, -12vh, -64px) 0 auto;
-  height: clamp(110px, 12vh, 160px);
-  background: radial-gradient(40% 100% at 32% 0%,
-    color-mix(in srgb, var(--accent) 26%, transparent) 0%,
-    color-mix(in srgb, var(--accent) 8%, transparent) 44%,
-    transparent 78%);
-  filter: blur(3px);
-  pointer-events: none;
-}
 /* ── 压暗层：文字落在左侧，左侧压一层背景色，右侧留给星野 ───────── */
 .hero-scrim {
   position: absolute;
@@ -423,10 +378,10 @@ const handleLearnMore = () => {
   z-index: 1;
   background: linear-gradient(
     104deg,
-    color-mix(in srgb, var(--bg-page) 72%, transparent) 0%,
-    color-mix(in srgb, var(--bg-page) 58%, transparent) 40%,
-    color-mix(in srgb, var(--bg-page) 18%, transparent) 68%,
-    transparent 90%
+    color-mix(in srgb, var(--ec-neutral-950) 92%, transparent) 0%,
+    color-mix(in srgb, var(--ec-neutral-950) 66%, transparent) 38%,
+    color-mix(in srgb, var(--ec-neutral-950) 24%, transparent) 66%,
+    transparent 88%
   );
   pointer-events: none;
 }
@@ -434,44 +389,21 @@ const handleLearnMore = () => {
 /* ── 内容：单栏，压在星野里 ──────────────────────────────────── */
 .hero-inner {
   position: relative;
+  z-index: 3;
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: clamp(32px, 6vh, 72px);
+  align-items: center;
   max-width: var(--container-max);
   min-height: calc(100svh - var(--navbar-height));
   margin: 0 auto;
-  padding: clamp(48px, 8vh, 112px) var(--container-padding) clamp(24px, 5vh, 64px);
+  padding: clamp(56px, 9vh, 128px) var(--container-padding) clamp(64px, 11vh, 148px);
 }
 
 .hero-content {
-  position: relative;
-  z-index: 3;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--ec-space-4);
-}
-
-/* 正文层压在地平线之上（行星表面）：一条发丝线把它和标题分开 */
-.hero-foot {
-  position: absolute;
-  z-index: 5;
-  left: var(--container-padding);
-  right: var(--container-padding);
-  bottom: clamp(24px, 4vh, 52px);
-  display: grid;
-  grid-template-columns: minmax(0, 32em) auto minmax(0, 1fr);
-  align-items: end;
-  gap: clamp(24px, 3.5vw, 64px);
-}
-
-.hero-foot .hero-features {
-  justify-self: end;
-}
-
-.hero-foot .hero-members {
-  grid-column: 1 / -1;
+  gap: var(--ec-space-5);
+  max-width: 40rem;
 }
 
 .hero-eyebrow {
@@ -493,14 +425,6 @@ const handleLearnMore = () => {
 }
 
 /* 全幅首屏的标题可以比版心内更放开：上限 112px，112 是「六个汉字」在 1152 内的安全线 */
-.hero-title-em {
-  font-style: normal;
-  color: var(--hero-accent);
-  text-shadow:
-    0 0 0.22em color-mix(in srgb, var(--accent) 30%, transparent),
-    0 0 0.7em color-mix(in srgb, var(--accent) 16%, transparent);
-}
-
 .hero-title {
   margin: 0;
   font-family: var(--font-display);
@@ -683,8 +607,7 @@ const handleLearnMore = () => {
     max-width: 34rem;
   }
 
-
-.hero-title {
+  .hero-title {
     font-size: clamp(44px, 6.6vw, 88px);
   }
 }
@@ -708,9 +631,9 @@ const handleLearnMore = () => {
   .hero-scrim {
     background: linear-gradient(
       to bottom,
-      color-mix(in srgb, var(--bg-page) 0%, transparent) 0%,
-      color-mix(in srgb, var(--bg-page) 14%, transparent) 46%,
-      color-mix(in srgb, var(--bg-page) 46%, transparent) 84%
+      color-mix(in srgb, var(--ec-neutral-950) 24%, transparent) 0%,
+      color-mix(in srgb, var(--ec-neutral-950) 78%, transparent) 42%,
+      color-mix(in srgb, var(--ec-neutral-950) 96%, transparent) 78%
     );
   }
 }
@@ -722,8 +645,7 @@ const handleLearnMore = () => {
       calc(var(--space-unit) * 18);
   }
 
-
-.hero-title {
+  .hero-title {
     font-size: clamp(38px, 11vw, 56px);
     line-height: 1.06;
   }
@@ -753,34 +675,14 @@ const handleLearnMore = () => {
     row-gap: var(--ec-space-2);
   }
 
-  /* 手机上不给「压字」：竖屏高度紧，切掉标题下沿会丢掉笔画。
-     改成「标题在天空、正文在地面」的两段式，地平线落在两者之间。 */
-  .hero-inner {
-    justify-content: flex-end;
-    gap: var(--ec-space-5);
-    padding-top: clamp(32px, 6vh, 64px);
-  }
-
-  .hero-foot {
-    position: static;
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: var(--ec-space-4);
-  }
-
-  .hero-foot .hero-features {
-    justify-self: start;
-  }
-
-  .hero-horizon {
-    top: 48%;
-    width: 340vw;
+  
+.hero-horizon {
+    bottom: -46vh;
   }
 }
 
 @media (max-width: 575px) {
-
-.hero-title {
+  .hero-title {
     font-size: clamp(34px, 10.4vw, 46px);
   }
 

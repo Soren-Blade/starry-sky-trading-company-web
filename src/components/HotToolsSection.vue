@@ -1,7 +1,7 @@
 <template>
   <!-- 工具是「补充推荐」：没有工具（或接口失败）时整个区块不渲染，
        而不是留一个空壳区块 —— 首页出现一个空标题比不出这个区块更糟 -->
-  <section id="hot-tools-section" v-if="shouldRender" class="hot-tools" :class="{ 'hot-tools--board': isBoard }">
+  <section v-if="shouldRender" class="hot-tools" :class="{ 'hot-tools--board': isBoard }">
     <div class="section-inner">
       <!-- 工具区块**始终**带自己的区块头，即使榜单变体也带：
            榜单页的页头（「热卖榜 / 按销量与浏览量排序的精选商品」+「N 件在榜」）

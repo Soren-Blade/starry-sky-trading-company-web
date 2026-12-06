@@ -28,10 +28,11 @@ export const throttle = (func, limit) => {
 export const domUtils = {
   /** 平滑滚动到选择器或元素 */
   smoothScroll: (target) => {
-    const el = typeof target === 'string' ? document.querySelector(target) : target
-    if (!el) return false
-    el.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    return true
+    if (typeof target === 'string') {
+      document.querySelector(target)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    } else {
+      target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
   },
 }
 
