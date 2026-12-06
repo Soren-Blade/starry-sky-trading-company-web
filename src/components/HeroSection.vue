@@ -26,7 +26,6 @@
       下半屏压着一道极淡的行星地平线（不是装饰：它给了「摄影位置」，让星野有上下之分）。
     -->
     <span class="hero-scrim" aria-hidden="true"></span>
-    <span class="hero-horizon" aria-hidden="true"></span>
 
     <div class="hero-inner">
       <div class="hero-content">
@@ -38,7 +37,10 @@
         <h1 class="hero-title u-enter" :style="{ '--i': 1 }">
           {{ titleParts.pre }}<em v-if="titleParts.em" class="hero-title-em">{{ titleParts.em }}</em>{{ titleParts.post }}
         </h1>
+      </div>
 
+      <!-- 正文层：地平线之后、行星表面之上 -->
+      <div class="hero-foot">
         <p class="hero-subtitle u-enter" :style="{ '--i': 2 }">{{ HERO.subtitle }}</p>
 
         <div class="hero-actions u-enter" :style="{ '--i': 3 }">
@@ -86,6 +88,9 @@
         </ul>
       </div>
     </div>
+
+    <!-- 行星边缘放在正文之后：它要压过标题的下半截 -->
+    <span class="hero-horizon" aria-hidden="true"></span>
   </section>
 </template>
 
@@ -166,8 +171,11 @@ const handleShopNow = () => {
 
 const handleLearnMore = () => {
   emit('learn-more-click')
-  // 分类区在 4.37.0 从首页移除（导航栏与首屏目录都有入口），「了解更多」落到商品区
-  domUtils.smoothScroll('#hot-products-section')
+  // 4.48.0：「了解更多」不再和「立即购物」跳到同一处 —— 一颗按钮去商品（买），
+  // 另一颗去工具区（用）。工具区没渲染（游客/接口失败）时退回页面顶部，至少不跳空。
+  if (!domUtils.smoothScroll('#hot-tools-section')) {
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
 }
 </script>
 
@@ -353,8 +361,8 @@ const handleLearnMore = () => {
 
 .hero-sky-glow {
   position: absolute;
-  left: 50%;
-  top: 46%;
+  left: 34%;
+  top: 59%;
   width: 120vw;
   height: 90vh;
   translate: -50% -50%;
@@ -372,48 +380,42 @@ const handleLearnMore = () => {
 /* 行星边缘：一个直径 210vw 的巨圆，弧顶落在标题中线附近 ——
    于是「探索星辰之美」压在弧线前面，两个被上色的字正好骑在顶缘高光上。
    弧本身只有顶缘一像素的线，其余是极淡的体积光，不抢标题。 */
+/* 行星边缘：一条线 + 一整块「地面」。
+   4.47 之前这里画的是发光的球面（那层白色的东西就是它）——
+   这一版把球面换成页面本色：标题的下半截被行星吞掉，靠的是「地面」而不是一层雾。
+   地平线在 DOM 里排在正文之后，z-index 高于标题、低于正文层，于是它压在字上、不压按钮。 */
 .hero-horizon {
   position: absolute;
-  left: 50%;
-  top: 45%;
+  left: 34%;
+  top: 59%;
   width: 210vw;
   min-width: 1500px;
   aspect-ratio: 1;
   transform: translateX(-50%);
-  z-index: 2;
+  z-index: 4;
   border-radius: 50%;
-  border-top: 1px solid color-mix(in srgb, var(--accent) 78%, transparent);
-  background:
-    linear-gradient(180deg,
-      color-mix(in srgb, var(--accent) 24%, transparent) 0%,
-      color-mix(in srgb, var(--accent) 9%, transparent) 1.4%,
-      color-mix(in srgb, var(--accent) 3%, transparent) 4%,
-      transparent 11%),
-    radial-gradient(92% 14% at 50% 0%,
-      color-mix(in srgb, var(--accent) 14%, transparent) 0%,
-      color-mix(in srgb, var(--accent) 5%, transparent) 46%,
-      transparent 80%);
-  box-shadow:
-    0 -1px 0 0 color-mix(in srgb, var(--accent) 55%, transparent),
-    0 -10px 40px -12px color-mix(in srgb, var(--accent) 42%, transparent),
-    inset 0 18px 48px -40px color-mix(in srgb, var(--accent) 70%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--accent) 82%, transparent);
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--accent) 7%, var(--bg-page)) 0%,
+    color-mix(in srgb, var(--accent) 2%, var(--bg-page)) 5%,
+    var(--bg-page) 14%);
+  box-shadow: 0 -10px 34px -14px color-mix(in srgb, var(--accent) 55%, transparent);
   pointer-events: none;
 }
 
-/* 顶缘高光：弧线正中一段更亮的「日出」，宽度约等于标题，落在「星辰」两个字后面 */
+/* 顶缘正中一段更亮的「日出」：宽度约等于标题，落在「星辰」两个字后面 */
 .hero-horizon::before {
   content: "";
   position: absolute;
-  inset: 0 0 auto;
-  height: clamp(120px, 18vh, 200px);
-  background: radial-gradient(52% 100% at 50% 0%,
-    color-mix(in srgb, var(--accent) 34%, transparent) 0%,
-    color-mix(in srgb, var(--accent) 12%, transparent) 46%,
+  inset: clamp(-110px, -12vh, -64px) 0 auto;
+  height: clamp(110px, 12vh, 160px);
+  background: radial-gradient(40% 100% at 32% 0%,
+    color-mix(in srgb, var(--accent) 26%, transparent) 0%,
+    color-mix(in srgb, var(--accent) 8%, transparent) 44%,
     transparent 78%);
-  filter: blur(2px);
+  filter: blur(3px);
   pointer-events: none;
 }
-
 /* ── 压暗层：文字落在左侧，左侧压一层背景色，右侧留给星野 ───────── */
 .hero-scrim {
   position: absolute;
@@ -432,21 +434,44 @@ const handleLearnMore = () => {
 /* ── 内容：单栏，压在星野里 ──────────────────────────────────── */
 .hero-inner {
   position: relative;
-  z-index: 3;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(32px, 6vh, 72px);
   max-width: var(--container-max);
   min-height: calc(100svh - var(--navbar-height));
   margin: 0 auto;
-  padding: clamp(56px, 9vh, 128px) var(--container-padding) clamp(64px, 11vh, 148px);
+  padding: clamp(48px, 8vh, 112px) var(--container-padding) clamp(24px, 5vh, 64px);
 }
 
 .hero-content {
+  position: relative;
+  z-index: 3;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--ec-space-5);
-  max-width: 40rem;
+  gap: var(--ec-space-4);
+}
+
+/* 正文层压在地平线之上（行星表面）：一条发丝线把它和标题分开 */
+.hero-foot {
+  position: absolute;
+  z-index: 5;
+  left: var(--container-padding);
+  right: var(--container-padding);
+  bottom: clamp(24px, 4vh, 52px);
+  display: grid;
+  grid-template-columns: minmax(0, 32em) auto minmax(0, 1fr);
+  align-items: end;
+  gap: clamp(24px, 3.5vw, 64px);
+}
+
+.hero-foot .hero-features {
+  justify-self: end;
+}
+
+.hero-foot .hero-members {
+  grid-column: 1 / -1;
 }
 
 .hero-eyebrow {
@@ -728,8 +753,27 @@ const handleLearnMore = () => {
     row-gap: var(--ec-space-2);
   }
 
+  /* 手机上不给「压字」：竖屏高度紧，切掉标题下沿会丢掉笔画。
+     改成「标题在天空、正文在地面」的两段式，地平线落在两者之间。 */
+  .hero-inner {
+    justify-content: flex-end;
+    gap: var(--ec-space-5);
+    padding-top: clamp(32px, 6vh, 64px);
+  }
+
+  .hero-foot {
+    position: static;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--ec-space-4);
+  }
+
+  .hero-foot .hero-features {
+    justify-self: start;
+  }
+
   .hero-horizon {
-    top: 34%;
+    top: 48%;
     width: 340vw;
   }
 }
