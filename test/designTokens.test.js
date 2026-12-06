@@ -138,6 +138,8 @@ const RUNTIME_SCOPED_VARS = [
   '--hero-faint',
   '--hero-accent',
   '--hero-rule',
+  '--hero-sky-1',
+  '--hero-sky-2',
 
 ]
 
