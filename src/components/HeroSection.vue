@@ -6,6 +6,7 @@
       <span class="hero-sky-stars--mid"></span>
       <span class="hero-sky-stars--far"></span>
       <span class="hero-sky-stars--dust"></span>
+      <span class="hero-sky-stars--bright"></span>
       <span class="hero-sky-twinkle"></span>
       <span class="hero-sky-twinkle--fast"></span>
       <span class="hero-sky-nebula hero-sky-nebula--one"></span>
@@ -33,9 +34,12 @@
         <p class="hero-eyebrow u-enter" :style="{ '--i': 0 }">
           <span class="hero-eyebrow-rule" aria-hidden="true"></span>
           {{ HERO.eyebrow }}
+          <span class="hero-eyebrow-rule" aria-hidden="true"></span>
         </p>
 
-        <h1 class="hero-title u-enter" :style="{ '--i': 1 }">{{ HERO.title }}</h1>
+        <h1 class="hero-title u-enter" :style="{ '--i': 1 }">
+          {{ titleParts.pre }}<span v-if="titleParts.em" class="hero-title-em">{{ titleParts.em }}</span>{{ titleParts.post }}
+        </h1>
 
         <p class="hero-subtitle u-enter" :style="{ '--i': 2 }">{{ HERO.subtitle }}</p>
 
@@ -56,6 +60,8 @@
             <span>{{ feature.text }}</span>
           </li>
         </ul>
+
+        <p class="hero-stamp u-enter" :style="{ '--i': 5 }">{{ HERO.stamp }}</p>
 
         <ul v-if="heroStore.hasBenefits" class="hero-members u-enter" :style="{ '--i': 5 }">
           <li class="hero-member">
@@ -110,6 +116,14 @@ const heroStore = useHeroStore()
 
 const benefits = computed(() => heroStore.benefits || {})
 
+/* 只给「星辰」两个字上强调色：按字面拆，不按词拆 —— 英文标题没有这两个字，整句照旧 */
+const titleParts = computed(() => {
+  const title = HERO.title || ''
+  const at = title.indexOf('星辰')
+  if (at < 0) return { pre: title, em: '', post: '' }
+  return { pre: title.slice(0, at), em: '星辰', post: title.slice(at + 2) }
+})
+
 /* ── 星野滚动视差 ────────────────────────────────────────────────
  * 首屏往下滚时，星野比内容「慢半拍」（等效于整体下移一点），这点错位就是纵深。
  * 只写一个 CSS 变量、只在 rAF 里写，所以不会随滚动频率触发样式重算；
@@ -162,19 +176,27 @@ const handleLearnMore = () => {
 
 <style scoped>
 /* ── 首屏容器 ──────────────────────────────────────────────── */
-/* 首屏是一块「夜空面板」，不随主题变 —— 星点画在白底上不叫星空。
-   面板内部所有前景色都由这里的一组局部变量给出，主题切换只影响面板下方的页面。 */
+/* 首屏跟随主题（4.47.0）：五个局部变量都指向主题令牌，面板底色由
+   `--bg-page` 与强调色合成 —— 深色是夜空、浅色是白昼的观星台。
+   组件样式里没有任何 `data-theme` 分叉，换主题只换令牌的值。 */
 .hero {
-  --hero-ink: var(--ec-neutral-0);
-  --hero-muted: color-mix(in srgb, var(--ec-neutral-0) 68%, transparent);
-  --hero-faint: color-mix(in srgb, var(--ec-neutral-0) 46%, transparent);
-  --hero-accent: var(--ec-blue-300);
-  --hero-rule: color-mix(in srgb, var(--ec-neutral-0) 16%, transparent);
+  --hero-ink: var(--text-primary);
+  /* 副文与页脚小字要过 AA：次级色在白底上只有 3.9，往主色方向再压一档 */
+  --hero-muted: color-mix(in srgb, var(--text-secondary) 55%, var(--text-primary));
+  --hero-faint: color-mix(in srgb, var(--text-secondary) 80%, var(--text-primary));
+  --hero-accent: var(--ec-text-link);
+  --hero-rule: var(--divider);
   position: relative;
   width: 100%;
   overflow: hidden;
   isolation: isolate;
-  background: var(--ec-neutral-950);
+  background:
+    radial-gradient(
+      120% 78% at 50% 0%,
+      color-mix(in srgb, var(--accent) 12%, var(--bg-page)) 0%,
+      color-mix(in srgb, var(--accent) 4%, var(--bg-page)) 46%,
+      var(--bg-page) 74%
+    );
   color: var(--hero-ink);
 }
 
@@ -201,11 +223,13 @@ const handleLearnMore = () => {
   mask-image: linear-gradient(to bottom, black 56%, transparent 96%);
 }
 
-/* 近层：120×120 的格子，位移必须是格子的整数倍，否则循环回到起点会跳一下 */
+/* 近层：120×120 的格子，位移必须是格子的整数倍，否则循环回到起点会跳一下。
+   颜色以强调色为主：深色下是冷白星点，浅色下是印刷星图的蓝紫墨点。 */
 .hero-sky-stars,
 .hero-sky-stars--mid,
 .hero-sky-stars--far,
-.hero-sky-stars--dust {
+.hero-sky-stars--dust,
+.hero-sky-stars--bright {
   position: absolute;
   inset: 0;
   background-repeat: repeat;
@@ -213,26 +237,46 @@ const handleLearnMore = () => {
 
 .hero-sky-stars {
   background-image:
-    radial-gradient(2px 2px at 12% 18%, var(--accent), transparent 62%),
-    radial-gradient(1.7px 1.7px at 48% 32%, color-mix(in srgb, var(--text-primary) 62%, transparent), transparent 62%),
-    radial-gradient(2.2px 2.2px at 76% 12%, color-mix(in srgb, var(--accent) 80%, transparent), transparent 62%),
-    radial-gradient(1.5px 1.5px at 24% 62%, color-mix(in srgb, var(--text-primary) 50%, transparent), transparent 62%),
-    radial-gradient(1.9px 1.9px at 88% 48%, color-mix(in srgb, var(--accent) 70%, transparent), transparent 62%),
-    radial-gradient(1.4px 1.4px at 64% 78%, color-mix(in srgb, var(--text-primary) 44%, transparent), transparent 62%),
-    radial-gradient(1.2px 1.2px at 34% 88%, color-mix(in srgb, var(--accent) 55%, transparent), transparent 62%),
-    radial-gradient(1px 1px at 92% 84%, color-mix(in srgb, var(--text-primary) 40%, transparent), transparent 62%),
-    radial-gradient(1.1px 1.1px at 8% 44%, color-mix(in srgb, var(--accent) 46%, transparent), transparent 62%);
+    radial-gradient(1.9px 1.9px at 12% 18%, color-mix(in srgb, var(--accent) 92%, transparent), transparent 62%),
+    radial-gradient(1.6px 1.6px at 48% 32%, color-mix(in srgb, var(--text-primary) 54%, transparent), transparent 62%),
+    radial-gradient(2px 2px at 76% 12%, color-mix(in srgb, var(--accent) 78%, transparent), transparent 62%),
+    radial-gradient(1.4px 1.4px at 24% 62%, color-mix(in srgb, var(--text-primary) 42%, transparent), transparent 62%),
+    radial-gradient(1.8px 1.8px at 88% 48%, color-mix(in srgb, var(--accent) 66%, transparent), transparent 62%),
+    radial-gradient(1.3px 1.3px at 64% 78%, color-mix(in srgb, var(--text-primary) 38%, transparent), transparent 62%),
+    radial-gradient(1.2px 1.2px at 34% 88%, color-mix(in srgb, var(--accent) 52%, transparent), transparent 62%),
+    radial-gradient(1px 1px at 92% 84%, color-mix(in srgb, var(--text-primary) 34%, transparent), transparent 62%),
+    radial-gradient(1.1px 1.1px at 8% 44%, color-mix(in srgb, var(--accent) 44%, transparent), transparent 62%),
+    radial-gradient(1.5px 1.5px at 56% 8%, color-mix(in srgb, var(--accent) 58%, transparent), transparent 62%),
+    radial-gradient(1.2px 1.2px at 18% 96%, color-mix(in srgb, var(--accent) 40%, transparent), transparent 62%),
+    radial-gradient(1.3px 1.3px at 72% 56%, color-mix(in srgb, var(--text-primary) 36%, transparent), transparent 62%);
   background-size: 120px 120px;
-  opacity: 0.85;
+  opacity: 1;
   animation: sky-drift 52s linear infinite;
   translate: 0 calc(var(--sky-shift, 0px) * 0.55);
 }
 
+/* 亮星：数量少、带光晕，是星野里唯一「有大小」的一层 */
+.hero-sky-stars--bright {
+  background-image:
+    radial-gradient(9px 9px at 22% 24%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 62%),
+    radial-gradient(3.2px 3.2px at 22% 24%, color-mix(in srgb, var(--accent) 95%, transparent), transparent 58%),
+    radial-gradient(8px 8px at 78% 30%, color-mix(in srgb, var(--text-primary) 20%, transparent), transparent 62%),
+    radial-gradient(2.8px 2.8px at 78% 30%, color-mix(in srgb, var(--text-primary) 72%, transparent), transparent 58%),
+    radial-gradient(8px 8px at 44% 72%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 62%),
+    radial-gradient(2.4px 2.4px at 44% 72%, color-mix(in srgb, var(--accent) 82%, transparent), transparent 58%),
+    radial-gradient(8px 8px at 90% 66%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 62%),
+    radial-gradient(2.6px 2.6px at 90% 66%, color-mix(in srgb, var(--accent) 72%, transparent), transparent 58%);
+  background-size: 460px 460px;
+  animation: sky-bright 19s ease-in-out infinite;
+  translate: 0 calc(var(--sky-shift, 0px) * 0.62);
+}
+
 .hero-sky-stars--mid {
   background-image:
-    radial-gradient(1.2px 1.2px at 30% 26%, color-mix(in srgb, var(--text-primary) 42%, transparent), transparent 60%),
-    radial-gradient(1.4px 1.4px at 70% 44%, color-mix(in srgb, var(--accent) 50%, transparent), transparent 60%),
-    radial-gradient(1px 1px at 16% 74%, color-mix(in srgb, var(--text-primary) 30%, transparent), transparent 60%);
+    radial-gradient(1.2px 1.2px at 30% 26%, color-mix(in srgb, var(--accent) 46%, transparent), transparent 60%),
+    radial-gradient(1.4px 1.4px at 70% 44%, color-mix(in srgb, var(--accent) 54%, transparent), transparent 60%),
+    radial-gradient(1px 1px at 16% 74%, color-mix(in srgb, var(--text-primary) 30%, transparent), transparent 60%),
+    radial-gradient(1.1px 1.1px at 84% 12%, color-mix(in srgb, var(--accent) 42%, transparent), transparent 60%);
   background-size: 200px 200px;
   animation: sky-drift-mid 78s linear infinite;
   translate: 0 calc(var(--sky-shift, 0px) * 0.78);
@@ -240,9 +284,10 @@ const handleLearnMore = () => {
 
 .hero-sky-stars--far {
   background-image:
-    radial-gradient(1px 1px at 22% 40%, color-mix(in srgb, var(--text-primary) 30%, transparent), transparent 60%),
-    radial-gradient(1.2px 1.2px at 62% 18%, color-mix(in srgb, var(--accent) 40%, transparent), transparent 60%),
-    radial-gradient(0.9px 0.9px at 82% 66%, color-mix(in srgb, var(--text-primary) 24%, transparent), transparent 60%);
+    radial-gradient(1px 1px at 22% 40%, color-mix(in srgb, var(--text-primary) 32%, transparent), transparent 60%),
+    radial-gradient(1.2px 1.2px at 62% 18%, color-mix(in srgb, var(--accent) 38%, transparent), transparent 60%),
+    radial-gradient(0.9px 0.9px at 82% 66%, color-mix(in srgb, var(--text-primary) 26%, transparent), transparent 60%),
+    radial-gradient(1px 1px at 8% 58%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 60%);
   background-size: 300px 300px;
   animation: sky-drift-reverse 96s linear infinite;
   translate: 0 calc(var(--sky-shift, 0px) * 1);
@@ -251,9 +296,10 @@ const handleLearnMore = () => {
 /* 尘埃层：最小的点、最快的位移，给近处一点颗粒感 */
 .hero-sky-stars--dust {
   background-image:
-    radial-gradient(0.8px 0.8px at 8% 12%, color-mix(in srgb, var(--text-primary) 22%, transparent), transparent 60%),
-    radial-gradient(0.8px 0.8px at 54% 58%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 60%),
-    radial-gradient(0.9px 0.9px at 92% 86%, color-mix(in srgb, var(--text-primary) 18%, transparent), transparent 60%);
+    radial-gradient(0.8px 0.8px at 8% 12%, color-mix(in srgb, var(--text-primary) 24%, transparent), transparent 60%),
+    radial-gradient(0.8px 0.8px at 54% 58%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 60%),
+    radial-gradient(0.9px 0.9px at 92% 86%, color-mix(in srgb, var(--text-primary) 20%, transparent), transparent 60%),
+    radial-gradient(0.7px 0.7px at 34% 34%, color-mix(in srgb, var(--accent) 24%, transparent), transparent 60%);
   background-size: 150px 150px;
   animation: sky-drift-dust 140s linear infinite;
   translate: 0 calc(var(--sky-shift, 0px) * 1.45);
@@ -371,45 +417,48 @@ const handleLearnMore = () => {
   pointer-events: none;
 }
 
-/* ── 压暗层：文字落在左侧，左侧压一层背景色，右侧留给星野 ───────── */
+/* ── 压暗层：文字居中，只在版面中心压一层底色，四周留给星野 ───────── */
 .hero-scrim {
   position: absolute;
   inset: 0;
   z-index: 1;
-  background: linear-gradient(
-    104deg,
-    color-mix(in srgb, var(--ec-neutral-950) 92%, transparent) 0%,
-    color-mix(in srgb, var(--ec-neutral-950) 66%, transparent) 38%,
-    color-mix(in srgb, var(--ec-neutral-950) 24%, transparent) 66%,
-    transparent 88%
+  background: radial-gradient(
+    52% 42% at 50% 50%,
+    color-mix(in srgb, var(--bg-page) 88%, transparent) 0%,
+    color-mix(in srgb, var(--bg-page) 62%, transparent) 46%,
+    transparent 78%
   );
   pointer-events: none;
 }
 
-/* ── 内容：单栏，压在星野里 ──────────────────────────────────── */
+/* ── 内容：单栏居中，压在星野里 ──────────────────────────────── */
 .hero-inner {
   position: relative;
   z-index: 3;
   display: flex;
   align-items: center;
+  justify-content: center;
   max-width: var(--container-max);
   min-height: calc(100svh - var(--navbar-height));
   margin: 0 auto;
-  padding: clamp(56px, 9vh, 128px) var(--container-padding) clamp(64px, 11vh, 148px);
+  padding: clamp(48px, 7vh, 104px) var(--container-padding) clamp(56px, 8vh, 108px);
 }
 
 .hero-content {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
+  max-width: 44rem;
+  margin: 0 auto;
   gap: var(--ec-space-5);
-  max-width: 40rem;
+  text-align: center;
 }
 
 .hero-eyebrow {
   display: inline-flex;
   align-items: center;
-  gap: var(--ec-space-2);
+  justify-content: center;
+  gap: var(--ec-space-3);
   margin: 0;
   font-family: var(--font-mono);
   font-size: var(--ec-caption-size);
@@ -418,10 +467,11 @@ const handleLearnMore = () => {
   color: var(--hero-accent);
 }
 
+/* 两侧各一条等长细线：居中版面里，它替代了原来左侧那条单边线 */
 .hero-eyebrow-rule {
-  width: calc(var(--space-unit) * 4);
+  width: calc(var(--space-unit) * 3.5);
   height: var(--stroke-width);
-  background: color-mix(in srgb, var(--ec-blue-300) 55%, transparent);
+  background: color-mix(in srgb, var(--hero-accent) 48%, transparent);
 }
 
 /* 全幅首屏的标题可以比版心内更放开：上限 112px，112 是「六个汉字」在 1152 内的安全线 */
@@ -429,15 +479,22 @@ const handleLearnMore = () => {
   margin: 0;
   font-family: var(--font-display);
   font-size: clamp(48px, 7.2vw, 100px);
-  font-weight: var(--fw-display);
-  line-height: 1.02;
+  font-weight: var(--fw-body);
+  line-height: 1.04;
   letter-spacing: -0.02em;
   color: var(--hero-ink);
   text-wrap: balance;
 }
 
+/* 六个字靠字重分主次：探索 / 之美 用正文重量，「星辰」用显示重量 + 强调色 */
+.hero-title-em {
+  font-weight: var(--fw-display);
+  color: var(--hero-accent);
+  text-shadow: 0 0 0.18em color-mix(in srgb, var(--accent) 26%, transparent);
+}
+
 .hero-subtitle {
-  max-width: 31em;
+  max-width: 32em;
   margin: 0;
   font-size: var(--fs-hero-lead);
   line-height: 1.7;
@@ -449,6 +506,7 @@ const handleLearnMore = () => {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: var(--ec-space-3);
   margin-top: var(--ec-space-2);
 }
@@ -456,12 +514,11 @@ const handleLearnMore = () => {
 .hero-features {
   display: flex;
   flex-wrap: wrap;
-  width: 100%;
-  max-width: 30rem;
-  gap: var(--ec-space-4);
-  margin: var(--ec-space-3) 0 0;
-  padding: var(--ec-space-4) 0 0;
-  border-top: var(--stroke-width) solid var(--hero-rule);
+  align-items: center;
+  justify-content: center;
+  gap: var(--ec-space-2) var(--ec-space-5);
+  margin: var(--ec-space-2) 0 0;
+  padding: 0;
   list-style: none;
 }
 
@@ -479,6 +536,15 @@ const handleLearnMore = () => {
   color: var(--hero-accent);
 }
 
+/* 页脚一行小字：与顶部 eyebrow 对称，把居中版面收住 */
+.hero-stamp {
+  margin: var(--ec-space-1) 0 0;
+  font-family: var(--font-mono);
+  font-size: var(--ec-micro-size);
+  letter-spacing: 0.16em;
+  color: var(--hero-faint);
+}
+
 /* 次按钮在夜空面板上要「消失成一条线」，不能用主题里的浅底浅边 */
 .hero .u-btn-secondary {
   border-color: var(--hero-rule);
@@ -487,8 +553,8 @@ const handleLearnMore = () => {
 }
 
 .hero .u-btn-secondary:hover {
-  background: color-mix(in srgb, var(--ec-neutral-0) 8%, transparent);
-  border-color: color-mix(in srgb, var(--ec-neutral-0) 30%, transparent);
+  background: color-mix(in srgb, var(--text-primary) 8%, transparent);
+  border-color: color-mix(in srgb, var(--text-primary) 28%, transparent);
 }
 
 .hero-members {
@@ -507,7 +573,7 @@ const handleLearnMore = () => {
   padding: calc(var(--space-unit) * 0.5) var(--ec-space-3);
   border: var(--stroke-width) solid var(--hero-rule);
   border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--ec-neutral-0) 6%, transparent);
+  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
   font-size: var(--ec-caption-size);
   color: var(--hero-muted);
 }
@@ -556,12 +622,22 @@ const handleLearnMore = () => {
 @keyframes sky-nebula {
   0%,
   100% {
-    opacity: 0.55;
+    opacity: 0.72;
     transform: translate3d(0, 0, 0) scale(1);
   }
   50% {
     opacity: 0.72;
     transform: translate3d(2%, -3%, 0) scale(1.05);
+  }
+}
+
+@keyframes sky-bright {
+  0%, 100% {
+    opacity: 0.72;
+  }
+
+  50% {
+    opacity: 1;
   }
 }
 
@@ -627,13 +703,14 @@ const handleLearnMore = () => {
     max-width: 44ch;
   }
 
-  /* 单栏后文字要占满宽度，压暗层改成纵向，否则右侧的星野会把字吞掉 */
+  /* 单栏后文字占满宽度，压暗层改成纵向的椭圆压底：只压住文字带，
+     上下两头留给星野。用 `--bg-page` 而不是固定的深色，才能在浅色主题里不糊成一块。 */
   .hero-scrim {
-    background: linear-gradient(
-      to bottom,
-      color-mix(in srgb, var(--ec-neutral-950) 24%, transparent) 0%,
-      color-mix(in srgb, var(--ec-neutral-950) 78%, transparent) 42%,
-      color-mix(in srgb, var(--ec-neutral-950) 96%, transparent) 78%
+    background: radial-gradient(
+      76% 32% at 50% 50%,
+      color-mix(in srgb, var(--bg-page) 90%, transparent) 0%,
+      color-mix(in srgb, var(--bg-page) 66%, transparent) 52%,
+      transparent 84%
     );
   }
 }

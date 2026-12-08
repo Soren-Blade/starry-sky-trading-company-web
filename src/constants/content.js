@@ -62,6 +62,8 @@ const HERO_RAW = {
   subtitle: '在星辰商行，发现生活的美好时刻。每一件商品都承载着独特的故事与品质。',
   primaryCta: '立即购物',
   secondaryCta: '了解更多',
+  /** 首屏页脚的一行小字：与顶部 eyebrow 一上一下，把版面收住 */
+  stamp: 'SINCE 2026 · 每日 9:00 – 22:00',
   features: [
     { icon: 'gift', text: '品质保证' },
     { icon: 'zap', text: '快速配送' },

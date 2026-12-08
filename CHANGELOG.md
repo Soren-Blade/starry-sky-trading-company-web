@@ -9,6 +9,28 @@
 
 ---
 
+## [4.47.0] - 2026-12-08
+
+### 新增
+
+- 星野加一层**亮星** `.hero-sky-stars--bright`：每颗 = 8–9px 外晕 + 2.4–3.2px 实心，4 颗 / 460px 平铺，`sky-bright 19s` 呼吸；近层点阵由 10 点/格补到 12 点/格，颜色统一为 accent 主导（`color-mix(accent 40–92%, …)`）。
+- 首屏右下加一行 mono 小字 `SINCE 2026 · 每日 9:00 – 22:00`（`.hero-stamp`，`letter-spacing: .16em`），与顶部 eyebrow 对称收住版面；`HERO.stamp` 走 i18n，en-US 为 `SINCE 2026 · Daily 9:00 – 22:00`。
+
+### 变更
+
+- **首屏改成跟随主题**：`.hero` 五个局部变量从写死的 `--ec-neutral-*` / `--ec-blue-300` 改指主题令牌（`--text-primary` / `color-mix(text-secondary, text-primary)` / `--ec-text-link` / `--divider`）；天空底色由 `--bg-page` 与 `--accent` 合成（深色＝夜空，浅色＝白昼观星台）。导航栏与首屏之间不再有硬边。
+- **版面居中**：`.hero-content` `align-items: center` + `text-align: center` + `max-width: 44rem`；eyebrow 两侧各加一条 3.5 单元细线；CTA 行居中；承诺行去掉顶部分隔线。标题 `clamp(50px, 7.2vw, 100px)`（原来 `clamp(48px, 7.2vw, 100px)`）。
+- 标题内「星辰」提级：`titleParts` 拆出该词，`.hero-title-em` 走 `--fw-display` + `--ec-text-link` + `0 0 .18em` 微光晕；其余四字降到 `--fw-body`。
+- 副文与页脚小字改 `color-mix(--text-secondary 55%, --text-primary)`（直接 `--text-secondary` 在白底只有 3.93:1）；`.hero-stamp` 用 80% 混合（≈5.5:1）。
+- `.hero-scrim` 改成以 `--bg-page` 合成的椭圆压底；≤991 原本写死 `--ec-neutral-950` 的纵向渐变在浅色下会把整块糊成深色，一并替换。
+- **底部椭圆弧光 `.hero-horizon` 一行未改**（`-25% / -58vh / 78vh` + `accent 10%` 径向 + 1px 顶缘线）。
+
+### 测试
+
+- `npm run lint` 干净；`npm test` **1318 pass / 0 fail**。
+- 深浅两套各 6 档截图：1440 首屏 844 / 页高 2793 / 标题 100px；390 724 / 3163 / 40.56px；320 600 / 3092 / 34px；`overflowX` 全 0、console 0 error。
+- 对比度实测（浅色）：副文 6.3:1、stamp ≈5.5:1、标题 15:1；深色副文 9:1。
+
 ## [4.46.0] - 2026-12-05
 
 ### 新增
