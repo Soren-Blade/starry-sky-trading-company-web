@@ -141,6 +141,9 @@ const RUNTIME_SCOPED_VARS = [
   // 星点与流星的单颗参数：HeroSection 生成星位时用 :style 注入
   // （闪烁周期 / 延迟 / 流星周期与延迟），样式侧只消费
   '--tw',
+  // 流星：俯冲角与行程，模板用 :style 注入，@keyframes meteor-fall 消费
+  '--ma',
+  '--mt',
   '--dl',
   '--md',
   '--mdl',

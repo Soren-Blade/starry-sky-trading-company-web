@@ -5,7 +5,7 @@
       <svg class="hero-sky-field" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
         <defs>
           <filter id="hero-star-blur" x="-150%" y="-150%" width="400%" height="400%">
-            <feGaussianBlur stdDeviation="2.8" />
+            <feGaussianBlur stdDeviation="2.2" />
           </filter>
         </defs>
         <g class="hero-sky-layer hero-sky-layer--dust">
@@ -187,7 +187,7 @@ const emit = defineEmits(['shop-click', 'learn-more-click'])
  * 4.47 之前星点是四层 `background-image` 平铺出来的：格子只有 120–460px，
  * 百分比坐标又都在稀疏的整数位上，1440 下会看出「行列」，像被摆放过的。
  *
- * 这一版改用固定种子的伪随机：刷新页面星位不变，但整体没有可辨的网格。
+ * 这一版改用按时间取种的伪随机：每次进入重排，同一次浏览内保持不动。
  * 只在组件初始化时算一次（两百多颗），不进渲染循环；位移交给 CSS 的
  * `ease-in-out alternate`，来回都平滑，不需要「位移等于格子整数倍」那套约束。
  */
@@ -224,18 +224,33 @@ const buildStars = (count, seed, minR, maxR) => {
   })
 }
 
-const skyDust = buildStars(150, 0x51d, 0.22, 0.46)
-const skyFar = buildStars(110, 0x2b7, 0.42, 0.72)
-const skyMid = buildStars(72, 0x9c3, 0.6, 1.05)
-const skyNear = buildStars(34, 0x37f, 0.95, 1.5)
-const skyBright = buildStars(7, 0x6a1, 1.5, 2.1)
+/* 每次进入换一套星：种子取当前时间与随机数，同一会话内不再变，
+ * 所以刷新/重新进入时星位与亮星都会重排，但不至于每帧抖动。 */
+const skySeed = (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0
 
-/* 三颗流星：位置、周期、延迟都错开，任一时刻最多一颗在画面里 */
-const skyMeteors = [
-  { id: 'm1', style: { '--my': '20%', '--mx': '78%', '--md': '9.5s', '--mdl': '1.5s' } },
-  { id: 'm2', style: { '--my': '28%', '--mx': '94%', '--md': '13s', '--mdl': '6s' } },
-  { id: 'm3', style: { '--my': '14%', '--mx': '60%', '--md': '16s', '--mdl': '11s' } },
-]
+const skyDust = buildStars(150, skySeed, 0.22, 0.46)
+const skyFar = buildStars(110, (skySeed ^ 0x9e3779b9) >>> 0, 0.42, 0.72)
+const skyMid = buildStars(72, (skySeed ^ 0x85ebca6b) >>> 0, 0.6, 1.05)
+const skyNear = buildStars(34, (skySeed ^ 0xc2b2ae35) >>> 0, 0.95, 1.5)
+const skyBright = buildStars(7, (skySeed ^ 0x27d4eb2f) >>> 0, 1.5, 2.1)
+
+/* 流星：三条，起落点、周期、延迟每次进入重抽；角度统一 55°，落点沿自身方向前进 */
+const skyMeteors = Array.from({ length: 3 }, (_, index) => {
+  const rand = mulberry32((skySeed ^ (0x3c6ef372 + index * 0x9e3779b9)) >>> 0)
+  const duration = 9 + rand() * 7
+  return {
+    id: `m${index}`,
+    style: {
+      '--mx': `${(8 + rand() * 52).toFixed(1)}%`,
+      '--my': `${(4 + rand() * 22).toFixed(1)}%`,
+      '--md': `${duration.toFixed(2)}s`,
+      /* 负延迟：进场时就已经在飞行途中，不是三颗一起从 0 秒等起 */
+      '--mdl': `${(-rand() * duration).toFixed(2)}s`,
+      '--ma': '55deg',
+      '--mt': `${(62 + rand() * 26).toFixed(0)}vmin`,
+    },
+  }
+})
 
 const heroStore = useHeroStore()
 
@@ -422,30 +437,33 @@ const handleLearnMore = () => {
   animation-duration: 11s;
 }
 
-/* 流星：一条渐隐的尾巴，从右上落向左下；只在 6%–18% 之间可见，其余时间透明 */
+/* 流星：一条渐隐的尾巴 + 一个头点。
+ * 关键在「转与走用同一个角度」：整条线段先绕右端 rotate(--ma)，再把位移写在
+ * transform 里沿自身轴向 translateX —— 否则 translate 走屏幕坐标系，会和尾巴
+ * 的方向脱开，看起来就是「斜着飘」。55° 也更接近真实流星的俯冲角。 */
 .hero-sky-meteor {
   position: absolute;
-  top: var(--my, 20%);
-  left: var(--mx, 78%);
-  width: clamp(110px, 11vw, 190px);
+  top: var(--my, 12%);
+  left: var(--mx, 40%);
+  width: clamp(120px, 12vw, 200px);
   height: 2px;
   opacity: 0;
   border-radius: var(--radius-pill);
   background: linear-gradient(
     90deg,
-    transparent 4%,
-    color-mix(in srgb, var(--hero-accent) 18%, transparent) 42%,
-    color-mix(in srgb, var(--hero-accent) 92%, transparent) 92%,
+    transparent 0%,
+    color-mix(in srgb, var(--hero-accent) 14%, transparent) 46%,
+    color-mix(in srgb, var(--hero-accent) 78%, transparent) 86%,
     color-mix(in srgb, var(--hero-ink) 96%, transparent) 100%
   );
-  transform: rotate(32deg);
-  transform-origin: right center;
-  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--hero-accent) 60%, transparent));
+  transform: rotate(var(--ma, 55deg)) translateX(0);
+  transform-origin: 100% 50%;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--hero-accent) 55%, transparent));
   animation: meteor-fall var(--md, 12s) linear infinite;
   animation-delay: var(--mdl, 0s);
 }
 
-/* 流星头：尾部亮线末尾那颗更亮的点 */
+/* 流星头：亮的那个端点在 +X（右上），运动方向也朝 +X，所以是头在前 */
 .hero-sky-meteor::after {
   content: "";
   position: absolute;
@@ -578,7 +596,7 @@ const handleLearnMore = () => {
   align-items: center;
   max-width: 44rem;
   margin: 0 auto;
-  gap: var(--ec-space-5);
+  gap: 0;
   text-align: center;
 }
 
@@ -593,6 +611,7 @@ const handleLearnMore = () => {
   letter-spacing: var(--tracking-label);
   text-transform: var(--label-transform);
   color: var(--hero-accent);
+  margin-bottom: var(--ec-space-3);
 }
 
 /* 两侧各一条等长细线：居中版面里，它替代了原来左侧那条单边线；
@@ -613,6 +632,7 @@ const handleLearnMore = () => {
   letter-spacing: -0.02em;
   color: var(--hero-ink);
   text-wrap: balance;
+  margin-bottom: clamp(18px, 2.4vh, 28px);
 }
 
 /* 六个字靠字重分主次：探索 / 之美 用正文重量，「星辰」用显示重量 + 强调色 */
@@ -624,7 +644,7 @@ const handleLearnMore = () => {
 
 .hero-subtitle {
   max-width: 32em;
-  margin: 0;
+  margin: 0 0 clamp(24px, 3.4vh, 36px);
   font-size: var(--fs-hero-lead);
   line-height: 1.7;
   color: var(--hero-muted);
@@ -637,7 +657,6 @@ const handleLearnMore = () => {
   align-items: center;
   justify-content: center;
   gap: var(--ec-space-3);
-  margin-top: var(--ec-space-2);
 }
 
 .hero-features {
@@ -647,7 +666,7 @@ const handleLearnMore = () => {
   justify-content: center;
   width: min(100%, calc(var(--space-unit) * 33));
   gap: var(--ec-space-2) var(--ec-space-5);
-  margin: var(--ec-space-2) 0 0;
+  margin: var(--ec-space-5) 0 0;
   padding: 0;
   list-style: none;
 }
@@ -666,13 +685,31 @@ const handleLearnMore = () => {
   color: var(--hero-accent);
 }
 
-/* 页脚一行小字：与顶部 eyebrow 对称，把居中版面收住 */
+/* 页脚一行小字：不跟着正文堆在中间，而是落到首屏底边，
+   与顶部的 eyebrow 上下对称，也把「地平线」那一块留白用起来 */
 .hero-stamp {
-  margin: var(--ec-space-1) 0 0;
+  position: absolute;
+  right: 0;
+  bottom: clamp(20px, 3.6vh, 44px);
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--ec-space-2);
+  margin: 0;
+  padding: 0 var(--container-padding);
   font-family: var(--font-mono);
   font-size: var(--ec-micro-size);
-  letter-spacing: 0.16em;
+  letter-spacing: 0.14em;
+  text-align: center;
   color: var(--hero-faint);
+}
+
+.hero-stamp::before {
+  content: "";
+  width: calc(var(--space-unit) * 3);
+  height: var(--stroke-width);
+  background: color-mix(in srgb, var(--hero-faint) 46%, transparent);
 }
 
 /* 次按钮在夜空面板上要「消失成一条线」，不能用主题里的浅底浅边 */
@@ -772,30 +809,31 @@ const handleLearnMore = () => {
   }
 }
 
-/* 流星：从右上落向左下，18% 之后彻底隐去，等下一轮 */
+/* 流星：沿自身 55° 轴俯冲，30% 之后彻底隐去，等下一轮 */
 @keyframes meteor-fall {
   0% {
     opacity: 0;
-    translate: 0 0;
+    transform: rotate(var(--ma, 55deg)) translateX(0);
   }
-  6% {
+  4% {
     opacity: 0;
-    translate: 2vw -1vh;
+    transform: rotate(var(--ma, 55deg)) translateX(calc(var(--mt, 70vmin) * 0.08));
   }
-  12% {
+  8% {
     opacity: 1;
+    transform: rotate(var(--ma, 55deg)) translateX(calc(var(--mt, 70vmin) * 0.2));
   }
-  34% {
-    opacity: 0.85;
-    translate: -26vw 17vh;
+  26% {
+    opacity: 0.9;
+    transform: rotate(var(--ma, 55deg)) translateX(calc(var(--mt, 70vmin) * 0.82));
   }
-  42% {
+  31% {
     opacity: 0;
-    translate: -32vw 21vh;
+    transform: rotate(var(--ma, 55deg)) translateX(var(--mt, 70vmin));
   }
   100% {
     opacity: 0;
-    translate: -32vw 21vh;
+    transform: rotate(var(--ma, 55deg)) translateX(var(--mt, 70vmin));
   }
 }
 
