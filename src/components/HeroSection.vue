@@ -1,14 +1,85 @@
 <template>
   <section ref="heroRef" class="hero">
-    <!-- 星野：四层星点 + 两层闪烁 + 三团星云 + 一团辉光，全部 aria-hidden -->
+    <!-- 星野：程序化星点（不做平铺）+ 三颗流星 + 三团星云 + 一团辉光，全部 aria-hidden -->
     <div ref="skyRef" class="hero-sky" aria-hidden="true">
-      <span class="hero-sky-stars"></span>
-      <span class="hero-sky-stars--mid"></span>
-      <span class="hero-sky-stars--far"></span>
-      <span class="hero-sky-stars--dust"></span>
-      <span class="hero-sky-stars--bright"></span>
-      <span class="hero-sky-twinkle"></span>
-      <span class="hero-sky-twinkle--fast"></span>
+      <svg class="hero-sky-field" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+        <defs>
+          <filter id="hero-star-blur" x="-150%" y="-150%" width="400%" height="400%">
+            <feGaussianBlur stdDeviation="2.8" />
+          </filter>
+        </defs>
+        <g class="hero-sky-layer hero-sky-layer--dust">
+          <circle
+            v-for="star in skyDust"
+            :key="star.id"
+            class="hero-star hero-star--dust"
+            :cx="star.x"
+            :cy="star.y"
+            :r="star.r"
+            :style="star.style"
+          />
+        </g>
+        <g class="hero-sky-layer hero-sky-layer--far">
+          <circle
+            v-for="star in skyFar"
+            :key="star.id"
+            class="hero-star hero-star--far"
+            :cx="star.x"
+            :cy="star.y"
+            :r="star.r"
+            :style="star.style"
+          />
+        </g>
+        <g class="hero-sky-layer hero-sky-layer--mid">
+          <circle
+            v-for="star in skyMid"
+            :key="star.id"
+            class="hero-star hero-star--mid"
+            :cx="star.x"
+            :cy="star.y"
+            :r="star.r"
+            :style="star.style"
+          />
+        </g>
+        <g class="hero-sky-layer hero-sky-layer--near">
+          <circle
+            v-for="star in skyNear"
+            :key="star.id"
+            class="hero-star hero-star--near"
+            :cx="star.x"
+            :cy="star.y"
+            :r="star.r"
+            :style="star.style"
+          />
+        </g>
+        <g class="hero-sky-layer hero-sky-layer--bright">
+          <g v-for="star in skyBright" :key="star.id">
+            <circle
+              class="hero-star hero-star--halo"
+              :cx="star.x"
+              :cy="star.y"
+              :r="star.r * 2.1"
+              :style="star.style"
+              filter="url(#hero-star-blur)"
+            />
+            <circle
+              class="hero-star hero-star--bright"
+              :cx="star.x"
+              :cy="star.y"
+              :r="star.r"
+              :style="star.style"
+            />
+          </g>
+        </g>
+      </svg>
+
+      <span
+        v-for="meteor in skyMeteors"
+        :key="meteor.id"
+        class="hero-sky-meteor"
+        :style="meteor.style"
+      ></span>
+
       <span class="hero-sky-nebula hero-sky-nebula--one"></span>
       <span class="hero-sky-nebula hero-sky-nebula--two"></span>
       <span class="hero-sky-nebula hero-sky-nebula--three"></span>
@@ -111,6 +182,60 @@ import { HERO } from '@/constants/index.js'
 import { useHeroStore } from '@/stores/hero.js'
 
 const emit = defineEmits(['shop-click', 'learn-more-click'])
+
+/* ── 星野：一次性生成，不做平铺 ──────────────────────────────────
+ * 4.47 之前星点是四层 `background-image` 平铺出来的：格子只有 120–460px，
+ * 百分比坐标又都在稀疏的整数位上，1440 下会看出「行列」，像被摆放过的。
+ *
+ * 这一版改用固定种子的伪随机：刷新页面星位不变，但整体没有可辨的网格。
+ * 只在组件初始化时算一次（两百多颗），不进渲染循环；位移交给 CSS 的
+ * `ease-in-out alternate`，来回都平滑，不需要「位移等于格子整数倍」那套约束。
+ */
+const mulberry32 = (seed) => {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+const SKY_W = 1440
+const SKY_H = 900
+
+const buildStars = (count, seed, minR, maxR) => {
+  const rand = mulberry32(seed)
+  return Array.from({ length: count }, (_, index) => {
+    const radius = minR + rand() * (maxR - minR)
+    const style = {
+      '--tw': `${(13 + rand() * 17).toFixed(1)}s`,
+      '--dl': `${(-rand() * 24).toFixed(1)}s`,
+      '--amp': `${(38 + rand() * 34).toFixed(0)}%`,
+    }
+    return {
+      id: `s${seed}-${index}`,
+      x: +(rand() * SKY_W).toFixed(1),
+      y: +(rand() * SKY_H).toFixed(1),
+      r: +radius.toFixed(2),
+      style,
+    }
+  })
+}
+
+const skyDust = buildStars(150, 0x51d, 0.22, 0.46)
+const skyFar = buildStars(110, 0x2b7, 0.42, 0.72)
+const skyMid = buildStars(72, 0x9c3, 0.6, 1.05)
+const skyNear = buildStars(34, 0x37f, 0.95, 1.5)
+const skyBright = buildStars(7, 0x6a1, 1.5, 2.1)
+
+/* 三颗流星：位置、周期、延迟都错开，任一时刻最多一颗在画面里 */
+const skyMeteors = [
+  { id: 'm1', style: { '--my': '20%', '--mx': '78%', '--md': '9.5s', '--mdl': '1.5s' } },
+  { id: 'm2', style: { '--my': '28%', '--mx': '94%', '--md': '13s', '--mdl': '6s' } },
+  { id: 'm3', style: { '--my': '14%', '--mx': '60%', '--md': '16s', '--mdl': '11s' } },
+]
 
 const heroStore = useHeroStore()
 
@@ -223,112 +348,115 @@ const handleLearnMore = () => {
   mask-image: linear-gradient(to bottom, black 56%, transparent 96%);
 }
 
-/* 近层：120×120 的格子，位移必须是格子的整数倍，否则循环回到起点会跳一下。
-   颜色以强调色为主：深色下是冷白星点，浅色下是印刷星图的蓝紫墨点。 */
-.hero-sky-stars,
-.hero-sky-stars--mid,
-.hero-sky-stars--far,
-.hero-sky-stars--dust,
-.hero-sky-stars--bright {
+/* 星点画在 SVG 里：位置由组件生成，CSS 只负责颜色、闪烁与位移。
+   `inset: -10%` 让旋转/位移后的四边不露空；`slice` 保证宽屏不变形。 */
+.hero-sky-field {
   position: absolute;
-  inset: 0;
-  background-repeat: repeat;
+  inset: -10%;
+  width: 120%;
+  height: 120%;
+  color: var(--hero-ink);
+  translate: 0 calc(var(--sky-shift, 0px) * 0.8);
 }
 
-.hero-sky-stars {
-  background-image:
-    radial-gradient(1.9px 1.9px at 12% 18%, color-mix(in srgb, var(--accent) 92%, transparent), transparent 62%),
-    radial-gradient(1.6px 1.6px at 48% 32%, color-mix(in srgb, var(--text-primary) 54%, transparent), transparent 62%),
-    radial-gradient(2px 2px at 76% 12%, color-mix(in srgb, var(--accent) 78%, transparent), transparent 62%),
-    radial-gradient(1.4px 1.4px at 24% 62%, color-mix(in srgb, var(--text-primary) 42%, transparent), transparent 62%),
-    radial-gradient(1.8px 1.8px at 88% 48%, color-mix(in srgb, var(--accent) 66%, transparent), transparent 62%),
-    radial-gradient(1.3px 1.3px at 64% 78%, color-mix(in srgb, var(--text-primary) 38%, transparent), transparent 62%),
-    radial-gradient(1.2px 1.2px at 34% 88%, color-mix(in srgb, var(--accent) 52%, transparent), transparent 62%),
-    radial-gradient(1px 1px at 92% 84%, color-mix(in srgb, var(--text-primary) 34%, transparent), transparent 62%),
-    radial-gradient(1.1px 1.1px at 8% 44%, color-mix(in srgb, var(--accent) 44%, transparent), transparent 62%),
-    radial-gradient(1.5px 1.5px at 56% 8%, color-mix(in srgb, var(--accent) 58%, transparent), transparent 62%),
-    radial-gradient(1.2px 1.2px at 18% 96%, color-mix(in srgb, var(--accent) 40%, transparent), transparent 62%),
-    radial-gradient(1.3px 1.3px at 72% 56%, color-mix(in srgb, var(--text-primary) 36%, transparent), transparent 62%);
-  background-size: 120px 120px;
-  opacity: 1;
-  animation: sky-drift 52s linear infinite;
-  translate: 0 calc(var(--sky-shift, 0px) * 0.55);
+.hero-sky-layer {
+  transform-origin: 50% 46%;
+  animation: sky-float-a 64s ease-in-out infinite alternate;
 }
 
-/* 亮星：数量少、带光晕，是星野里唯一「有大小」的一层 */
-.hero-sky-stars--bright {
-  background-image:
-    radial-gradient(9px 9px at 22% 24%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 62%),
-    radial-gradient(3.2px 3.2px at 22% 24%, color-mix(in srgb, var(--accent) 95%, transparent), transparent 58%),
-    radial-gradient(8px 8px at 78% 30%, color-mix(in srgb, var(--text-primary) 20%, transparent), transparent 62%),
-    radial-gradient(2.8px 2.8px at 78% 30%, color-mix(in srgb, var(--text-primary) 72%, transparent), transparent 58%),
-    radial-gradient(8px 8px at 44% 72%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 62%),
-    radial-gradient(2.4px 2.4px at 44% 72%, color-mix(in srgb, var(--accent) 82%, transparent), transparent 58%),
-    radial-gradient(8px 8px at 90% 66%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 62%),
-    radial-gradient(2.6px 2.6px at 90% 66%, color-mix(in srgb, var(--accent) 72%, transparent), transparent 58%);
-  background-size: 460px 460px;
-  animation: sky-bright 19s ease-in-out infinite;
-  translate: 0 calc(var(--sky-shift, 0px) * 0.62);
+.hero-sky-layer--far {
+  animation-name: sky-float-b;
+  animation-duration: 96s;
 }
 
-.hero-sky-stars--mid {
-  background-image:
-    radial-gradient(1.2px 1.2px at 30% 26%, color-mix(in srgb, var(--accent) 46%, transparent), transparent 60%),
-    radial-gradient(1.4px 1.4px at 70% 44%, color-mix(in srgb, var(--accent) 54%, transparent), transparent 60%),
-    radial-gradient(1px 1px at 16% 74%, color-mix(in srgb, var(--text-primary) 30%, transparent), transparent 60%),
-    radial-gradient(1.1px 1.1px at 84% 12%, color-mix(in srgb, var(--accent) 42%, transparent), transparent 60%);
-  background-size: 200px 200px;
-  animation: sky-drift-mid 78s linear infinite;
-  translate: 0 calc(var(--sky-shift, 0px) * 0.78);
+.hero-sky-layer--mid {
+  animation-name: sky-float-c;
+  animation-duration: 78s;
 }
 
-.hero-sky-stars--far {
-  background-image:
-    radial-gradient(1px 1px at 22% 40%, color-mix(in srgb, var(--text-primary) 32%, transparent), transparent 60%),
-    radial-gradient(1.2px 1.2px at 62% 18%, color-mix(in srgb, var(--accent) 38%, transparent), transparent 60%),
-    radial-gradient(0.9px 0.9px at 82% 66%, color-mix(in srgb, var(--text-primary) 26%, transparent), transparent 60%),
-    radial-gradient(1px 1px at 8% 58%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 60%);
-  background-size: 300px 300px;
-  animation: sky-drift-reverse 96s linear infinite;
-  translate: 0 calc(var(--sky-shift, 0px) * 1);
+.hero-sky-layer--near {
+  animation-name: sky-float-d;
+  animation-duration: 48s;
 }
 
-/* 尘埃层：最小的点、最快的位移，给近处一点颗粒感 */
-.hero-sky-stars--dust {
-  background-image:
-    radial-gradient(0.8px 0.8px at 8% 12%, color-mix(in srgb, var(--text-primary) 24%, transparent), transparent 60%),
-    radial-gradient(0.8px 0.8px at 54% 58%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 60%),
-    radial-gradient(0.9px 0.9px at 92% 86%, color-mix(in srgb, var(--text-primary) 20%, transparent), transparent 60%),
-    radial-gradient(0.7px 0.7px at 34% 34%, color-mix(in srgb, var(--accent) 24%, transparent), transparent 60%);
-  background-size: 150px 150px;
-  animation: sky-drift-dust 140s linear infinite;
-  translate: 0 calc(var(--sky-shift, 0px) * 1.45);
+.hero-sky-layer--bright {
+  animation-name: sky-float-b;
+  animation-duration: 110s;
 }
 
-/* 闪烁：明暗幅度压在 ±8% 以内，可被注意但不刺眼；两层错峰，避免整片一起亮 */
-.hero-sky-twinkle,
-.hero-sky-twinkle--fast {
+/* 星点颜色：远层用墨色，近层用强调色；浅色下是蓝紫墨点，深色下是冷白 */
+.hero-star {
+  fill: currentColor;
+  animation: star-blink var(--tw, 18s) ease-in-out infinite;
+  animation-delay: var(--dl, 0s);
+}
+
+.hero-star--dust {
+  fill: var(--hero-ink);
+  opacity: 0.22;
+}
+
+.hero-star--far {
+  fill: var(--hero-ink);
+  opacity: 0.42;
+}
+
+.hero-star--mid {
+  fill: var(--hero-accent);
+  opacity: 0.66;
+}
+
+.hero-star--near {
+  fill: var(--hero-accent);
+  opacity: 0.9;
+}
+
+.hero-star--bright {
+  fill: var(--hero-accent);
+  animation-duration: 7s;
+}
+
+.hero-star--halo {
+  fill: var(--hero-accent);
+  opacity: 0.1;
+  animation-duration: 11s;
+}
+
+/* 流星：一条渐隐的尾巴，从右上落向左下；只在 6%–18% 之间可见，其余时间透明 */
+.hero-sky-meteor {
   position: absolute;
-  inset: 0;
-  background-repeat: repeat;
-  background-size: 240px 240px;
-  animation: sky-twinkle 26s ease-in-out infinite;
-  translate: 0 calc(var(--sky-shift, 0px) * 1.2);
+  top: var(--my, 20%);
+  left: var(--mx, 78%);
+  width: clamp(110px, 11vw, 190px);
+  height: 2px;
+  opacity: 0;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(
+    90deg,
+    transparent 4%,
+    color-mix(in srgb, var(--hero-accent) 18%, transparent) 42%,
+    color-mix(in srgb, var(--hero-accent) 92%, transparent) 92%,
+    color-mix(in srgb, var(--hero-ink) 96%, transparent) 100%
+  );
+  transform: rotate(32deg);
+  transform-origin: right center;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--hero-accent) 60%, transparent));
+  animation: meteor-fall var(--md, 12s) linear infinite;
+  animation-delay: var(--mdl, 0s);
 }
 
-.hero-sky-twinkle {
-  background-image:
-    radial-gradient(1.6px 1.6px at 18% 30%, color-mix(in srgb, var(--accent) 70%, transparent), transparent 62%),
-    radial-gradient(1.4px 1.4px at 72% 64%, color-mix(in srgb, var(--text-primary) 50%, transparent), transparent 62%);
-}
-
-.hero-sky-twinkle--fast {
-  background-image:
-    radial-gradient(1.4px 1.4px at 44% 12%, color-mix(in srgb, var(--text-primary) 56%, transparent), transparent 62%),
-    radial-gradient(1.8px 1.8px at 86% 38%, color-mix(in srgb, var(--accent) 62%, transparent), transparent 62%);
-  animation-duration: 17s;
-  animation-delay: -6s;
-  translate: 0 calc(var(--sky-shift, 0px) * 1.35);
+/* 流星头：尾部亮线末尾那颗更亮的点 */
+.hero-sky-meteor::after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--hero-ink);
+  box-shadow: 0 0 8px 2px color-mix(in srgb, var(--hero-accent) 75%, transparent);
+  transform: translateY(-50%);
 }
 
 /* 星云：三团不同色温的大椭圆，压在文字背后的一团最亮 */
@@ -467,7 +595,8 @@ const handleLearnMore = () => {
   color: var(--hero-accent);
 }
 
-/* 两侧各一条等长细线：居中版面里，它替代了原来左侧那条单边线 */
+/* 两侧各一条等长细线：居中版面里，它替代了原来左侧那条单边线；
+   1440 以上拉长到 8 个单元，把版面的横向尺度交代出来 */
 .hero-eyebrow-rule {
   width: calc(var(--space-unit) * 3.5);
   height: var(--stroke-width);
@@ -516,6 +645,7 @@ const handleLearnMore = () => {
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
+  width: min(100%, calc(var(--space-unit) * 33));
   gap: var(--ec-space-2) var(--ec-space-5);
   margin: var(--ec-space-2) 0 0;
   padding: 0;
@@ -592,30 +722,80 @@ const handleLearnMore = () => {
 }
 
 /* ── 背景动效关键帧 ──────────────────────────────────────────
- * 漂移位移严格等于平铺格子的整数倍：120×120 就 -120,-120；200×200 就 200,-200；
- * 300×300 就 300,300；150×150 就 -150,150。任何非整数倍都会在循环回到起点时跳一下。
+ * 星层用 `alternate` 来回，所以不需要「位移等于格子整数倍」那套约束：
+ * 每一层只是缓慢地走一段椭圆轨迹再走回来，边界处速度为零，看不出接缝。
  */
-@keyframes sky-drift {
-  to {
-    transform: translate3d(-120px, -120px, 0);
+@keyframes sky-float-a {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    transform: translate3d(-26px, -18px, 0) scale(1.015);
   }
 }
 
-@keyframes sky-drift-mid {
-  to {
-    transform: translate3d(200px, -200px, 0);
+@keyframes sky-float-b {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(22px, -14px, 0);
   }
 }
 
-@keyframes sky-drift-reverse {
-  to {
-    transform: translate3d(300px, 300px, 0);
+@keyframes sky-float-c {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-16px, 12px, 0);
   }
 }
 
-@keyframes sky-drift-dust {
-  to {
-    transform: translate3d(-150px, 150px, 0);
+@keyframes sky-float-d {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(12px, 16px, 0);
+  }
+}
+
+/* 单颗星的明暗：振幅压在小范围内，错峰由每颗自己的 `--dl` 决定 */
+@keyframes star-blink {
+  0%,
+  100% {
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* 流星：从右上落向左下，18% 之后彻底隐去，等下一轮 */
+@keyframes meteor-fall {
+  0% {
+    opacity: 0;
+    translate: 0 0;
+  }
+  6% {
+    opacity: 0;
+    translate: 2vw -1vh;
+  }
+  12% {
+    opacity: 1;
+  }
+  34% {
+    opacity: 0.85;
+    translate: -26vw 17vh;
+  }
+  42% {
+    opacity: 0;
+    translate: -32vw 21vh;
+  }
+  100% {
+    opacity: 0;
+    translate: -32vw 21vh;
   }
 }
 
@@ -663,21 +843,29 @@ const handleLearnMore = () => {
   }
 }
 
-/* 系统开了「减弱动态效果」：星野、星云与辉光全部静止 */
+/* 系统开了「减弱动态效果」：星层不飘、星不闪、流星不落，星云与辉光也停住 */
 @media (prefers-reduced-motion: reduce) {
-  .hero-sky-stars,
-  .hero-sky-stars--mid,
-  .hero-sky-stars--far,
-  .hero-sky-stars--dust,
-  .hero-sky-twinkle,
-  .hero-sky-twinkle--fast,
+  .hero-sky-layer,
+  .hero-star,
+  .hero-sky-meteor,
   .hero-sky-nebula,
   .hero-sky-glow {
     animation: none;
   }
+
+  .hero-sky-meteor {
+    opacity: 0;
+  }
 }
 
 /* ── 响应式：断点统一 1199 / 991 / 767 / 575 ────────────────── */
+/* 大屏：把居中版面的横向尺度交代清楚 —— eyebrow 两侧的线拉长到 8 个单元 */
+@media (min-width: 1200px) {
+  .hero-eyebrow-rule {
+    width: calc(var(--space-unit) * 8);
+  }
+}
+
 @media (max-width: 1199px) {
   .hero-content {
     max-width: 34rem;

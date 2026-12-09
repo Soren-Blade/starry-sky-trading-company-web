@@ -138,6 +138,15 @@ const RUNTIME_SCOPED_VARS = [
   '--hero-faint',
   '--hero-accent',
   '--hero-rule',
+  // 星点与流星的单颗参数：HeroSection 生成星位时用 :style 注入
+  // （闪烁周期 / 延迟 / 流星周期与延迟），样式侧只消费
+  '--tw',
+  '--dl',
+  '--md',
+  '--mdl',
+  // 流星起点（百分比），HeroSection 在 :style 里注入，CSS 侧用 var(--my/--mx) 兜底
+  '--my',
+  '--mx',
 
 ]
 

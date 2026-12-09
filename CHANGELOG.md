@@ -9,6 +9,28 @@
 
 ---
 
+## [4.48.0] - 2026-12-09
+
+### 新增
+
+- 星野改**程序化生成**：`buildStars()` 用固定种子的 `mulberry32` 生成 373 颗星（尘埃 150 / 远 110 / 中 72 / 近 34 / 亮星 7），铺在 1440×900 的 `viewBox` 里，由 `preserveAspectRatio="xMidYMid slice"` 裁切。刷新不变，但整体没有可辨网格。
+- 每颗星自带 `--tw`（13–30s 闪烁周期）与 `--dl`（−24–0s 相位），五层各自以 46–110s 的 `ease-in-out alternate` 漂浮。
+- 三颗**流星**：渐隐尾 + 亮头（`::after` 4px 圆点），32° 下落，9.5 / 13 / 16s 错峰，每轮可见约 3s；`--mx` / `--my` 控制起点。
+- 亮星的光晕改用 `feGaussianBlur` 滤镜圆（`stdDeviation 2.8`），不再是实心大圆。
+
+### 变更
+
+- 移除四层平铺星点与两层整体闪烁（`background-image` + `sky-drift*` / `sky-twinkle*` / `sky-bright` 关键帧），改用 SVG 与 `sky-float-a/b/c/d`、`star-blink`、`meteor-fall`。
+- 版心横向尺度：≥1200 时 eyebrow 两侧细线 8 个单元；承诺行 `min(100%, 33 个单元)` 宽、居中排布。
+- `designTokens.test.js` 的 `RUNTIME_SCOPED_VARS` 增加 `--tw` / `--dl` / `--md` / `--mdl` / `--my` / `--mx`（模板注入，样式侧消费）。
+- **底部椭圆弧光 `.hero-horizon` 未改**（用户明确要求不动）。
+
+### 测试
+
+- `npm run lint` 干净；`npm test` **1318 pass / 0 fail**。
+- 深浅两套 6 档截图：1440 首屏 844 / 页高 2793 / 标题 100px；390 724 / 3163 / 40.56px；320 600 / 3092 / 34px；`overflowX` 全 0、console 0 error。
+- 流星取证：轮询 `getComputedStyle(.hero-sky-meteor).opacity`，在 0.86–0.96 的帧截图，深浅两套都拍到在下落。
+
 ## [4.47.0] - 2026-12-08
 
 ### 新增
