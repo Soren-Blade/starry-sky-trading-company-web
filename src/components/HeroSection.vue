@@ -101,6 +101,19 @@
     <span class="hero-horizon" aria-hidden="true"></span>
 
     <div class="hero-inner">
+      <aside class="hero-margin hero-margin--left" aria-hidden="true">
+        <span class="hero-margin-word">{{ openInfo.on ? 'NIGHT SHIFT' : 'CLOSED' }}</span>
+        <span class="hero-margin-clock">{{ clockText }}</span>
+      </aside>
+
+      <aside v-if="shelfStats.length" class="hero-margin hero-margin--right" aria-hidden="true">
+        <p v-for="item in shelfStats" :key="item.key" class="hero-margin-stat">
+          <span class="hero-margin-number">{{ item.value }}</span>
+          <span class="hero-margin-label">{{ item.key }}</span>
+        </p>
+        <p class="hero-margin-state">{{ openInfo.text }}</p>
+      </aside>
+
       <div class="hero-content">
         <p class="hero-eyebrow u-enter" :style="{ '--i': 0 }">
           <span class="hero-eyebrow-rule" aria-hidden="true"></span>
@@ -175,11 +188,13 @@
  * 契约判断（`!== undefined`）、`--i` 入场序号、星野滚动视差。
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { storeToRefs } from 'pinia'
 
 import AppIcon from '@/components/AppIcon.vue'
 import { domUtils } from '@/utils/index.js'
 import { HERO } from '@/constants/index.js'
 import { useHeroStore } from '@/stores/hero.js'
+import { useShopStore } from '@/stores/shop.js'
 
 const emit = defineEmits(['shop-click', 'learn-more-click'])
 
@@ -234,19 +249,22 @@ const skyMid = buildStars(72, (skySeed ^ 0x85ebca6b) >>> 0, 0.6, 1.05)
 const skyNear = buildStars(34, (skySeed ^ 0xc2b2ae35) >>> 0, 0.95, 1.5)
 const skyBright = buildStars(7, (skySeed ^ 0x27d4eb2f) >>> 0, 1.5, 2.1)
 
-/* 流星：三条，起落点、周期、延迟每次进入重抽；角度统一 55°，落点沿自身方向前进 */
+/* 流星：三条，只走两侧的「安全走廊」——起点落在 x ≥ 78% 或 x ≤ 22% 的顶带，
+ * 55° 俯冲后整条轨迹都在这两条竖带里，不会穿过中间的标题簇。
+ * 左侧那颗反向 125°，朝左下俯冲，同样不会落到中间。 */
 const skyMeteors = Array.from({ length: 3 }, (_, index) => {
   const rand = mulberry32((skySeed ^ (0x3c6ef372 + index * 0x9e3779b9)) >>> 0)
   const duration = 9 + rand() * 7
+  const fromRight = index < 2
   return {
     id: `m${index}`,
     style: {
-      '--mx': `${(8 + rand() * 52).toFixed(1)}%`,
-      '--my': `${(4 + rand() * 22).toFixed(1)}%`,
+      '--mx': fromRight ? `${(78 + rand() * 16).toFixed(1)}%` : `${(4 + rand() * 16).toFixed(1)}%`,
+      '--my': `${(2 + rand() * 12).toFixed(1)}%`,
       '--md': `${duration.toFixed(2)}s`,
       /* 负延迟：进场时就已经在飞行途中，不是三颗一起从 0 秒等起 */
       '--mdl': `${(-rand() * duration).toFixed(2)}s`,
-      '--ma': '55deg',
+      '--ma': fromRight ? '55deg' : '125deg',
       '--mt': `${(62 + rand() * 26).toFixed(0)}vmin`,
     },
   }
@@ -255,6 +273,39 @@ const skyMeteors = Array.from({ length: 3 }, (_, index) => {
 const heroStore = useHeroStore()
 
 const benefits = computed(() => heroStore.benefits || {})
+
+/* ── 首屏两侧的「边注」（仅 ≥1200 显示）───────────────────────────
+ * 中间这条脊柱（眉/题/导/按钮/承诺）只讲品牌；两侧补的是**店里此刻的事实**：
+ * 左边是时间与营业状态，右边是在架规模。两者都由 store 与系统时钟推出，
+ * 不写死数字，也不需要服务端新增接口。移动端一律不渲染（后续单独做）。
+ */
+const { shopClass, shopInfo } = storeToRefs(useShopStore())
+
+const now = ref(new Date())
+let clockTimer = 0
+
+const pad2 = (value) => String(value).padStart(2, '0')
+
+const clockText = computed(() => `${pad2(now.value.getHours())}:${pad2(now.value.getMinutes())}`)
+
+const openInfo = computed(() => {
+  const hours = now.value.getHours()
+  const minutes = now.value.getMinutes()
+  if (hours >= 9 && hours < 22) {
+    const left = (22 - hours) * 60 - minutes
+    return { on: true, text: `营业中 · 距打烊 ${Math.floor(left / 60)}:${pad2(left % 60)}` }
+  }
+  const wait = hours < 9 ? (9 - hours) * 60 - minutes : (24 - hours + 9) * 60 - minutes
+  return { on: false, text: `已打烊 · 距开门 ${Math.floor(wait / 60)}:${pad2(wait % 60)}` }
+})
+
+const shelfStats = computed(() =>
+  [
+    { key: '品类', value: shopClass.value.length },
+    { key: '在架', value: shopInfo.value.length },
+  ].filter((item) => item.value > 0)
+)
+
 
 /* 只给「星辰」两个字上强调色：按字面拆，不按词拆 —— 英文标题没有这两个字，整句照旧 */
 const titleParts = computed(() => {
@@ -296,11 +347,17 @@ onMounted(() => {
     window.addEventListener('scroll', scheduleSkyShift, { passive: true })
     scheduleSkyShift()
   }
+
+  // 边注的时刻与「距打烊 / 距开门」每 30 秒对一次表，不必逐秒渲染
+  clockTimer = window.setInterval(() => {
+    now.value = new Date()
+  }, 30000)
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', scheduleSkyShift)
   if (skyRaf) cancelAnimationFrame(skyRaf)
+  if (clockTimer) window.clearInterval(clockTimer)
 })
 
 const handleShopNow = () => {
@@ -588,6 +645,72 @@ const handleLearnMore = () => {
   min-height: calc(100svh - var(--navbar-height));
   margin: 0 auto;
   padding: clamp(48px, 7vh, 104px) var(--container-padding) clamp(56px, 8vh, 108px);
+}
+
+/* ── 两侧边注（4.50.0，仅桌面）───────────────────────────────
+ * 中间是品牌脊柱，两侧放「此刻的事实」：时段与时刻、在架规模与营业状态。
+ * 只读、aria-hidden，不进 tab 顺序；<1200 整块不渲染，移动端后续单独设计。
+ */
+.hero-margin {
+  position: absolute;
+  top: 50%;
+  display: none;
+  transform: translateY(-50%);
+  font-family: var(--font-mono);
+  font-size: var(--ec-micro-size);
+  letter-spacing: 0.18em;
+  color: var(--hero-faint);
+}
+
+.hero-margin--left {
+  left: var(--container-padding);
+  flex-direction: column;
+  align-items: center;
+  gap: var(--ec-space-3);
+}
+
+.hero-margin-word {
+  writing-mode: vertical-rl;
+  text-transform: uppercase;
+  letter-spacing: 0.32em;
+}
+
+.hero-margin-clock {
+  font-size: var(--fs-h3);
+  letter-spacing: 0.06em;
+  color: var(--hero-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-margin--right {
+  right: var(--container-padding);
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--ec-space-2);
+  text-align: right;
+}
+
+.hero-margin-stat {
+  display: flex;
+  align-items: baseline;
+  gap: var(--ec-space-2);
+  margin: 0;
+}
+
+.hero-margin-number {
+  font-size: var(--fs-h2);
+  letter-spacing: 0;
+  color: var(--hero-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-margin-label {
+  letter-spacing: 0.24em;
+}
+
+.hero-margin-state {
+  margin: var(--ec-space-2) 0 0;
+  letter-spacing: 0.08em;
 }
 
 .hero-content {
@@ -902,6 +1025,11 @@ const handleLearnMore = () => {
   .hero-eyebrow-rule {
     width: calc(var(--space-unit) * 8);
   }
+
+  /* 边注只在桌面出现：中间那条脊柱够宽，两侧才有空位放「读数」 */
+  .hero-margin {
+    display: flex;
+  }
 }
 
 @media (max-width: 1199px) {
@@ -913,6 +1041,7 @@ const handleLearnMore = () => {
     font-size: clamp(44px, 6.6vw, 88px);
   }
 }
+
 
 @media (max-width: 991px) {
   .hero-inner {
