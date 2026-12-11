@@ -112,7 +112,14 @@
           {{ titleParts.pre }}<span v-if="titleParts.em" class="hero-title-em">{{ titleParts.em }}</span>{{ titleParts.post }}
         </h1>
 
-        <p class="hero-subtitle u-enter" :style="{ '--i': 2 }">{{ HERO.subtitle }}</p>
+        <div class="hero-lead u-enter" :style="{ '--i': 2 }">
+          <p class="hero-subtitle">{{ HERO.subtitle }}</p>
+          <p v-if="heroFacts.length" class="hero-live">
+            <span v-for="(fact, index) in heroFacts" :key="fact.id" class="hero-live-item">
+              <span v-if="index" class="hero-live-dot" aria-hidden="true">·</span>{{ fact.text }}
+            </span>
+          </p>
+        </div>
 
         <div class="hero-actions u-enter" :style="{ '--i': 3 }">
           <button type="button" class="u-btn-primary" @click="handleShopNow">
@@ -125,9 +132,9 @@
           </button>
         </div>
 
-        <ul class="hero-features u-enter" :style="{ '--i': 4 }">
-          <li v-for="feature in HERO.features" :key="feature.text" class="hero-feature">
-            <AppIcon :name="feature.icon" class="hero-feature-icon" />
+        <ul class="hero-specs u-enter" :style="{ '--i': 4 }">
+          <li v-for="feature in HERO.features" :key="feature.text" class="hero-spec">
+            <AppIcon :name="feature.icon" class="hero-spec-icon" />
             <span>{{ feature.text }}</span>
           </li>
         </ul>
@@ -180,6 +187,7 @@ import AppIcon from '@/components/AppIcon.vue'
 import { domUtils } from '@/utils/index.js'
 import { HERO } from '@/constants/index.js'
 import { useHeroStore } from '@/stores/hero.js'
+import { useShopStore } from '@/stores/shop.js'
 
 const emit = defineEmits(['shop-click', 'learn-more-click'])
 
@@ -256,8 +264,42 @@ const skyMeteors = Array.from({ length: 4 }, (_, index) => {
 })
 
 const heroStore = useHeroStore()
+const shopStore = useShopStore()
 
 const benefits = computed(() => heroStore.benefits || {})
+
+/* ── 副文之下的一行「此刻的事实」 ─────────────────────────────
+ * 参考 `hero-persona` 的 POOL / needs 思路：文案由数据拼出来，取不到的项直接不出现，
+ * 不写死数字、不造假。四项各自独立，任意一项拿不到都不影响其余三项。
+ * 只有「营业状态」随时钟变，因此不需要定时器：首屏停留时间内分钟级差异无意义。
+ */
+const OPEN_HOUR = 9
+const CLOSE_HOUR = 22
+const pad2 = (value) => String(value).padStart(2, '0')
+
+const heroFacts = computed(() => {
+  const facts = []
+  const categories = shopStore.shopClass?.length || 0
+  const onShelf = shopStore.shopInfo?.length || 0
+
+  if (categories) facts.push({ id: 'categories', text: `${categories} 个品类` })
+  if (onShelf) facts.push({ id: 'shelf', text: `${onShelf} 件在架` })
+
+  const hour = new Date().getHours()
+  const open = hour >= OPEN_HOUR && hour < CLOSE_HOUR
+  facts.push({
+    id: 'hours',
+    text: open ? `${pad2(CLOSE_HOUR)}:00 打烊` : `${pad2(OPEN_HOUR)}:00 开门`,
+  })
+
+  const level = heroStore.memberLevelName
+  const points = benefits.value.points
+  if (heroStore.hasBenefits && level) {
+    facts.push({ id: 'member', text: points !== undefined ? `${level} · ${points} 积分` : level })
+  }
+
+  return facts
+})
 
 /* 只给「星辰」两个字上强调色：按字面拆，不按词拆 —— 英文标题没有这两个字，整句照旧 */
 const titleParts = computed(() => {
@@ -564,7 +606,9 @@ const handleLearnMore = () => {
   /* 不给宽度时这一列会缩到最宽子项的尺寸，副文 100% 又反过来被这个窄框限死，
      768 下就会出现「明明放得下却折成两行」。占满版心后子项再各自收窄。 */
   width: 100%;
-  max-width: 44rem;
+  /* 44rem = 704px，1920 下 6 个汉字 ×120px ≈ 720px 会被挤成两行；56rem 给到 896px，
+     2560 也一样（字号上限 120 后不再随视口变宽）。 */
+  max-width: min(100%, 56rem);
   margin: 0 auto;
   gap: 0;
   text-align: center;
@@ -612,15 +656,41 @@ const handleLearnMore = () => {
   text-shadow: 0 0 0.18em color-mix(in srgb, var(--accent) 26%, transparent);
 }
 
+/* 主句与「此刻的事实」两行成组：主句讲气质，事实行讲今天 */
+.hero-lead {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--ec-space-2);
+  margin-bottom: clamp(24px, 3.4vh, 36px);
+}
+
 .hero-subtitle {
-  /* 32em 在 18px 下只有 576px，正文字数一超就折成两行、第二行只剩几个字。
-   * 46em 足够放下 32 个中文字（≈576px），桌面恒定一行；窄屏自然换行。 */
+  /* 46em 足够放下 32 个中文字（≈576px），桌面恒定一行；窄屏自然换行。 */
   max-width: 46em;
-  margin: 0 0 clamp(24px, 3.4vh, 36px);
+  margin: 0;
   font-size: var(--fs-hero-lead);
   line-height: 1.7;
   color: var(--hero-muted);
   text-wrap: pretty;
+}
+
+.hero-live {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 var(--ec-space-2);
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--ec-caption-size);
+  letter-spacing: 0.06em;
+  color: var(--hero-faint);
+}
+
+.hero-live-dot {
+  margin-right: var(--ec-space-2);
+  color: color-mix(in srgb, var(--hero-faint) 60%, transparent);
 }
 
 .hero-actions {
@@ -631,29 +701,39 @@ const handleLearnMore = () => {
   gap: var(--ec-space-3);
 }
 
-.hero-features {
-  display: flex;
+/* 三条承诺做成一条「规格带」：细边框胶囊 + 发丝线分隔，
+ * 与上面的按钮、下面的会员胶囊各差一档（按钮实心、规格带描边、胶囊浅底），
+ * 原来三个带图标的小字平铺在按钮下面，和会员胶囊挤在同一层，读起来像两行碎注。 */
+.hero-specs {
+  display: inline-flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: stretch;
   justify-content: center;
-  width: min(100%, calc(var(--space-unit) * 33));
-  gap: var(--ec-space-2) var(--ec-space-5);
-  margin: var(--ec-space-5) 0 0;
+  margin: clamp(24px, 3vh, 34px) 0 0;
   padding: 0;
+  border: var(--stroke-width) solid var(--hero-rule);
+  border-radius: var(--radius-pill);
   list-style: none;
+  overflow: hidden;
 }
 
-.hero-feature {
-  display: flex;
+.hero-spec {
+  display: inline-flex;
   align-items: center;
-  gap: var(--ec-space-1);
+  gap: var(--ec-space-2);
+  padding: calc(var(--space-unit) * 1.25) calc(var(--space-unit) * 2.25);
   font-size: var(--ec-caption-size);
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   color: var(--hero-muted);
+  white-space: nowrap;
 }
 
-.hero-feature-icon {
-  font-size: var(--fs-h3);
+.hero-spec + .hero-spec {
+  border-left: var(--stroke-width) solid var(--hero-rule);
+}
+
+.hero-spec-icon {
+  font-size: var(--fs-body);
   color: var(--hero-accent);
 }
 
@@ -699,8 +779,9 @@ const handleLearnMore = () => {
 .hero-members {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: var(--ec-space-2);
-  margin: var(--ec-space-1) 0 0;
+  margin: clamp(16px, 2.2vh, 24px) 0 0;
   padding: 0;
   list-style: none;
 }
@@ -946,12 +1027,29 @@ const handleLearnMore = () => {
     color: var(--hero-accent);
   }
 
-  .hero-features {
-    gap: var(--ec-space-3);
-    row-gap: var(--ec-space-2);
+  /* 手机上规格带改成无边框的三段等宽格，会员胶囊单独一行 */
+  .hero-specs {
+    width: 100%;
+    justify-content: stretch;
+    border: 0;
+    border-radius: 0;
+    overflow: visible;
+    gap: 0;
   }
 
-  
+  .hero-spec {
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: var(--ec-space-1);
+    padding: var(--ec-space-2) var(--ec-space-1);
+    font-size: var(--ec-micro-size);
+    letter-spacing: 0.04em;
+  }
+
+  .hero-spec + .hero-spec {
+    border-left: var(--stroke-width) solid var(--hero-rule);
+  }
+
 .hero-horizon {
     bottom: -46vh;
   }
@@ -962,8 +1060,8 @@ const handleLearnMore = () => {
     font-size: clamp(34px, 10.4vw, 46px);
   }
 
-  .hero-feature {
-    font-size: var(--ec-micro-size);
+  .hero-spec-icon {
+    font-size: var(--fs-body);
   }
 }
 </style>
