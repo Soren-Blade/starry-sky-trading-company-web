@@ -20,7 +20,7 @@ export default {
     eyebrow: '2026 Curated Store',
     title: 'Explore the Beauty of Stars',
     subtitle:
-      'At Starry Sky Trading Co., discover the beautiful moments of everyday life. Every item carries its own story and quality.',
+      'From devices to homeware, from apparel to tools — pick everyday things worth keeping.',
     primaryCta: 'Shop Now',
     secondaryCta: 'Learn More',
     stamp: 'SINCE 2026 · Daily 9:00 – 22:00',

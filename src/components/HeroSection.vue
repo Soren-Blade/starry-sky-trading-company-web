@@ -1,7 +1,7 @@
 <template>
   <section ref="heroRef" class="hero">
     <!-- 星野：程序化星点（不做平铺）+ 三颗流星 + 三团星云 + 一团辉光，全部 aria-hidden -->
-    <div ref="skyRef" class="hero-sky" aria-hidden="true">
+    <div class="hero-sky" aria-hidden="true">
       <svg class="hero-sky-field" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
         <defs>
           <filter id="hero-star-blur" x="-150%" y="-150%" width="400%" height="400%">
@@ -101,19 +101,6 @@
     <span class="hero-horizon" aria-hidden="true"></span>
 
     <div class="hero-inner">
-      <aside class="hero-margin hero-margin--left" aria-hidden="true">
-        <span class="hero-margin-word">{{ openInfo.on ? 'NIGHT SHIFT' : 'CLOSED' }}</span>
-        <span class="hero-margin-clock">{{ clockText }}</span>
-      </aside>
-
-      <aside v-if="shelfStats.length" class="hero-margin hero-margin--right" aria-hidden="true">
-        <p v-for="item in shelfStats" :key="item.key" class="hero-margin-stat">
-          <span class="hero-margin-number">{{ item.value }}</span>
-          <span class="hero-margin-label">{{ item.key }}</span>
-        </p>
-        <p class="hero-margin-state">{{ openInfo.text }}</p>
-      </aside>
-
       <div class="hero-content">
         <p class="hero-eyebrow u-enter" :style="{ '--i': 0 }">
           <span class="hero-eyebrow-rule" aria-hidden="true"></span>
@@ -187,14 +174,12 @@
  * 保留的行为：`shop-click` / `learn-more-click` 事件、会员速览的 `hasBenefits`
  * 契约判断（`!== undefined`）、`--i` 入场序号、星野滚动视差。
  */
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { storeToRefs } from 'pinia'
+import { computed, onMounted } from 'vue'
 
 import AppIcon from '@/components/AppIcon.vue'
 import { domUtils } from '@/utils/index.js'
 import { HERO } from '@/constants/index.js'
 import { useHeroStore } from '@/stores/hero.js'
-import { useShopStore } from '@/stores/shop.js'
 
 const emit = defineEmits(['shop-click', 'learn-more-click'])
 
@@ -249,23 +234,23 @@ const skyMid = buildStars(72, (skySeed ^ 0x85ebca6b) >>> 0, 0.6, 1.05)
 const skyNear = buildStars(34, (skySeed ^ 0xc2b2ae35) >>> 0, 0.95, 1.5)
 const skyBright = buildStars(7, (skySeed ^ 0x27d4eb2f) >>> 0, 1.5, 2.1)
 
-/* 流星：三条，只走两侧的「安全走廊」——起点落在 x ≥ 78% 或 x ≤ 22% 的顶带，
- * 55° 俯冲后整条轨迹都在这两条竖带里，不会穿过中间的标题簇。
- * 左侧那颗反向 125°，朝左下俯冲，同样不会落到中间。 */
-const skyMeteors = Array.from({ length: 3 }, (_, index) => {
+/* 流星：三条，都从左上的天区起、朝右下俯冲。
+ * 起点贴左上（x 4–18%、y -4–4%），沿 55° 轴走 86–116vmin，整段轨迹横穿首屏上半，
+ * 不会像 4.50 那样一起步就滑出右边界（那版起点在 78–94%，一出场就飞出去了，
+ * 加上负延迟，多数时间在屏幕外，看起来像「流星不见了」）。 */
+const skyMeteors = Array.from({ length: 4 }, (_, index) => {
   const rand = mulberry32((skySeed ^ (0x3c6ef372 + index * 0x9e3779b9)) >>> 0)
-  const duration = 9 + rand() * 7
-  const fromRight = index < 2
+  const duration = 7 + rand() * 5
   return {
     id: `m${index}`,
     style: {
-      '--mx': fromRight ? `${(78 + rand() * 16).toFixed(1)}%` : `${(4 + rand() * 16).toFixed(1)}%`,
-      '--my': `${(2 + rand() * 12).toFixed(1)}%`,
+      '--mx': `${(4 + rand() * 14).toFixed(1)}%`,
+      '--my': `${(-4 + rand() * 8).toFixed(1)}%`,
       '--md': `${duration.toFixed(2)}s`,
       /* 负延迟：进场时就已经在飞行途中，不是三颗一起从 0 秒等起 */
       '--mdl': `${(-rand() * duration).toFixed(2)}s`,
-      '--ma': fromRight ? '55deg' : '125deg',
-      '--mt': `${(62 + rand() * 26).toFixed(0)}vmin`,
+      '--ma': '55deg',
+      '--mt': `${(86 + rand() * 30).toFixed(0)}vmin`,
     },
   }
 })
@@ -273,39 +258,6 @@ const skyMeteors = Array.from({ length: 3 }, (_, index) => {
 const heroStore = useHeroStore()
 
 const benefits = computed(() => heroStore.benefits || {})
-
-/* ── 首屏两侧的「边注」（仅 ≥1200 显示）───────────────────────────
- * 中间这条脊柱（眉/题/导/按钮/承诺）只讲品牌；两侧补的是**店里此刻的事实**：
- * 左边是时间与营业状态，右边是在架规模。两者都由 store 与系统时钟推出，
- * 不写死数字，也不需要服务端新增接口。移动端一律不渲染（后续单独做）。
- */
-const { shopClass, shopInfo } = storeToRefs(useShopStore())
-
-const now = ref(new Date())
-let clockTimer = 0
-
-const pad2 = (value) => String(value).padStart(2, '0')
-
-const clockText = computed(() => `${pad2(now.value.getHours())}:${pad2(now.value.getMinutes())}`)
-
-const openInfo = computed(() => {
-  const hours = now.value.getHours()
-  const minutes = now.value.getMinutes()
-  if (hours >= 9 && hours < 22) {
-    const left = (22 - hours) * 60 - minutes
-    return { on: true, text: `营业中 · 距打烊 ${Math.floor(left / 60)}:${pad2(left % 60)}` }
-  }
-  const wait = hours < 9 ? (9 - hours) * 60 - minutes : (24 - hours + 9) * 60 - minutes
-  return { on: false, text: `已打烊 · 距开门 ${Math.floor(wait / 60)}:${pad2(wait % 60)}` }
-})
-
-const shelfStats = computed(() =>
-  [
-    { key: '品类', value: shopClass.value.length },
-    { key: '在架', value: shopInfo.value.length },
-  ].filter((item) => item.value > 0)
-)
-
 
 /* 只给「星辰」两个字上强调色：按字面拆，不按词拆 —— 英文标题没有这两个字，整句照旧 */
 const titleParts = computed(() => {
@@ -315,49 +267,11 @@ const titleParts = computed(() => {
   return { pre: title.slice(0, at), em: '星辰', post: title.slice(at + 2) }
 })
 
-/* ── 星野滚动视差 ────────────────────────────────────────────────
- * 首屏往下滚时，星野比内容「慢半拍」（等效于整体下移一点），这点错位就是纵深。
- * 只写一个 CSS 变量、只在 rAF 里写，所以不会随滚动频率触发样式重算；
- * 系统开了「减弱动态效果」时整段不接。
- */
-const skyRef = ref(null)
-let skyRaf = 0
-let reduceMotion = false
-
-const applySkyShift = () => {
-  skyRaf = 0
-  const el = skyRef.value
-  if (!el) return
-  // 上限放到一屏半：滚到首屏底部时星野仍在动，而不是早早定住
-  const shift = Math.min(window.scrollY || 0, window.innerHeight * 1.5) * 0.22
-  el.style.setProperty('--sky-shift', `${shift.toFixed(1)}px`)
-}
-
-const scheduleSkyShift = () => {
-  if (reduceMotion || skyRaf) return
-  skyRaf = requestAnimationFrame(applySkyShift)
-}
-
+/* 星野与滚动无关：4.50 的「随滚轮下移」是把 scrollY 写进 --sky-shift 做视差，
+ * 视觉上像背景被页面挤下去，已整段删除。星点只做 CSS 自身的缓慢漂移。 */
 onMounted(() => {
   // 失败也不打扰用户：面板拿不到数据时只是不长出「速览」这一块
   heroStore.fetchPersona({ silent: true })
-
-  reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  if (!reduceMotion) {
-    window.addEventListener('scroll', scheduleSkyShift, { passive: true })
-    scheduleSkyShift()
-  }
-
-  // 边注的时刻与「距打烊 / 距开门」每 30 秒对一次表，不必逐秒渲染
-  clockTimer = window.setInterval(() => {
-    now.value = new Date()
-  }, 30000)
-})
-
-onBeforeUnmount(() => {
-  window.removeEventListener('scroll', scheduleSkyShift)
-  if (skyRaf) cancelAnimationFrame(skyRaf)
-  if (clockTimer) window.clearInterval(clockTimer)
 })
 
 const handleShopNow = () => {
@@ -428,7 +342,6 @@ const handleLearnMore = () => {
   width: 120%;
   height: 120%;
   color: var(--hero-ink);
-  translate: 0 calc(var(--sky-shift, 0px) * 0.8);
 }
 
 .hero-sky-layer {
@@ -552,7 +465,6 @@ const handleLearnMore = () => {
   left: -6%;
   width: 52vw;
   height: 46vw;
-  translate: 0 calc(var(--sky-shift, 0px) * 0.28);
 }
 
 .hero-sky-nebula--two {
@@ -567,7 +479,6 @@ const handleLearnMore = () => {
   );
   animation-duration: 72s;
   animation-delay: -18s;
-  translate: 0 calc(var(--sky-shift, 0px) * 0.42);
 }
 
 .hero-sky-nebula--three {
@@ -582,7 +493,6 @@ const handleLearnMore = () => {
   );
   animation-duration: 92s;
   animation-delay: -40s;
-  translate: 0 calc(var(--sky-shift, 0px) * 0.6);
 }
 
 .hero-sky-glow {
@@ -647,76 +557,13 @@ const handleLearnMore = () => {
   padding: clamp(48px, 7vh, 104px) var(--container-padding) clamp(56px, 8vh, 108px);
 }
 
-/* ── 两侧边注（4.50.0，仅桌面）───────────────────────────────
- * 中间是品牌脊柱，两侧放「此刻的事实」：时段与时刻、在架规模与营业状态。
- * 只读、aria-hidden，不进 tab 顺序；<1200 整块不渲染，移动端后续单独设计。
- */
-.hero-margin {
-  position: absolute;
-  top: 50%;
-  display: none;
-  transform: translateY(-50%);
-  font-family: var(--font-mono);
-  font-size: var(--ec-micro-size);
-  letter-spacing: 0.18em;
-  color: var(--hero-faint);
-}
-
-.hero-margin--left {
-  left: var(--container-padding);
-  flex-direction: column;
-  align-items: center;
-  gap: var(--ec-space-3);
-}
-
-.hero-margin-word {
-  writing-mode: vertical-rl;
-  text-transform: uppercase;
-  letter-spacing: 0.32em;
-}
-
-.hero-margin-clock {
-  font-size: var(--fs-h3);
-  letter-spacing: 0.06em;
-  color: var(--hero-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.hero-margin--right {
-  right: var(--container-padding);
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--ec-space-2);
-  text-align: right;
-}
-
-.hero-margin-stat {
-  display: flex;
-  align-items: baseline;
-  gap: var(--ec-space-2);
-  margin: 0;
-}
-
-.hero-margin-number {
-  font-size: var(--fs-h2);
-  letter-spacing: 0;
-  color: var(--hero-ink);
-  font-variant-numeric: tabular-nums;
-}
-
-.hero-margin-label {
-  letter-spacing: 0.24em;
-}
-
-.hero-margin-state {
-  margin: var(--ec-space-2) 0 0;
-  letter-spacing: 0.08em;
-}
-
 .hero-content {
   display: flex;
   flex-direction: column;
   align-items: center;
+  /* 不给宽度时这一列会缩到最宽子项的尺寸，副文 100% 又反过来被这个窄框限死，
+     768 下就会出现「明明放得下却折成两行」。占满版心后子项再各自收窄。 */
+  width: 100%;
   max-width: 44rem;
   margin: 0 auto;
   gap: 0;
@@ -749,7 +596,7 @@ const handleLearnMore = () => {
 .hero-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: clamp(48px, 7.2vw, 100px);
+  font-size: clamp(52px, 8vw, 120px);
   font-weight: var(--fw-body);
   line-height: 1.04;
   letter-spacing: -0.02em;
@@ -766,12 +613,14 @@ const handleLearnMore = () => {
 }
 
 .hero-subtitle {
-  max-width: 32em;
+  /* 32em 在 18px 下只有 576px，正文字数一超就折成两行、第二行只剩几个字。
+   * 46em 足够放下 32 个中文字（≈576px），桌面恒定一行；窄屏自然换行。 */
+  max-width: 46em;
   margin: 0 0 clamp(24px, 3.4vh, 36px);
   font-size: var(--fs-hero-lead);
   line-height: 1.7;
   color: var(--hero-muted);
-  text-wrap: balance;
+  text-wrap: pretty;
 }
 
 .hero-actions {
@@ -932,31 +781,27 @@ const handleLearnMore = () => {
   }
 }
 
-/* 流星：沿自身 55° 轴俯冲，30% 之后彻底隐去，等下一轮 */
+/* 流星：沿自身 55° 轴俯冲，55% 之后隐去，留一段空档等下一轮 */
 @keyframes meteor-fall {
   0% {
     opacity: 0;
     transform: rotate(var(--ma, 55deg)) translateX(0);
   }
-  4% {
-    opacity: 0;
-    transform: rotate(var(--ma, 55deg)) translateX(calc(var(--mt, 70vmin) * 0.08));
-  }
-  8% {
+  5% {
     opacity: 1;
-    transform: rotate(var(--ma, 55deg)) translateX(calc(var(--mt, 70vmin) * 0.2));
+    transform: rotate(var(--ma, 55deg)) translateX(calc(var(--mt, 90vmin) * 0.1));
   }
-  26% {
-    opacity: 0.9;
-    transform: rotate(var(--ma, 55deg)) translateX(calc(var(--mt, 70vmin) * 0.82));
+  56% {
+    opacity: 0.95;
+    transform: rotate(var(--ma, 55deg)) translateX(calc(var(--mt, 90vmin) * 0.9));
   }
-  31% {
+  62% {
     opacity: 0;
-    transform: rotate(var(--ma, 55deg)) translateX(var(--mt, 70vmin));
+    transform: rotate(var(--ma, 55deg)) translateX(var(--mt, 90vmin));
   }
   100% {
     opacity: 0;
-    transform: rotate(var(--ma, 55deg)) translateX(var(--mt, 70vmin));
+    transform: rotate(var(--ma, 55deg)) translateX(var(--mt, 90vmin));
   }
 }
 
@@ -1025,16 +870,12 @@ const handleLearnMore = () => {
   .hero-eyebrow-rule {
     width: calc(var(--space-unit) * 8);
   }
-
-  /* 边注只在桌面出现：中间那条脊柱够宽，两侧才有空位放「读数」 */
-  .hero-margin {
-    display: flex;
-  }
 }
 
 @media (max-width: 1199px) {
   .hero-content {
-    max-width: 34rem;
+    /* 40rem 才放得下导语一行（1024 下 34 字 ≈ 582px），34rem 会把它挤成两行 */
+    max-width: 40rem;
   }
 
   .hero-title {
@@ -1055,7 +896,8 @@ const handleLearnMore = () => {
   }
 
   .hero-subtitle {
-    max-width: 44ch;
+    /* ch 在中文里只等于「0」的宽度（约 9px），44ch 只有 401px，把一行挤成两行 */
+    max-width: none;
   }
 
   /* 单栏后文字占满宽度，压暗层改成纵向的椭圆压底：只压住文字带，
@@ -1086,6 +928,8 @@ const handleLearnMore = () => {
     max-width: 100%;
     font-size: var(--fs-body);
     line-height: 1.65;
+    /* 手机放不下一行时，让两行等长，而不是留下「样子。」这种孤字 */
+    text-wrap: balance;
   }
 
   .hero-actions {

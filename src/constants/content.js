@@ -59,7 +59,7 @@ const CONTACT_RAW = {
 const HERO_RAW = {
   eyebrow: '2026 精选商城',
   title: '探索星辰之美',
-  subtitle: '在星辰商行，发现生活的美好时刻。每一件商品都承载着独特的故事与品质。',
+  subtitle: '从数码到家居，从服饰到工具 —— 把日常挑成想要的样子。',
   primaryCta: '立即购物',
   secondaryCta: '了解更多',
   /** 首屏页脚的一行小字：与顶部 eyebrow 一上一下，把版面收住 */
