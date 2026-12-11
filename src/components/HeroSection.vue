@@ -112,14 +112,13 @@
           {{ titleParts.pre }}<span v-if="titleParts.em" class="hero-title-em">{{ titleParts.em }}</span>{{ titleParts.post }}
         </h1>
 
-        <div class="hero-lead u-enter" :style="{ '--i': 2 }">
-          <p class="hero-subtitle">{{ HERO.subtitle }}</p>
-          <p v-if="heroFacts.length" class="hero-live">
-            <span v-for="(fact, index) in heroFacts" :key="fact.id" class="hero-live-item">
-              <span v-if="index" class="hero-live-dot" aria-hidden="true">·</span>{{ fact.text }}
-            </span>
-          </p>
-        </div>
+        <p class="hero-lead u-enter" :style="{ '--i': 2 }" aria-live="polite">
+          <span class="hero-lead-text">{{ typedLine }}</span><span
+            v-if="typing"
+            class="hero-lead-caret"
+            aria-hidden="true"
+          ></span>
+        </p>
 
         <div class="hero-actions u-enter" :style="{ '--i': 3 }">
           <button type="button" class="u-btn-primary" @click="handleShopNow">
@@ -181,8 +180,9 @@
  * 保留的行为：`shop-click` / `learn-more-click` 事件、会员速览的 `hasBenefits`
  * 契约判断（`!== undefined`）、`--i` 入场序号、星野滚动视差。
  */
-import { computed, onMounted } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
+import api from '@/api/index.js'
 import AppIcon from '@/components/AppIcon.vue'
 import { domUtils } from '@/utils/index.js'
 import { HERO } from '@/constants/index.js'
@@ -268,39 +268,85 @@ const shopStore = useShopStore()
 
 const benefits = computed(() => heroStore.benefits || {})
 
-/* ── 副文之下的一行「此刻的事实」 ─────────────────────────────
- * 参考 `hero-persona` 的 POOL / needs 思路：文案由数据拼出来，取不到的项直接不出现，
- * 不写死数字、不造假。四项各自独立，任意一项拿不到都不影响其余三项。
- * 只有「营业状态」随时钟变，因此不需要定时器：首屏停留时间内分钟级差异无意义。
+/* ── 首屏那一句「此刻」 ─────────────────────────────────────
+ * 4.52 是「品牌句 + 数据行」两行，第二行与会员胶囊重复，已按用户要求撤掉。
+ * 现在只有一行：由 `/toolApi/public/hero/persona` 按时段 / 季节 / 天气 / 身份给出候选，
+ * 前端**每次加载随机挑一条**，再用打字机把字敲出来 —— 所以刷新会看到不同的话。
+ * 取不到接口时用本地兜底句，首屏不会出现空白行。
  */
-const OPEN_HOUR = 9
-const CLOSE_HOUR = 22
-const pad2 = (value) => String(value).padStart(2, '0')
+const heroLine = ref('')
+const typedLine = ref('')
+const typing = ref(false)
+let typeTimer = null
 
-const heroFacts = computed(() => {
-  const facts = []
-  const categories = shopStore.shopClass?.length || 0
-  const onShelf = shopStore.shopInfo?.length || 0
-
-  if (categories) facts.push({ id: 'categories', text: `${categories} 个品类` })
-  if (onShelf) facts.push({ id: 'shelf', text: `${onShelf} 件在架` })
-
+/* 本地兜底：接口没回来 / 失败时先顶上，保证首帧有字 */
+const fallbackLine = computed(() => {
   const hour = new Date().getHours()
-  const open = hour >= OPEN_HOUR && hour < CLOSE_HOUR
-  facts.push({
-    id: 'hours',
-    text: open ? `${pad2(CLOSE_HOUR)}:00 打烊` : `${pad2(OPEN_HOUR)}:00 开门`,
-  })
-
-  const level = heroStore.memberLevelName
-  const points = benefits.value.points
-  if (heroStore.hasBenefits && level) {
-    facts.push({ id: 'member', text: points !== undefined ? `${level} · ${points} 积分` : level })
-  }
-
-  return facts
+  const greeting = hour < 5 ? '夜深了' : hour < 11 ? '早上好' : hour < 13 ? '中午好' : hour < 18 ? '下午好' : '晚上好'
+  const shelf = shopStore.shopInfo?.length || 0
+  const categories = shopStore.shopClass?.length || 0
+  const tail = shelf ? `${shelf} 件好物在这儿` : categories ? `${categories} 个品类慢慢逛` : '慢慢看，不着急'
+  return `${greeting}，${tail}`
 })
 
+const prefersReducedMotion = () =>
+  typeof window !== 'undefined' && window.matchMedia
+  && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+const typeOut = (text) => {
+  if (typeTimer) clearTimeout(typeTimer)
+  if (prefersReducedMotion()) {
+    typedLine.value = text
+    typing.value = false
+    return
+  }
+  typedLine.value = ''
+  typing.value = true
+  let index = 0
+  const step = () => {
+    index += 1
+    typedLine.value = text.slice(0, index)
+    if (index < text.length) {
+      typeTimer = setTimeout(step, 32)
+    } else {
+      typing.value = false
+      typeTimer = setTimeout(() => { typeTimer = null }, 0)
+    }
+  }
+  typeTimer = setTimeout(step, 260)
+}
+
+const fetchHeroLines = async () => {
+  const params = {
+    categories: shopStore.shopClass?.length || 0,
+    shelf: shopStore.shopInfo?.length || 0,
+    member: heroStore.hasBenefits ? 1 : 0,
+    points: benefits.value.points || 0,
+  }
+  try {
+    const result = await api.getHeroLine(params)
+    return result?.data?.lines || []
+  } catch {
+    /* 失败就用兜底句，不弹提示：首屏不该为一句文案打扰用户 */
+    return []
+  }
+}
+
+/* 只有一条欢迎语（说明商品数据还没到）就算「弱结果」，等商品就绪再取一次；
+ * 但**只打字一次**：弱结果先静态显示，最终那句才走打字机，避免 1 秒内敲两遍。 */
+const startHeroLine = async () => {
+  let lines = await fetchHeroLines()
+  const weak = lines.length < 2 || lines.every((line) => line.id === 'hello')
+  if (weak && !(shopStore.shopClass?.length && shopStore.shopInfo?.length)) {
+    await shopStore.init?.().catch(() => {})
+    const retry = await fetchHeroLines()
+    if (retry.length) lines = retry
+  }
+  if (!lines.length) return
+  const pick = lines[Math.floor(Math.random() * lines.length)]
+  heroLine.value = pick.text
+  typeOut(pick.text)
+}
 /* 只给「星辰」两个字上强调色：按字面拆，不按词拆 —— 英文标题没有这两个字，整句照旧 */
 const titleParts = computed(() => {
   const title = HERO.title || ''
@@ -311,9 +357,17 @@ const titleParts = computed(() => {
 
 /* 星野与滚动无关：4.50 的「随滚轮下移」是把 scrollY 写进 --sky-shift 做视差，
  * 视觉上像背景被页面挤下去，已整段删除。星点只做 CSS 自身的缓慢漂移。 */
-onMounted(() => {
+onMounted(async () => {
   // 失败也不打扰用户：面板拿不到数据时只是不长出「速览」这一块
   heroStore.fetchPersona({ silent: true })
+  // 先上兜底句，首帧不留空白；接口回来自会换成个性文案
+  typedLine.value = fallbackLine.value
+  // 不 await 商品初始化：先取一次（弱的先静态显示），商品就绪后再取一次并打字
+  startHeroLine()
+})
+
+onBeforeUnmount(() => {
+  if (typeTimer) clearTimeout(typeTimer)
 })
 
 const handleShopNow = () => {
@@ -656,41 +710,43 @@ const handleLearnMore = () => {
   text-shadow: 0 0 0.18em color-mix(in srgb, var(--accent) 26%, transparent);
 }
 
-/* 主句与「此刻的事实」两行成组：主句讲气质，事实行讲今天 */
+/* 只有一行：机器读出来的「此刻」，所以用等宽字 + 打字机，
+   让它看起来像仪表在报数，而不是又一句广告语。 */
 .hero-lead {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--ec-space-2);
+  align-items: baseline;
+  justify-content: center;
+  gap: 2px;
+  min-height: 1.7em;
   margin-bottom: clamp(24px, 3.4vh, 36px);
-}
-
-.hero-subtitle {
-  /* 46em 足够放下 32 个中文字（≈576px），桌面恒定一行；窄屏自然换行。 */
-  max-width: 46em;
-  margin: 0;
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
   font-size: var(--fs-hero-lead);
   line-height: 1.7;
   color: var(--hero-muted);
+}
+
+.hero-lead-text {
+  /* 一句话最多约 30 字；窄屏允许换行，但不许把光标挤到第二行开头 */
+  max-width: 34em;
   text-wrap: pretty;
 }
 
-.hero-live {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 0 var(--ec-space-2);
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: var(--ec-caption-size);
-  letter-spacing: 0.06em;
-  color: var(--hero-faint);
+.hero-lead-caret {
+  display: inline-block;
+  width: 0.5em;
+  height: 1.05em;
+  margin-left: 2px;
+  background: var(--hero-accent);
+  border-radius: 1px;
+  transform: translateY(0.12em);
+  animation: hero-caret 1s steps(2, end) infinite;
 }
 
-.hero-live-dot {
-  margin-right: var(--ec-space-2);
-  color: color-mix(in srgb, var(--hero-faint) 60%, transparent);
+@keyframes hero-caret {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
 }
 
 .hero-actions {
@@ -976,8 +1032,7 @@ const handleLearnMore = () => {
     gap: var(--ec-space-4);
   }
 
-  .hero-subtitle {
-    /* ch 在中文里只等于「0」的宽度（约 9px），44ch 只有 401px，把一行挤成两行 */
+  .hero-lead-text {
     max-width: none;
   }
 
@@ -1005,11 +1060,12 @@ const handleLearnMore = () => {
     line-height: 1.06;
   }
 
-  .hero-subtitle {
-    max-width: 100%;
+  .hero-lead {
     font-size: var(--fs-body);
-    line-height: 1.65;
-    /* 手机放不下一行时，让两行等长，而不是留下「样子。」这种孤字 */
+    text-align: center;
+  }
+
+  .hero-lead-text {
     text-wrap: balance;
   }
 

@@ -21,4 +21,20 @@ function getHeroPersona() {
   return request.get(`${baseURL}/getHeroPersona`)
 }
 
-export { getHeroPersona }
+/**
+ * 首屏「此刻的一句」（4.53.0，契约 §4.40）
+ *
+ * 公开接口，按时段 / 季节 / 天气 / 身份拼出 4–6 条候选，**前端随机挑一条**渲染，
+ * 所以每次加载看到的话不一样。参数里的品类数、在架数、积分都只是话术素材，
+ * 不是权限，可以明文带上；天气拿不到就不传，服务端会省略带天气的句子。
+ *
+ * 与上面的 `getHeroPersona` 不是一回事：那个是会员速览（权益/积分/券），
+ * 这个是首屏文案池，别把两者的返回结构混用。
+ */
+function getHeroLine(params = {}) {
+    return request.get('/toolApi/public/hero/persona', { params })
+}
+
+export { getHeroPersona, getHeroLine }
+
+export default { getHeroPersona, getHeroLine }

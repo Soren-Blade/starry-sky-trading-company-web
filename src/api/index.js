@@ -7,6 +7,7 @@ import cart from './ask/cart'
 import order from './ask/order'
 import favorite from './ask/favorite'
 import userLogs from './ask/userLogs'
+import hero from './ask/hero'
 
 /**
  * 接口门面
@@ -26,4 +27,5 @@ export default {
     ...order,
     ...favorite,
     ...userLogs,
+    ...hero,
 }
