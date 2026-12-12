@@ -9,6 +9,23 @@
 
 ---
 
+## [4.56.0] - 2026-12-12
+
+### 新增
+
+- `src/utils/heroLine.js`：首屏那一行的拼装抽成纯函数——`clipName`（14 字截断）、`periodOfHour`（6 档时段）、
+  `fragmentOf`（片段→词条，依赖注入）、`composeHeroLine`（连接词规则）、`buildFallbackLine`（兜底 `{parts, params}`）。
+- `test/heroLine.test.js`：12 例，用真实中英词条跑拼装，覆盖截断边界、时段边界、连接词、整段丢弃、未知片段、空 parts、兜底句。
+
+### 修复
+
+- `periodOfHour(3)` 原返回 `morning`，凌晨 3 点会问候「早上好」；改为 `hour < 5 → night`。这是抽出纯函数后由测试抓到的。
+
+### 变更
+
+- `HeroSection.vue` 只保留取数、打字与渲染，拼装改调 `composeHeroLine` / `buildFallbackLine`；行为不变（游客「欢迎您」、登录带名字、切语言重拼重打）。
+- 测试总数 1318 → 1330。
+
 ## [4.55.0] - 2026-12-12
 
 ### 新增

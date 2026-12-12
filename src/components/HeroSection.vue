@@ -184,6 +184,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import api from '@/api/index.js'
 import AppIcon from '@/components/AppIcon.vue'
 import { formatNumber, translate } from '@/i18n/index.js'
+import { buildFallbackLine, composeHeroLine } from '@/utils/heroLine.js'
 import { domUtils } from '@/utils/index.js'
 import { HERO } from '@/constants/index.js'
 import { useHeroStore } from '@/stores/hero.js'
@@ -268,9 +269,9 @@ const heroStore = useHeroStore()
 const shopStore = useShopStore()
 const userStore = useUserStore()
 
-/* 问候语里的名字：游客账号的 nickname 为空，正好走「欢迎您」那一支 */
+/* 问候语里的名字：游客账号的 nickname 为空，正好走「欢迎您」那一支。
+ * 截断、拼装都在 `@/utils/heroLine.js` 里（纯函数，test/heroLine.test.js 覆盖）。 */
 const userName = computed(() => (userStore.isLoggedIn ? (userStore.nickname || '') : ''))
-const clipName = (name) => (name.length > 14 ? `${name.slice(0, 14)}…` : name)
 
 const benefits = computed(() => heroStore.benefits || {})
 
@@ -286,55 +287,11 @@ const typing = ref(false)
 const heroLine = ref({ parts: [], params: {} })
 let typeTimer = null
 
-/* 片段 → 词条。服务端只说「讲哪几件事」，措辞与语言都在词条表里 */
-const fragmentOf = (part, params) => {
-  switch (part) {
-    case 'period':
-      /* 问候语带名字：登录用户「晚上好，Alps」，游客「晚上好，欢迎您」。
-       * 名字过长会把这行撑到两行，按 14 字截断——首屏一行是版式底线。 */
-      return userName.value
-        ? translate('hero.line.greeting', '{greeting}，{name}', {
-          greeting: translate(`hero.line.period.${params.period}`, ''),
-          name: clipName(userName.value),
-        })
-        : translate('hero.line.greetingGuest', '{greeting}，欢迎您', {
-          greeting: translate(`hero.line.period.${params.period}`, ''),
-        })
-    case 'season':
-      return translate(`hero.line.season.${params.season}`, '')
-    case 'categories':
-      return translate('hero.line.categories', '{n} 个品类', { n: formatNumber(params.categories) })
-    case 'shelf':
-      return translate('hero.line.shelf', '{n} 件在架', { n: formatNumber(params.shelf) })
-    case 'hours':
-      return params.open
-        ? translate('hero.line.hoursOpen', '营业到 {h}', { h: params.closeHour })
-        : translate('hero.line.hoursClosed', '{h} 开门', { h: params.openHour })
-    case 'member':
-      return translate('hero.line.member', '会员')
-    case 'points':
-      return translate('hero.line.points', '{n} 积分', { n: formatNumber(params.points) })
-    case 'hello':
-      return translate('hero.line.hello', '欢迎来星辰商行，慢慢看')
-    default:
-      return ''
-  }
-}
+/* 拼装是纯函数（@/utils/heroLine.js）：注入词条封装、数字格式化与当前用户名，
+ * 组件只负责取数、打字、渲染——这样那一行的规则能在 Node 里直接测。 */
+const lineCtx = computed(() => ({ translate, formatNumber, name: userName.value }))
 
-/* 拼一句：问候语里已经带了逗号，所以后面一律用「 · 」；没有问候语时第一段后接「，」 */
-const composeLine = ({ parts = [], params = {} }) => {
-  const fragments = parts.map((part) => fragmentOf(part, params)).filter(Boolean)
-  if (!fragments.length) return ''
-  return fragments.reduce((acc, fragment, index) => {
-    if (!index) return fragment
-    const joiner = index === 1 && parts[0] !== 'period'
-      ? translate('hero.line.gap', '，')
-      : translate('hero.line.sep', ' · ')
-    return acc + joiner + fragment
-  }, '')
-}
-
-const lineText = computed(() => composeLine(heroLine.value))
+const lineText = computed(() => composeHeroLine(heroLine.value, lineCtx.value))
 
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia
@@ -371,23 +328,14 @@ watch(lineText, (value) => {
 /* 本地兜底：接口没回来 / 失败时先顶上，保证首帧有字（同样走词条，切语言会跟着变） */
 const fallbackLine = computed(() => {
   const hour = new Date().getHours()
-  const period = hour < 5 ? 'night' : hour < 11 ? 'morning' : hour < 13 ? 'noon' : hour < 18 ? 'afternoon' : 'evening'
-  const shelf = shopStore.shopInfo?.length || 0
-  const categories = shopStore.shopClass?.length || 0
-  const parts = ['period']
-  if (shelf) parts.push('shelf')
-  if (categories) parts.push('categories')
-  return composeLine({
-    parts,
-    params: {
-      period,
-      shelf,
-      categories,
-      open: hour >= 9 && hour < 22,
-      openHour: '09:00',
-      closeHour: '22:00',
-    },
-  })
+  return composeHeroLine(
+    buildFallbackLine({
+      hour,
+      shelf: shopStore.shopInfo?.length || 0,
+      categories: shopStore.shopClass?.length || 0,
+    }),
+    lineCtx.value,
+  )
 })
 
 const fetchHeroLines = async () => {
