@@ -633,19 +633,19 @@ const handleLearnMore = () => {
 
 /* ── 地平线：底部一道极淡的行星弧，给星野一个「摄影位置」 ────────── */
 
-/* 桌面（≥768）：200vw 的正圆，只露顶部 22%（`top: 78%`）。
- * 半径决定两件事，必须一起看：
- *   ①「够不够宽」——弧要在左右两侧一直延伸到画面边缘。1440 下 200vw≈2880、半径 1440，
- *      弧在 x=0/1440 处落到 y≈907，正好贴着下边框，两端不再悬在画面中间；
- *   ②「圆不圆」——中心到边缘的下沉量 ≈ 193px（4.58 的宽椭圆只有约 100px，读起来像直线）。
+/* 桌面（≥768）：240vw 的正圆，只露顶部 22%（`top: 78%`）。
+ * 曲率只看半径：弧宽 = k·视口宽 时，中心到屏幕边缘的下沉 ≈ W/(4k)。
+ *   k=2.0（200vw）→ 1440 下沉 193px，弧贴住左右底角；
+ *   k=2.4（240vw）→ 下沉 150px，两端更早出画，整条弧读起来更「宽阔」。
  * 用 aspect-ratio: 1 而不是「宽吃 vw、高吃 vh」：曲率只由宽度推，任何视口比例都不会被拉扁。
+ * 超宽屏另开两档（见下），保证 21:9 / 32:9 下弧也能延到左右底角——判据是 k ≥ 1.15·(W/H)。
  * 手机（≤767）另给一档 150vw / 21vw，见文末。 */
 .hero-horizon {
   position: absolute;
   top: 78%;
   left: 50%;
   z-index: 0;
-  width: 200vw;
+  width: 240vw;
   aspect-ratio: 1;
   transform: translateX(-50%);
   border-radius: 50%;
@@ -658,6 +658,20 @@ const handleLearnMore = () => {
     0 -1px 0 0 color-mix(in srgb, var(--accent) 34%, transparent),
     0 -20px 64px -22px color-mix(in srgb, var(--accent) 26%, transparent);
   pointer-events: none;
+}
+
+/* 超宽屏单独开档：21:9 与 32:9 各加一档宽度，曲率随视口长宽比一起放大，
+ * 否则弧会在到达左右底角之前就沉到画面外（不变形，但「宽度感」少一截）。 */
+@media (min-aspect-ratio: 21/9) {
+  .hero-horizon {
+    width: 300vw;
+  }
+}
+
+@media (min-aspect-ratio: 32/9) {
+  .hero-horizon {
+    width: 420vw;
+  }
 }
 
 /* 浅色主题单独加深一档：同一条线压在纸白上，视觉重量只有深色的一半。
