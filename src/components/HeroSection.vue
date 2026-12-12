@@ -144,24 +144,24 @@
           <li class="hero-member">
             <AppIcon name="crown" class="hero-member-icon" />
             <span>
-              {{ heroStore.memberLevelName || '会员' }}
+              {{ heroStore.memberLevelName || translate('hero.members.levelFallback', '会员') }}
               <template v-if="benefits.member_days_left !== undefined">
-                · 剩余 {{ benefits.member_days_left }} 天
+                · {{ translate('hero.members.daysLeft', '剩余 {n} 天', { n: benefits.member_days_left }) }}
               </template>
             </span>
           </li>
           <li v-if="benefits.points !== undefined" class="hero-member">
             <AppIcon name="zap" class="hero-member-icon" />
-            <span>{{ benefits.points }} 积分</span>
+            <span>{{ translate('hero.members.points', '{n} 积分', { n: benefits.points }) }}</span>
           </li>
           <li v-if="benefits.coupons !== undefined" class="hero-member">
             <AppIcon name="ticket" class="hero-member-icon" />
-            <span>{{ benefits.coupons }} 张券</span>
+            <span>{{ translate('hero.members.coupons', '{n} 张券', { n: benefits.coupons }) }}</span>
           </li>
           <li v-if="benefits.checkin_available" class="hero-member hero-member--link">
             <AppIcon name="check-circle" class="hero-member-icon" />
             <router-link class="hero-member-link" to="/user/checkin">
-              签到 +{{ benefits.checkin_points }}
+              {{ translate('hero.members.checkin', '签到 +{n}', { n: benefits.checkin_points }) }}
             </router-link>
           </li>
         </ul>
@@ -188,6 +188,7 @@ import { domUtils } from '@/utils/index.js'
 import { HERO } from '@/constants/index.js'
 import { useHeroStore } from '@/stores/hero.js'
 import { useShopStore } from '@/stores/shop.js'
+import { useUserStore } from '@/stores/user.js'
 
 const emit = defineEmits(['shop-click', 'learn-more-click'])
 
@@ -265,6 +266,11 @@ const skyMeteors = Array.from({ length: 4 }, (_, index) => {
 
 const heroStore = useHeroStore()
 const shopStore = useShopStore()
+const userStore = useUserStore()
+
+/* 问候语里的名字：游客账号的 nickname 为空，正好走「欢迎您」那一支 */
+const userName = computed(() => (userStore.isLoggedIn ? (userStore.nickname || '') : ''))
+const clipName = (name) => (name.length > 14 ? `${name.slice(0, 14)}…` : name)
 
 const benefits = computed(() => heroStore.benefits || {})
 
@@ -284,7 +290,16 @@ let typeTimer = null
 const fragmentOf = (part, params) => {
   switch (part) {
     case 'period':
-      return translate(`hero.line.period.${params.period}`, '')
+      /* 问候语带名字：登录用户「晚上好，Alps」，游客「晚上好，欢迎您」。
+       * 名字过长会把这行撑到两行，按 14 字截断——首屏一行是版式底线。 */
+      return userName.value
+        ? translate('hero.line.greeting', '{greeting}，{name}', {
+          greeting: translate(`hero.line.period.${params.period}`, ''),
+          name: clipName(userName.value),
+        })
+        : translate('hero.line.greetingGuest', '{greeting}，欢迎您', {
+          greeting: translate(`hero.line.period.${params.period}`, ''),
+        })
     case 'season':
       return translate(`hero.line.season.${params.season}`, '')
     case 'categories':
@@ -306,13 +321,15 @@ const fragmentOf = (part, params) => {
   }
 }
 
-/* 拼一句：第一段之后接「，」，其余用「 · 」，空片段直接跳过 */
+/* 拼一句：问候语里已经带了逗号，所以后面一律用「 · 」；没有问候语时第一段后接「，」 */
 const composeLine = ({ parts = [], params = {} }) => {
   const fragments = parts.map((part) => fragmentOf(part, params)).filter(Boolean)
   if (!fragments.length) return ''
   return fragments.reduce((acc, fragment, index) => {
     if (!index) return fragment
-    const joiner = index === 1 ? translate('hero.line.gap', '，') : translate('hero.line.sep', ' · ')
+    const joiner = index === 1 && parts[0] !== 'period'
+      ? translate('hero.line.gap', '，')
+      : translate('hero.line.sep', ' · ')
     return acc + joiner + fragment
   }, '')
 }

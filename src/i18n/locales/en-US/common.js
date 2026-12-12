@@ -25,6 +25,8 @@ export default {
     line: {
       gap: ', ',
       sep: ' · ',
+      greeting: '{greeting}, {name}',
+      greetingGuest: '{greeting}, welcome',
       period: {
         dawn: 'Late night',
         morning: 'Good morning',
@@ -46,6 +48,13 @@ export default {
       member: 'Member',
       points: '{n} points',
       hello: 'Welcome to Starry Sky Trading — take your time',
+    },
+    members: {
+      levelFallback: 'Member',
+      daysLeft: '{n} days left',
+      points: '{n} points',
+      coupons: '{n} coupons',
+      checkin: 'Check in +{n}',
     },
     primaryCta: 'Shop Now',
     secondaryCta: 'Learn More',

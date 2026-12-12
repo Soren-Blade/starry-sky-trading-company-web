@@ -1061,6 +1061,8 @@ export default {
     line: {
       gap: '，',
       sep: ' · ',
+      greeting: '{greeting}，{name}',
+      greetingGuest: '{greeting}，欢迎您',
       period: {
         dawn: '夜深了',
         morning: '早上好',
@@ -1082,6 +1084,13 @@ export default {
       member: '会员',
       points: '{n} 积分',
       hello: '欢迎来星辰商行，慢慢看',
+    },
+    members: {
+      levelFallback: '会员',
+      daysLeft: '剩余 {n} 天',
+      points: '{n} 积分',
+      coupons: '{n} 张券',
+      checkin: '签到 +{n}',
     },
   },
 }
