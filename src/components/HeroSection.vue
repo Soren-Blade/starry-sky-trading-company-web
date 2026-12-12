@@ -633,17 +633,19 @@ const handleLearnMore = () => {
 
 /* ── 地平线：底部一道极淡的行星弧，给星野一个「摄影位置」 ────────── */
 
-/* 桌面（≥768）用宽椭圆：宽吃视口宽、高吃 78vh、再用 bottom 负偏移把球心压到屏外，
- * 只留顶部 22% 作地平线——这是 4.36–4.56 一直在用的那一版。
- * 手机（≤767，见文末媒体查询）换成 150vw 的正圆：窄屏上椭圆的椭圆率会变得很明显，
- * 正圆只跟宽度走，换设备不变形。两套都在内容之后（z-index 0）、都不吃事件。 */
+/* 桌面（≥768）：112vw 的正圆，只露顶部 22%（`top: 78%`）。
+ * 4.58 用「150% 宽 + 78vh 高」的宽椭圆，1440 下长宽比 3.08——
+ * 数学上是椭圆，视觉上已经是一条几乎笔直的线，用户会读成「不圆了」。
+ * 曲率只看半径：1440 宽下这条弧从中心到屏幕边缘下沉约 164px（宽椭圆只有 100px），
+ * 才看得出「一颗行星的边缘」。手机（≤767）另给一档 150vw / 21vw，见文末。 */
 .hero-horizon {
   position: absolute;
-  right: -25%;
-  bottom: -58vh;
-  left: -25%;
+  top: 78%;
+  left: 50%;
   z-index: 0;
-  height: 78vh;
+  width: 112vw;
+  aspect-ratio: 1;
+  transform: translateX(-50%);
   border-radius: 50%;
   background: radial-gradient(
     62% 5% at 50% 0%,
@@ -1168,17 +1170,11 @@ const handleLearnMore = () => {
     border-left: var(--stroke-width) solid var(--hero-rule);
   }
 
-  /* 手机换成 150vw 的正圆，只露顶部 14%（=21vw）：窄屏上椭圆的椭圆率太明显，
-     正圆的曲率只由宽度决定，换机型不变形。这里把桌面那套 bottom/height 全部复位。 */
+  /* 手机换成更宽的 150vw 正圆，只露顶部 14%（=21vw）：窄屏要的是更平缓的弧，
+     半径越大、同样屏幕宽度下沉越少。曲率同样只由宽度决定，换机型不变形。 */
   .hero-horizon {
     top: calc(100% - 21vw);
-    right: auto;
-    bottom: auto;
-    left: 50%;
     width: 150vw;
-    height: auto;
-    aspect-ratio: 1;
-    transform: translateX(-50%);
   }
 }
 
