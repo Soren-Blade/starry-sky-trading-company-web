@@ -1057,4 +1057,31 @@ export default {
       toolFallback: '所选工具',
     },
   },
+  hero: {
+    line: {
+      gap: '，',
+      sep: ' · ',
+      period: {
+        dawn: '夜深了',
+        morning: '早上好',
+        noon: '中午好',
+        afternoon: '下午好',
+        evening: '晚上好',
+        night: '夜深了',
+      },
+      season: {
+        spring: '春天上新',
+        summer: '夏天上新',
+        autumn: '秋天上新',
+        winter: '冬天上新',
+      },
+      categories: '{n} 个品类',
+      shelf: '{n} 件在架',
+      hoursOpen: '营业到 {h}',
+      hoursClosed: '{h} 开门',
+      member: '会员',
+      points: '{n} 积分',
+      hello: '欢迎来星辰商行，慢慢看',
+    },
+  },
 }

@@ -21,6 +21,32 @@ export default {
     title: 'Explore the Beauty of Stars',
     subtitle:
       'From devices to homeware, from apparel to tools — pick everyday things worth keeping.',
+    /* 首屏那一行由服务端给「片段」、这里给措辞；顺序与拼接见 HeroSection 的 composeLine */
+    line: {
+      gap: ', ',
+      sep: ' · ',
+      period: {
+        dawn: 'Late night',
+        morning: 'Good morning',
+        noon: 'Good afternoon',
+        afternoon: 'Good afternoon',
+        evening: 'Good evening',
+        night: 'Late night',
+      },
+      season: {
+        spring: 'Spring arrivals',
+        summer: 'Summer picks',
+        autumn: 'Autumn arrivals',
+        winter: 'Winter arrivals',
+      },
+      categories: '{n} categories',
+      shelf: '{n} in stock',
+      hoursOpen: 'open until {h}',
+      hoursClosed: 'opens {h}',
+      member: 'Member',
+      points: '{n} points',
+      hello: 'Welcome to Starry Sky Trading — take your time',
+    },
     primaryCta: 'Shop Now',
     secondaryCta: 'Learn More',
     stamp: 'SINCE 2026 · Daily 9:00 – 22:00',

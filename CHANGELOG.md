@@ -9,6 +9,27 @@
 
 ---
 
+## [4.54.0] - 2026-12-11
+
+### 新增
+
+- 首屏那一行改成**多段事实**：接口返回 `parts`（`period` / `season` / `categories` / `shelf` / `hours` / `member` / `points`）与 `params`，前端按当前语言拼成
+  `晚上好，4 个品类 · 11 件在架 · 营业到 22:00`（英文 `Good evening, 4 categories · 11 in stock · open until 22:00`），一行能占满版心。
+- `hero.line.*` 词条（`src/i18n/locales/zh-CN.js` 与 `src/i18n/locales/en-US/common.js` 各一套）：片段措辞、连接词（`，` / ` · `）、时段与季节文案、营业口径。
+- `HeroSection.vue` 的 `composeLine()` / `lineText` / `watch(lineText)`：文案或**语言**变化时重新拼并重新打字，切英文不会夹一行中文。
+
+### 变更
+
+- `GET /toolApi/public/hero/persona` 契约改写（§4.40）：不再返回成品句子，也不接受 `weather`；候选从「单维度一句」改成「多维度片段组合」（6 条候选，最多 6 条、`parts` 组合去重）。
+- **天气维度整段下线**：`WEATHERS`、两条天气候选、`weather` 参数与 `context.weather` 全部删除。
+- 打字机节奏从 65ms 调到 **45ms/字**（句子变长了，65ms 会拖到 2 秒以上）。
+- 会员速览的 `getHeroPersona()` 保持原样（那是 `/heroApi/getHeroPersona` 的会员数据，与首屏文案接口不是一回事）。
+
+### 测试
+
+- server 新增 `test/heroPersona.test.js` 重写为 7 例（片段与标签、天气已移除、会员/积分门禁、缺数字整条丢弃、营业口径、问候兜底、≤6 且 id 与片段组合唯一）；**1002 tests 通过**。
+- web 无新增断言；`npm run lint` 干净、**1318 tests 通过**、`npm run build` ✓。
+
 ## [4.53.0] - 2026-12-11
 
 ### 新增

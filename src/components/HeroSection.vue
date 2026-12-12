@@ -180,10 +180,10 @@
  * 保留的行为：`shop-click` / `learn-more-click` 事件、会员速览的 `hasBenefits`
  * 契约判断（`!== undefined`）、`--i` 入场序号、星野滚动视差。
  */
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import api from '@/api/index.js'
 import AppIcon from '@/components/AppIcon.vue'
+import { formatNumber, translate } from '@/i18n/index.js'
 import { domUtils } from '@/utils/index.js'
 import { HERO } from '@/constants/index.js'
 import { useHeroStore } from '@/stores/hero.js'
@@ -268,26 +268,56 @@ const shopStore = useShopStore()
 
 const benefits = computed(() => heroStore.benefits || {})
 
-/* ── 首屏那一句「此刻」 ─────────────────────────────────────
- * 4.52 是「品牌句 + 数据行」两行，第二行与会员胶囊重复，已按用户要求撤掉。
- * 现在只有一行：由 `/toolApi/public/hero/persona` 按时段 / 季节 / 天气 / 身份给出候选，
- * 前端**每次加载随机挑一条**，再用打字机把字敲出来 —— 所以刷新会看到不同的话。
- * 取不到接口时用本地兜底句，首屏不会出现空白行。
+/* ── 首屏那一行「此刻」 ─────────────────────────────────────
+ * 4.53 只有一句短文案，居中之后两侧空得厉害；4.54 改成「多段事实」：
+ * 服务端只给片段（period / season / categories / shelf / hours / member / points），
+ * 前端按**当前语言**把它拼成一句：`晚上好，4 个品类 · 11 件在架 · 营业到 22:00`。
+ * 拼装在客户端，所以切换语言时这一行会立即重拼（并重新打字），不用重新请求。
+ * 天气维度在 4.54 移除：没有可靠天气源，留着只会永远是空位。
  */
-const heroLine = ref('')
 const typedLine = ref('')
 const typing = ref(false)
+const heroLine = ref({ parts: [], params: {} })
 let typeTimer = null
 
-/* 本地兜底：接口没回来 / 失败时先顶上，保证首帧有字 */
-const fallbackLine = computed(() => {
-  const hour = new Date().getHours()
-  const greeting = hour < 5 ? '夜深了' : hour < 11 ? '早上好' : hour < 13 ? '中午好' : hour < 18 ? '下午好' : '晚上好'
-  const shelf = shopStore.shopInfo?.length || 0
-  const categories = shopStore.shopClass?.length || 0
-  const tail = shelf ? `${shelf} 件好物在这儿` : categories ? `${categories} 个品类慢慢逛` : '慢慢看，不着急'
-  return `${greeting}，${tail}`
-})
+/* 片段 → 词条。服务端只说「讲哪几件事」，措辞与语言都在词条表里 */
+const fragmentOf = (part, params) => {
+  switch (part) {
+    case 'period':
+      return translate(`hero.line.period.${params.period}`, '')
+    case 'season':
+      return translate(`hero.line.season.${params.season}`, '')
+    case 'categories':
+      return translate('hero.line.categories', '{n} 个品类', { n: formatNumber(params.categories) })
+    case 'shelf':
+      return translate('hero.line.shelf', '{n} 件在架', { n: formatNumber(params.shelf) })
+    case 'hours':
+      return params.open
+        ? translate('hero.line.hoursOpen', '营业到 {h}', { h: params.closeHour })
+        : translate('hero.line.hoursClosed', '{h} 开门', { h: params.openHour })
+    case 'member':
+      return translate('hero.line.member', '会员')
+    case 'points':
+      return translate('hero.line.points', '{n} 积分', { n: formatNumber(params.points) })
+    case 'hello':
+      return translate('hero.line.hello', '欢迎来星辰商行，慢慢看')
+    default:
+      return ''
+  }
+}
+
+/* 拼一句：第一段之后接「，」，其余用「 · 」，空片段直接跳过 */
+const composeLine = ({ parts = [], params = {} }) => {
+  const fragments = parts.map((part) => fragmentOf(part, params)).filter(Boolean)
+  if (!fragments.length) return ''
+  return fragments.reduce((acc, fragment, index) => {
+    if (!index) return fragment
+    const joiner = index === 1 ? translate('hero.line.gap', '，') : translate('hero.line.sep', ' · ')
+    return acc + joiner + fragment
+  }, '')
+}
+
+const lineText = computed(() => composeLine(heroLine.value))
 
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia
@@ -307,46 +337,75 @@ const typeOut = (text) => {
     index += 1
     typedLine.value = text.slice(0, index)
     if (index < text.length) {
-      typeTimer = setTimeout(step, 32)
+      typeTimer = setTimeout(step, 45)
     } else {
       typing.value = false
       typeTimer = setTimeout(() => { typeTimer = null }, 0)
     }
   }
-  typeTimer = setTimeout(step, 260)
+  typeTimer = setTimeout(step, 200)
 }
 
+/* 文案或语言变了就重新敲一遍：切英文时这一行不能还停在中文 */
+watch(lineText, (value) => {
+  if (value) typeOut(value)
+})
+
+/* 本地兜底：接口没回来 / 失败时先顶上，保证首帧有字（同样走词条，切语言会跟着变） */
+const fallbackLine = computed(() => {
+  const hour = new Date().getHours()
+  const period = hour < 5 ? 'night' : hour < 11 ? 'morning' : hour < 13 ? 'noon' : hour < 18 ? 'afternoon' : 'evening'
+  const shelf = shopStore.shopInfo?.length || 0
+  const categories = shopStore.shopClass?.length || 0
+  const parts = ['period']
+  if (shelf) parts.push('shelf')
+  if (categories) parts.push('categories')
+  return composeLine({
+    parts,
+    params: {
+      period,
+      shelf,
+      categories,
+      open: hour >= 9 && hour < 22,
+      openHour: '09:00',
+      closeHour: '22:00',
+    },
+  })
+})
+
 const fetchHeroLines = async () => {
-  const params = {
+  const query = {
     categories: shopStore.shopClass?.length || 0,
     shelf: shopStore.shopInfo?.length || 0,
     member: heroStore.hasBenefits ? 1 : 0,
     points: benefits.value.points || 0,
   }
   try {
-    const result = await api.getHeroLine(params)
-    return result?.data?.lines || []
+    const result = await api.getHeroLine(query)
+    const data = result?.data || {}
+    return { lines: data.lines || [], params: data.params || {} }
   } catch {
     /* 失败就用兜底句，不弹提示：首屏不该为一句文案打扰用户 */
-    return []
+    return { lines: [], params: {} }
   }
 }
 
 /* 只有一条欢迎语（说明商品数据还没到）就算「弱结果」，等商品就绪再取一次；
  * 但**只打字一次**：弱结果先静态显示，最终那句才走打字机，避免 1 秒内敲两遍。 */
 const startHeroLine = async () => {
-  let lines = await fetchHeroLines()
-  const weak = lines.length < 2 || lines.every((line) => line.id === 'hello')
+  let data = await fetchHeroLines()
+  const weak = !data.lines.length || data.lines.every((line) => line.id === 'hello')
   if (weak && !(shopStore.shopClass?.length && shopStore.shopInfo?.length)) {
     await shopStore.init?.().catch(() => {})
     const retry = await fetchHeroLines()
-    if (retry.length) lines = retry
+    if (retry.lines.length) data = retry
   }
-  if (!lines.length) return
-  const pick = lines[Math.floor(Math.random() * lines.length)]
-  heroLine.value = pick.text
-  typeOut(pick.text)
+  const pick = data.lines.length
+    ? data.lines[Math.floor(Math.random() * data.lines.length)]
+    : { parts: ['hello'], params: {} }
+  heroLine.value = { parts: pick.parts || [], params: { ...data.params, ...(pick.params || {}) } }
 }
+
 /* 只给「星辰」两个字上强调色：按字面拆，不按词拆 —— 英文标题没有这两个字，整句照旧 */
 const titleParts = computed(() => {
   const title = HERO.title || ''
