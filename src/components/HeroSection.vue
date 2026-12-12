@@ -633,18 +633,17 @@ const handleLearnMore = () => {
 
 /* ── 地平线：底部一道极淡的行星弧，给星野一个「摄影位置」 ────────── */
 
-/* 尺寸只用宽度推：150vw 的正圆，只把顶部 10%（=15vw）露出来。
- * 之前用「150% 宽 + 78vh 高 + bottom 偏移」，弧高吃视口高度、宽度吃视口宽度，
- * 同一个弧在不同比例下被拉成不同曲率（手机上明显被压扁）；改成 aspect-ratio: 1 之后，
- * 弧的曲率只跟宽度走，比例恒定，换设备也不变形。 */
+/* 桌面（≥768）用宽椭圆：宽吃视口宽、高吃 78vh、再用 bottom 负偏移把球心压到屏外，
+ * 只留顶部 22% 作地平线——这是 4.36–4.56 一直在用的那一版。
+ * 手机（≤767，见文末媒体查询）换成 150vw 的正圆：窄屏上椭圆的椭圆率会变得很明显，
+ * 正圆只跟宽度走，换设备不变形。两套都在内容之后（z-index 0）、都不吃事件。 */
 .hero-horizon {
   position: absolute;
-  top: calc(100% - 15vw);
-  left: 50%;
+  right: -25%;
+  bottom: -58vh;
+  left: -25%;
   z-index: 0;
-  width: 150vw;
-  aspect-ratio: 1;
-  transform: translateX(-50%);
+  height: 78vh;
   border-radius: 50%;
   background: radial-gradient(
     62% 5% at 50% 0%,
@@ -655,6 +654,20 @@ const handleLearnMore = () => {
     0 -1px 0 0 color-mix(in srgb, var(--accent) 34%, transparent),
     0 -20px 64px -22px color-mix(in srgb, var(--accent) 26%, transparent);
   pointer-events: none;
+}
+
+/* 浅色主题单独加深一档：同一条线压在纸白上，视觉重量只有深色的一半。
+ * 只动这条线自身，不改深色，也不动形状。
+ * 注意 Vue scoped CSS：整条选择器要包进 :global(...)，写 `:global(...) .x` 会把 .x 丢掉。 */
+:global([data-theme='light'] .hero-horizon) {
+  background: radial-gradient(
+    62% 5% at 50% 0%,
+    color-mix(in srgb, var(--accent) 10%, transparent),
+    transparent 72%
+  );
+  box-shadow:
+    0 -1px 0 0 color-mix(in srgb, var(--accent) 52%, transparent),
+    0 -22px 72px -20px color-mix(in srgb, var(--accent) 34%, transparent);
 }
 
 /* ── 压暗层：文字居中，只在版面中心压一层底色，四周留给星野 ───────── */
@@ -1104,24 +1117,24 @@ const handleLearnMore = () => {
     text-wrap: balance;
   }
 
-  /* 两个按钮并排、各占一半：353px 宽的一行里，两枚 44px 高、13px 字的按钮放得下，
-     竖排反而多占一行、把首屏拉长。次按钮保留描边，读作「第二个按钮」而不是文字链。 */
+  /* 两个按钮并排、按内容收宽（不铺满）：353px 的一行里放得下，竖排反而多占一行、把首屏拉长。
+     次按钮保留描边，读作「第二个按钮」而不是文字链。 */
   .hero-actions {
     width: 100%;
     flex-direction: row;
     flex-wrap: nowrap;
-    align-items: stretch;
+    align-items: center;
+    justify-content: center;
     gap: var(--ec-space-2);
   }
 
   .hero-actions > .u-btn-primary,
   .hero-actions > .u-btn-secondary {
-    flex: 1 1 0;
-    min-width: 0;
-    /* 44px 是移动端命中区下限：并排之后不能为了瘦身把高度也压掉 */
+    flex: 0 0 auto;
+    /* 44px 是移动端命中区下限 */
     min-height: calc(var(--space-unit) * 5.5);
     justify-content: center;
-    padding-inline: var(--ec-space-2);
+    padding-inline: var(--ec-space-4);
     font-size: var(--ec-caption-size);
     white-space: nowrap;
   }
@@ -1155,10 +1168,17 @@ const handleLearnMore = () => {
     border-left: var(--stroke-width) solid var(--hero-rule);
   }
 
-  /* 手机首屏更矮，弧多露一点（14% = 21vw）才不至于像一条直线；
-     比例同样只由宽度决定，换机型不变形。 */
+  /* 手机换成 150vw 的正圆，只露顶部 14%（=21vw）：窄屏上椭圆的椭圆率太明显，
+     正圆的曲率只由宽度决定，换机型不变形。这里把桌面那套 bottom/height 全部复位。 */
   .hero-horizon {
     top: calc(100% - 21vw);
+    right: auto;
+    bottom: auto;
+    left: 50%;
+    width: 150vw;
+    height: auto;
+    aspect-ratio: 1;
+    transform: translateX(-50%);
   }
 }
 
