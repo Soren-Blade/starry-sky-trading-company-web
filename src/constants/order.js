@@ -57,12 +57,15 @@ export function orderStatusDesc(value) {
   return translate(`orderStatus.descriptions.${value}`, ORDER_STATUS_DESC[value] || '')
 }
 
-/** 只有这两种状态允许用户「确认完成」（已付款或线下结算的待处理单） */
-export function canConfirmComplete(status, payEnabled) {
+/**
+ * 只有「已付款」允许用户确认完成。
+ *
+ * 待付款一律不能完成——支付通道是否配置不是用户能否跳过付款的理由：
+ * 通道读不到时，正确的动作是修配置/换入口，不是把商品直接送出去。
+ */
+export function canConfirmComplete(status) {
   if (status === 'completed') return false
-  if (status === 'paid') return true
-  // 未接入支付时保留老的线下结算流程
-  return status === 'pending' && !payEnabled
+  return status === 'paid'
 }
 
 /** 只有这两种状态允许取消（已支付的单必须走退款，不能靠取消「退回」） */

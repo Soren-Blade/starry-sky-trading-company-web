@@ -148,7 +148,11 @@ export default {
     checkoutFee: 'Payment fee ({percent}%)',
     checkoutDue: 'Total due',
     checkoutFeeNote:
-      'The payment channel adds a {percent}% fee, already included in the total; the cashier shows the same amount.',
+      'The payment channel charges a {percent}% fee. This order: {fee}, already included in the total; the cashier shows the same amount.',
+    checkoutFeeZero:
+      'The order amount is small, so the fee rounds to ¥0.00; the channel still charges {percent}%.',
+    checkoutTotalFormula: 'Item amount {base} + fee {fee}',
+    checkoutTotalFormulaDiscount: 'After discount {payable} + fee {fee}',
     checkoutPayCta: 'Create order and pay',
     checkoutOfflineNote:
       'Online payment is not enabled. After creating the order, follow the order page to settle with support.',

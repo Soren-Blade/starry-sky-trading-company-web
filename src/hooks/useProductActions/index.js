@@ -106,7 +106,7 @@ export function useProductActions() {
    * 立即下单（单件商品直接生成订单）
    * @param {object} product
    * @param {number} [quantity]
-   * @param {{contact?: string, remark?: string, query?: Record<string, string>}} [extra]
+   * @param {{contact?: string, remark?: string, coupon_code?: string, use_points?: number, query?: Record<string, string>}} [extra]
    */
   const buyNowNow = async (product, quantity = 1, extra = {}) => {
     const id = Number(product?.id)
@@ -117,11 +117,17 @@ export function useProductActions() {
     }
 
     try {
-      const result = await api.createOrder({
+      const payload = {
         items: [{ product_id: id, quantity }],
         contact: extra.contact,
         remark: extra.remark,
-      })
+      }
+      // 确认页用服务端 previewUse 算出的券/积分，必须原样带进 createOrder，
+      // 否则「页面显示抵扣了、下单却没抵扣」——两个接口只有同参才同价。
+      if (extra.coupon_code) payload.coupon_code = extra.coupon_code
+      if (Number(extra.use_points) > 0) payload.use_points = Number(extra.use_points)
+
+      const result = await api.createOrder(payload)
 
       if (!result?.success) {
         notify.error(result?.message || '下单失败')

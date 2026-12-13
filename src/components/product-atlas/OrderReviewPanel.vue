@@ -10,21 +10,6 @@
         aria-describedby="atlas-review-desc"
       >
         <div class="atlas-review__grid">
-          <aside class="atlas-review__context" aria-hidden="true">
-            <div class="atlas-review__stage">
-              <img v-if="image" class="atlas-review__image" :src="image" :alt="product.title" />
-              <span v-else class="atlas-review__placeholder">{{ copy.checkoutItem }}</span>
-            </div>
-            <p class="atlas-review__plate">{{ copy.checkoutEyebrow }}</p>
-            <p class="atlas-review__product">{{ product.title || copy.untitled }}</p>
-            <p class="atlas-review__unit">
-              <span>{{ formatPrice(unitPrice) }}</span>
-              <span class="atlas-review__times">× {{ quantity }}</span>
-            </p>
-            <p class="atlas-review__due-label">{{ copy.checkoutDue }}</p>
-            <p class="atlas-review__due">{{ formatPrice(due) }}</p>
-          </aside>
-
           <div class="atlas-review__panel">
             <header class="atlas-review__head">
               <div>
@@ -44,6 +29,23 @@
             </header>
 
             <p id="atlas-review-desc" class="atlas-review__desc">{{ copy.checkoutDesc }}</p>
+
+            <!-- 确认单只保留一条「商品条目」：缩略图 + 名称 + 数量/单价/编号 + 行小计。
+                 原来整块图版占掉一半弹窗，金额区被挤成滚动条，这里不再重复展示大图。 -->
+            <div class="atlas-review__item">
+              <div class="atlas-review__thumb">
+                <img v-if="image" :src="image" :alt="product.title" />
+                <AppIcon v-else name="image" />
+              </div>
+              <div class="atlas-review__item-copy">
+                <p class="atlas-review__item-title">{{ product.title || copy.untitled }}</p>
+                <p class="atlas-review__item-meta">
+                  {{ copy.checkoutQty }} × {{ quantity }} · {{ formatPrice(unitPrice) }}
+                  <template v-if="archiveNo"> · {{ copy.specCode }} {{ archiveNo }}</template>
+                </p>
+              </div>
+              <p class="atlas-review__item-total">{{ formatPrice(base) }}</p>
+            </div>
 
             <form class="atlas-review__form" @submit.prevent="submit">
               <div class="atlas-review__fields">
@@ -73,23 +75,123 @@
                 </label>
               </div>
 
-              <dl class="atlas-review__sum">
+              <section class="atlas-review__discounts" aria-labelledby="atlas-review-discount-title">
+                <div class="atlas-review__discounts-head">
+                  <h3 id="atlas-review-discount-title" class="atlas-review__discounts-title">
+                    {{ copy.checkoutDiscounts }}
+                  </h3>
+                  <span v-if="quoting" class="atlas-review__quoting" role="status">
+                    {{ copy.checkoutQuoteLoading }}
+                  </span>
+                </div>
+
+                <label class="atlas-review__field">
+                  <span class="atlas-review__label">{{ copy.checkoutCoupon }}</span>
+                  <select
+                    v-model="couponCode"
+                    class="atlas-review__input"
+                    :disabled="submitting || quoting || coupons.length === 0"
+                    @change="refreshQuote"
+                  >
+                    <option value="">{{ copy.checkoutCouponNone }}</option>
+                    <option
+                      v-for="coupon in coupons"
+                      :key="coupon.id"
+                      :value="coupon.id"
+                      :disabled="coupon.selectable !== true"
+                    >
+                      {{ couponLabel(coupon) }}
+                    </option>
+                  </select>
+                  <span v-if="coupons.length === 0" class="atlas-review__hint">
+                    {{ copy.checkoutCouponEmpty }}
+                  </span>
+                </label>
+
+                <div class="atlas-review__field">
+                  <span class="atlas-review__label">{{ copy.checkoutPoints }}</span>
+                  <div class="atlas-review__points">
+                    <input
+                      v-model="pointsInput"
+                      class="atlas-review__input"
+                      type="number"
+                      inputmode="numeric"
+                      min="0"
+                      step="100"
+                      :disabled="submitting || quoting || maxPoints <= 0"
+                      @change="refreshQuote"
+                    />
+                    <button
+                      type="button"
+                      class="atlas-review__mini"
+                      :disabled="submitting || quoting || maxPoints <= 0"
+                      @click="useAllPoints"
+                    >
+                      {{ copy.checkoutUseAllPoints }}
+                    </button>
+                  </div>
+                  <span class="atlas-review__hint">
+                    {{ pointsHint }}
+                  </span>
+                </div>
+
+                <p v-if="quoteError" class="atlas-review__quote-error" role="alert">
+                  {{ quoteError }}
+                  <button type="button" class="atlas-review__retry" @click="refreshQuote">
+                    {{ copy.checkoutQuoteLoading }}
+                  </button>
+                </p>
+              </section>
+
+              <dl class="atlas-review__sum" aria-live="polite">
                 <div class="atlas-review__sum-row">
                   <dt>{{ copy.checkoutBase }}</dt>
-                  <dd>{{ formatPrice(base) }}</dd>
+                  <dd>{{ formatPrice(originalAmount) }}</dd>
                 </div>
-                <div v-if="feeRate > 0" class="atlas-review__sum-row atlas-review__sum-row--fee">
+                <div
+                  class="atlas-review__sum-row atlas-review__sum-row--discount"
+                  :class="{ 'is-empty': memberDiscount <= 0 }"
+                >
+                  <dt>{{ copy.checkoutMemberDiscount }}</dt>
+                  <dd>- {{ formatPrice(memberDiscount) }}</dd>
+                </div>
+                <div
+                  class="atlas-review__sum-row atlas-review__sum-row--discount"
+                  :class="{ 'is-empty': couponDiscount <= 0 }"
+                >
+                  <dt>{{ copy.checkoutCouponDiscount }}</dt>
+                  <dd>- {{ formatPrice(couponDiscount) }}</dd>
+                </div>
+                <div
+                  class="atlas-review__sum-row atlas-review__sum-row--discount"
+                  :class="{ 'is-empty': pointsDiscount <= 0 }"
+                >
+                  <dt>{{ copy.checkoutPointsDiscount }}（{{ pointsUsed }} 积分）</dt>
+                  <dd>- {{ formatPrice(pointsDiscount) }}</dd>
+                </div>
+                <div v-if="discountTotal > 0" class="atlas-review__sum-row atlas-review__sum-row--discount-total">
+                  <dt>{{ copy.checkoutDiscountTotal }}</dt>
+                  <dd>- {{ formatPrice(discountTotal) }}</dd>
+                </div>
+                <div class="atlas-review__sum-row atlas-review__sum-row--subtotal">
+                  <dt>{{ copy.checkoutPayable }}</dt>
+                  <dd>{{ formatPrice(payableYuan) }}</dd>
+                </div>
+                <div class="atlas-review__sum-row atlas-review__sum-row--fee">
                   <dt>{{ copy.checkoutFee.replace('{percent}', String(percent)) }}</dt>
                   <dd>+ {{ formatPrice(feeYuan) }}</dd>
                 </div>
                 <div class="atlas-review__sum-row atlas-review__sum-row--total">
-                  <dt>{{ copy.checkoutDue }}</dt>
+                  <dt>
+                    {{ copy.checkoutDue }}
+                    <span class="atlas-review__total-note">{{ totalFormula }}</span>
+                  </dt>
                   <dd>{{ formatPrice(due) }}</dd>
                 </div>
               </dl>
 
-              <p v-if="feeRate > 0" class="atlas-review__fee-note">
-                {{ copy.checkoutFeeNote.replace('{percent}', String(percent)) }}
+              <p class="atlas-review__fee-note">
+                {{ feeNote }}
               </p>
 
               <p v-if="error" class="atlas-review__error" role="alert">{{ error }}</p>
@@ -107,7 +209,7 @@
                 <button
                   type="submit"
                   class="atlas-review__btn atlas-review__btn--primary"
-                  :disabled="submitting"
+                  :disabled="submitting || quoting || Boolean(quoteError)"
                 >
                   {{ submitting ? copy.submitting : payEnabled ? copy.checkoutPayCta : copy.submitOrder }}
                 </button>
@@ -131,10 +233,13 @@
  * 手续费必须在这里出现：用户在点「支付」之前就要知道 9% 通道费，
  * 而不是到了收银台才发现金额变高。金额一律用整数分算。
  */
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import { formatUtils } from '@/utils/index.js'
 import { calcFeeBreakdown, feePercent } from '@/utils/payFee.js'
+import { couponOptionLabel } from '@/utils/checkout.js'
+import { getAvailable, previewUse } from '@/api/ask/coupon.js'
+import { archiveNo as productArchiveNo, fillCopy } from '@/utils/productAtlas.js'
 import { useModalA11y } from '@/hooks/useModalA11y'
 import { PRODUCT_ATLAS } from '@/constants/content.js'
 
@@ -154,8 +259,15 @@ const emit = defineEmits(['submit', 'cancel'])
 const copy = computed(() => PRODUCT_ATLAS)
 const contact = ref('')
 const remark = ref('')
+const coupons = ref([])
+const couponCode = ref('')
+const pointsInput = ref('0')
+const quote = ref(null)
+const quoting = ref(false)
+const quoteError = ref('')
 
 const image = computed(() => props.product?.image_url || props.product?.main_image_url || '')
+const archiveNo = computed(() => productArchiveNo(props.product))
 
 const unitPrice = computed(() => {
   const price = Number(props.product?.price)
@@ -164,16 +276,117 @@ const unitPrice = computed(() => {
 
 const base = computed(() => Math.round(unitPrice.value * props.quantity * 100) / 100)
 const baseFen = computed(() => Math.round(base.value * 100))
-const breakdown = computed(() => calcFeeBreakdown(baseFen.value, props.feeRate))
+
+/** 服务端试算返回的折后应付；没有试算结果时回退到商品原价。 */
+const originalAmount = computed(() => {
+  const value = Number(quote.value?.original_amount)
+  return Number.isFinite(value) && value > 0 ? value : base.value
+})
+const payableFen = computed(() => {
+  const value = Number(quote.value?.payable_amount)
+  return Number.isFinite(value) && value >= 0 ? Math.round(value * 100) : baseFen.value
+})
+const memberDiscount = computed(() => Number(quote.value?.member_discount) || 0)
+const couponDiscount = computed(() => Number(quote.value?.coupon_discount) || 0)
+const pointsDiscount = computed(() => Number(quote.value?.points_discount) || 0)
+const pointsUsed = computed(() => Number(quote.value?.points_used) || 0)
+const discountTotal = computed(() =>
+  Math.max(0, Math.round((originalAmount.value * 100 - payableFen.value) / 100) / 100),
+)
+
+/** 积分上限来自服务端 limits；balance 未知时由服务端在试算时收口。 */
+const maxPoints = computed(() => {
+  const cap = Number(quote.value?.limits?.max_points_discount)
+  if (!Number.isFinite(cap) || cap <= 0) return 0
+  return Math.floor((cap * 100) / 100) * 100
+})
+const pointsHint = computed(() =>
+  copy.value.checkoutPointsHint.replace('{max}', String(maxPoints.value)),
+)
+
+const breakdown = computed(() => calcFeeBreakdown(payableFen.value, props.feeRate))
 const percent = computed(() => feePercent(props.feeRate))
 const feeYuan = computed(() => breakdown.value.feeFen / 100)
 const due = computed(() => breakdown.value.totalFen / 100)
+const payableYuan = computed(() => payableFen.value / 100)
+
+/** 应付合计的算式：有优惠时用「折后」，没有优惠时直接「原价 + 手续费」。 */
+const totalFormula = computed(() => {
+  const fee = formatPrice(feeYuan.value)
+  if (discountTotal.value > 0) {
+    return fillCopy(copy.value.checkoutTotalFormulaDiscount, {
+      payable: formatPrice(payableYuan.value),
+      fee,
+    })
+  }
+  return fillCopy(copy.value.checkoutTotalFormula, { base: formatPrice(originalAmount.value), fee })
+})
+
+/** 0.01 元这类小额订单，9% 按分取整后确实是 0，必须解释，否则看起来像「没收费」。 */
+const feeNote = computed(() => {
+  const filled = fillCopy(copy.value.checkoutFeeNote, {
+    percent: String(percent.value),
+    fee: formatPrice(feeYuan.value),
+  })
+  if (feeYuan.value > 0) return filled
+  return `${filled} ${fillCopy(copy.value.checkoutFeeZero, { percent: String(percent.value) })}`
+})
 
 const formatPrice = (value) => formatUtils.formatPrice(value, props.currency)
+const couponLabel = (coupon) => couponOptionLabel(coupon)
 
 const { modalRef } = useModalA11y({
   close: () => requestClose(),
   initialFocus: '.atlas-review__input',
+})
+
+async function loadCoupons() {
+  try {
+    const { data } = await getAvailable({
+      amount: base.value,
+      productIds: String(props.product?.id || ''),
+    })
+    coupons.value = Array.isArray(data?.coupons) ? data.coupons : []
+  } catch {
+    // 优惠券是增强项：拿不到就按无券走，不阻断下单
+    coupons.value = []
+  }
+}
+
+/**
+ * 用服务端结算内核试算，和 createOrder 同源，保证「这里看到多少，下单就扣多少」。
+ * 券不可用/积分超限时服务端 400/409，这里展示 message 并阻止提交。
+ */
+async function refreshQuote() {
+  if (!props.product?.id) return
+  quoting.value = true
+  quoteError.value = ''
+  try {
+    const payload = { items: [{ product_id: Number(props.product.id), quantity: props.quantity }] }
+    if (couponCode.value !== '') payload.coupon_code = couponCode.value
+    const points = Math.max(0, Math.floor(Number(pointsInput.value) || 0))
+    if (points > 0) payload.use_points = points
+
+    const { data } = await previewUse(payload)
+    quote.value = data || null
+  } catch (error) {
+    const body = error?.response?.data || {}
+    quote.value = null
+    quoteError.value = body.message || error?.message || copy.value.checkoutQuoteFailed
+  } finally {
+    quoting.value = false
+  }
+}
+
+function useAllPoints() {
+  if (maxPoints.value <= 0) return
+  pointsInput.value = String(maxPoints.value)
+  refreshQuote()
+}
+
+onMounted(() => {
+  loadCoupons()
+  refreshQuote()
 })
 
 function requestClose() {
@@ -182,8 +395,13 @@ function requestClose() {
 }
 
 function submit() {
-  if (props.submitting) return
-  emit('submit', { contact: contact.value.trim(), remark: remark.value.trim() })
+  if (props.submitting || quoting.value || quoteError.value) return
+  emit('submit', {
+    contact: contact.value.trim(),
+    remark: remark.value.trim(),
+    coupon_code: couponCode.value || '',
+    use_points: Math.max(0, Math.floor(Number(pointsInput.value) || 0)),
+  })
 }
 </script>
 
@@ -200,8 +418,8 @@ function submit() {
 }
 
 .atlas-review {
-  width: min(880px, 100%);
-  max-height: min(92vh, 760px);
+  width: min(680px, 100%);
+  max-height: min(94vh, 900px);
   overflow: auto;
   background: var(--ec-bg-surface);
   border: 1px solid var(--ec-border-default);
@@ -223,8 +441,69 @@ function submit() {
 
 .atlas-review__grid {
   display: grid;
-  grid-template-columns: minmax(260px, 0.86fr) minmax(0, 1.14fr);
-  min-height: 520px;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+}
+
+/* 商品条目：缩略图 + 一行元信息 + 行小计；替代原来占半屏的大图版。 */
+.atlas-review__item {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 14px;
+  padding: 9px 12px;
+  background: var(--ec-bg-base);
+  border: 1px solid var(--ec-border-subtle);
+}
+
+.atlas-review__thumb {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  overflow: hidden;
+  color: var(--ec-text-tertiary);
+  background: var(--ec-neutral-950);
+  border: 1px solid var(--ec-border-subtle);
+}
+
+.atlas-review__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.atlas-review__item-copy {
+  min-width: 0;
+}
+
+.atlas-review__item-title {
+  margin: 0 0 3px;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ec-text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.atlas-review__item-meta {
+  margin: 0;
+  font-family: var(--ec-font-mono);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  line-height: 1.5;
+  color: var(--ec-text-tertiary);
+}
+
+.atlas-review__item-total {
+  margin: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ec-text-primary);
+  white-space: nowrap;
 }
 
 .atlas-review__context {
@@ -275,41 +554,38 @@ function submit() {
   line-height: 1.35;
 }
 
-.atlas-review__unit {
-  display: flex;
-  gap: 10px;
+.atlas-review__qty {
   margin: 0;
-  font-size: 13px;
+  font-family: var(--ec-font-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
   color: color-mix(in srgb, var(--ec-neutral-0) 68%, transparent);
 }
 
-.atlas-review__times {
-  font-family: var(--ec-font-mono);
-}
-
-.atlas-review__due-label {
-  margin: auto 0 4px;
-  padding-top: 24px;
+.atlas-review__archive {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: auto 0 0;
+  padding-top: 18px;
   font-family: var(--ec-font-mono);
   font-size: 9px;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--ec-neutral-0) 55%, transparent);
+  color: color-mix(in srgb, var(--ec-neutral-0) 52%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--ec-neutral-0) 16%, transparent);
 }
 
-.atlas-review__due {
-  margin: 0;
-  font-size: 34px;
-  font-weight: 600;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
+.atlas-review__archive span {
+  color: var(--ec-text-inverse);
+  letter-spacing: 0.06em;
 }
 
 .atlas-review__panel {
   display: flex;
   flex-direction: column;
-  padding: 26px 28px 24px;
+  padding: 24px 28px 22px;
 }
 
 .atlas-review__head {
@@ -365,7 +641,7 @@ function submit() {
 }
 
 .atlas-review__desc {
-  margin: 8px 0 20px;
+  margin: 6px 0 16px;
   font-size: 12px;
   line-height: 1.7;
   color: var(--ec-text-secondary);
@@ -379,6 +655,8 @@ function submit() {
 
 .atlas-review__fields {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
   gap: 14px;
 }
 
@@ -414,9 +692,94 @@ function submit() {
   min-height: 56px;
 }
 
-.atlas-review__sum {
-  margin: 18px 0 0;
+.atlas-review__discounts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px 14px;
+  margin-top: 14px;
   padding-top: 14px;
+  border-top: 1px solid var(--ec-border-subtle);
+}
+
+.atlas-review__discounts-head {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.atlas-review__discounts-title {
+  margin: 0;
+  font-family: var(--ec-font-mono);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ec-text-tertiary);
+}
+
+.atlas-review__quoting {
+  font-size: 10px;
+  color: var(--ec-text-tertiary);
+}
+
+.atlas-review__points {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+.atlas-review__mini {
+  padding: 0 12px;
+  font: inherit;
+  font-size: 11px;
+  color: var(--ec-text-secondary);
+  background: transparent;
+  border: 1px solid var(--ec-border-default);
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.atlas-review__mini:hover:not(:disabled) {
+  color: var(--ec-text-primary);
+  border-color: var(--ec-border-strong);
+}
+
+.atlas-review__mini:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.atlas-review__hint {
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--ec-text-tertiary);
+}
+
+.atlas-review__quote-error {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--ec-danger);
+}
+
+.atlas-review__retry {
+  margin-left: 6px;
+  padding: 0;
+  font: inherit;
+  color: var(--ec-action-primary);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.atlas-review__sum {
+  margin: 14px 0 0;
+  padding-top: 12px;
   border-top: 1px solid var(--ec-border-subtle);
 }
 
@@ -435,8 +798,54 @@ function submit() {
   font-variant-numeric: tabular-nums;
 }
 
-.atlas-review__sum-row--fee dd {
+.atlas-review__sum-row--subtotal {
+  margin-top: 4px;
+  padding-top: 9px;
+  border-top: 1px solid var(--ec-border-subtle);
   color: var(--ec-text-primary);
+}
+
+.atlas-review__sum-row--subtotal dd {
+  color: var(--ec-text-primary);
+}
+
+.atlas-review__sum-row--fee {
+  padding-top: 8px;
+  border-top: 1px dashed var(--ec-border-subtle);
+}
+
+.atlas-review__sum-row--fee dt {
+  color: var(--ec-text-primary);
+}
+
+.atlas-review__sum-row--discount dd {
+  color: var(--ec-success-text);
+}
+
+/* 0 元优惠行保留在账目中（用户要看到全部优惠），但降为次要色，避免三行绿字制造“已省钱”的错觉。 */
+.atlas-review__sum-row--discount.is-empty dd {
+  color: var(--ec-text-tertiary);
+}
+
+.atlas-review__sum-row--discount-total {
+  padding-top: 8px;
+  border-top: 1px dashed var(--ec-border-subtle);
+  font-weight: 500;
+  color: var(--ec-text-primary);
+}
+
+.atlas-review__sum-row--discount-total dd {
+  color: var(--ec-success-text);
+}
+
+.atlas-review__total-note {
+  display: block;
+  margin-top: 3px;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--ec-text-tertiary);
 }
 
 .atlas-review__sum-row--total {
@@ -535,7 +944,7 @@ function submit() {
     grid-template-areas:
       'stage plate'
       'stage product'
-      'stage due';
+      'stage qty';
     column-gap: 14px;
     padding: 16px;
     align-items: center;
@@ -557,25 +966,53 @@ function submit() {
   .atlas-review__product {
     grid-area: product;
     align-self: start;
-    margin-bottom: 2px;
+    margin-bottom: 4px;
     font-size: 15px;
   }
 
-  .atlas-review__unit {
-    display: none;
+  .atlas-review__qty {
+    grid-area: qty;
+    align-self: start;
   }
 
-  .atlas-review__due-label {
+  .atlas-review__archive {
     display: none;
-  }
-
-  .atlas-review__due {
-    grid-area: due;
-    font-size: 20px;
   }
 
   .atlas-review__panel {
     padding: 20px 18px calc(18px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .atlas-review__desc {
+    margin-bottom: 14px;
+  }
+
+  .atlas-review__fields,
+  .atlas-review__discounts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .atlas-review__item {
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    gap: 10px;
+    padding: 10px;
+  }
+
+  .atlas-review__thumb {
+    width: 44px;
+    height: 44px;
+  }
+
+  .atlas-review__item-title {
+    font-size: 12px;
+  }
+
+  .atlas-review__item-meta {
+    font-size: 8px;
+  }
+
+  .atlas-review__item-total {
+    font-size: 12px;
   }
 
   .atlas-review__title {

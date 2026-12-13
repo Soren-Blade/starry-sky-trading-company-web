@@ -35,6 +35,7 @@
           :product="viewProduct"
           class="atlas-top__plate"
           :plate-note="PRODUCT_ATLAS.plateNote"
+          :meta="plateMeta"
         />
 
         <div class="atlas-dossier">
@@ -318,6 +319,13 @@ const savedAmount = computed(() => savingsAmount(product.value))
 const showOriginal = computed(() => Number(product.value?.original_price) > Number(product.value?.price))
 const formatPrice = (value) => formatUtils.formatPrice(value, currency.value)
 const archiveNumber = computed(() => archiveNo(product.value))
+
+/** 608–991px 图版三格：编号 / 分类 / 形态，补足大图之外的档案信息 */
+const plateMeta = computed(() => [
+  { label: PRODUCT_ATLAS.specCode, value: archiveNumber.value || '—' },
+  { label: PRODUCT_ATLAS.specCategory, value: category.value?.category_name || '—' },
+  { label: PRODUCT_ATLAS.specType, value: GOODS_TYPE.labels?.[product.value?.goods_type] || '—' },
+])
 const saveLabel = computed(() => fillCopy(PRODUCT_ATLAS.saveLabel, { amount: formatPrice(savedAmount.value) }))
 const addedHintText = computed(() => fillCopy(PRODUCT_ATLAS.addedHint, { count: cartStore.count }))
 
@@ -437,7 +445,7 @@ const closeReview = () => {
   reviewError.value = ''
 }
 
-const submitOrder = async ({ contact, remark } = {}) => {
+const submitOrder = async ({ contact, remark, coupon_code, use_points } = {}) => {
   if (submitting.value) return
   submitting.value = true
   reviewError.value = ''
@@ -445,6 +453,8 @@ const submitOrder = async ({ contact, remark } = {}) => {
     const result = await buyNow(product.value, quantity.value, {
       contact,
       remark,
+      coupon_code,
+      use_points,
       // 建单后直接落到订单详情：成功回执 + 支付区，别让用户自己再找一遍
       query: { created: '1', pay: '1' },
     })
@@ -1164,9 +1174,8 @@ watch(() => route.params.id, (id) => {
   }
 
   .atlas-top__plate {
-    max-width: 560px;
+    max-width: none;
   }
-
   .atlas-doc {
     grid-template-columns: minmax(0, 1fr);
     gap: 36px;
@@ -1192,7 +1201,52 @@ watch(() => route.params.id, (id) => {
 
   .atlas-trust {
     grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    margin-top: 16px;
+    padding-top: 0;
+    overflow: hidden;
+    background: var(--ec-bg-surface);
+    border: 1px solid var(--ec-border-subtle);
+    border-radius: 2px;
+  }
+
+  .atlas-trust__item {
+    flex-direction: row;
+    align-items: center;
     gap: 10px;
+    padding: 11px 14px;
+    text-align: left;
+    border-top: 1px solid var(--ec-border-subtle);
+    border-left: 0;
+  }
+
+  .atlas-trust__item:first-child {
+    border-top: 0;
+    border-left: 0;
+  }
+
+  .atlas-trust__icon {
+    width: 26px;
+    height: 26px;
+    color: var(--ec-action-primary);
+    background: color-mix(in srgb, var(--ec-action-primary) 8%, transparent);
+    border: 0;
+    border-radius: 50%;
+  }
+
+  .atlas-trust__body {
+    gap: 1px;
+  }
+
+  .atlas-trust__title {
+    font-size: 12px;
+    letter-spacing: 0;
+    white-space: normal;
+  }
+
+  .atlas-trust__desc {
+    display: block;
+    font-size: 10px;
   }
 
   .atlas-receipt {

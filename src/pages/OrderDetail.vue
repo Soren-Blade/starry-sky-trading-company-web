@@ -66,6 +66,15 @@
           <span class="u-tag" :class="statusTagClass(order.status)">
             {{ order.status_text || orderStatusLabel(order.status) }}
           </span>
+          <!-- 待付款的主操作放在标题旁：支付区在页面下半部分，不能只靠用户往下滚 -->
+          <button
+            v-if="order.status === 'pending' && payEnabled"
+            type="button"
+            class="u-btn-primary order-head-pay"
+            @click="scrollToPayment"
+          >
+            {{ TRADE.orderPayNow }}
+          </button>
           <button type="button" class="link-btn" @click="copyOrderNo">
             {{ TRADE.orderCopyNo }}
           </button>
@@ -614,6 +623,12 @@ watch(orderNo, (value) => {
   align-items: center;
   gap: calc(var(--space-unit) * 2);
   flex-shrink: 0;
+}
+
+.order-head-pay {
+  padding: 7px 14px;
+  font-size: 12px;
+  line-height: 1.2;
 }
 
 .link-btn {

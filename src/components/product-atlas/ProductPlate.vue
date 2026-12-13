@@ -17,10 +17,20 @@
         <AppIcon name="image" style="font-size: 44px" />
       </span>
       <span v-if="discount > 0" class="atlas-plate__stamp">{{ discountLabel }}</span>
+      <span class="atlas-plate__plate-label">{{ plateLabel }}</span>
       <span class="atlas-plate__corner atlas-plate__corner--tl" aria-hidden="true" />
       <span class="atlas-plate__corner atlas-plate__corner--tr" aria-hidden="true" />
       <span class="atlas-plate__corner atlas-plate__corner--bl" aria-hidden="true" />
       <span class="atlas-plate__corner atlas-plate__corner--br" aria-hidden="true" />
+
+      <!-- 608–991px：图版独占一屏时只有一张图太空；把三格档案信息压进图版底部，
+           让它像一张「标本页」，而不是一张被放大的商品图。 -->
+      <dl v-if="meta.length > 0" class="atlas-plate__meta">
+        <div v-for="item in meta" :key="item.label" class="atlas-plate__meta-item">
+          <dt>{{ item.label }}</dt>
+          <dd :title="item.value">{{ item.value }}</dd>
+        </div>
+      </dl>
     </div>
 
     <figcaption class="atlas-plate__caption">
@@ -48,6 +58,7 @@ const props = defineProps({
   plateLabel: { type: String, default: PRODUCT_ATLAS.plateLabel },
   vertical: { type: String, default: PRODUCT_ATLAS.vertical },
   plateNote: { type: String, default: PRODUCT_ATLAS.plateNote },
+  meta: { type: Array, default: () => [] },
 })
 
 const image = computed(() => props.product?.image_url || props.product?.main_image_url || '')
@@ -214,7 +225,83 @@ const discountLabel = computed(() => fillCopy(PRODUCT_ATLAS.discountStamp, { per
   color: var(--ec-text-tertiary);
 }
 
+.atlas-plate__plate-label {
+  display: none;
+}
+
+.atlas-plate__meta {
+  display: none;
+}
+
 @media (max-width: 991px) {
+  .atlas-plate__frame {
+    aspect-ratio: 16 / 10;
+  }
+
+  .atlas-plate__plate-label {
+    position: absolute;
+    z-index: 3;
+    top: 14px;
+    right: 14px;
+    display: inline-flex;
+    padding: 4px 8px;
+    font-family: var(--ec-font-mono);
+    font-size: 9px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--ec-neutral-0);
+    background: color-mix(in srgb, var(--ec-neutral-950) 72%, transparent);
+    border: 1px solid color-mix(in srgb, var(--ec-neutral-0) 22%, transparent);
+    backdrop-filter: blur(4px);
+  }
+
+  .atlas-plate__meta {
+    position: absolute;
+    z-index: 3;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin: 0;
+    padding: 0 12px;
+    background: linear-gradient(
+      to top,
+      color-mix(in srgb, var(--ec-neutral-950) 94%, transparent) 0%,
+      color-mix(in srgb, var(--ec-neutral-950) 78%, transparent) 55%,
+      transparent 100%
+    );
+  }
+
+  .atlas-plate__meta-item {
+    min-width: 0;
+    padding: 18px 10px 12px;
+    border-left: 1px solid color-mix(in srgb, var(--ec-neutral-0) 16%, transparent);
+  }
+
+  .atlas-plate__meta-item:first-child {
+    border-left: 0;
+  }
+
+  .atlas-plate__meta-item dt {
+    margin-bottom: 4px;
+    font-family: var(--ec-font-mono);
+    font-size: 8px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: color-mix(in srgb, var(--ec-neutral-0) 62%, transparent);
+  }
+
+  .atlas-plate__meta-item dd {
+    margin: 0;
+    overflow: hidden;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--ec-neutral-0);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .atlas-plate {
     padding-left: 0;
     padding-right: 0;
@@ -222,6 +309,18 @@ const discountLabel = computed(() => fillCopy(PRODUCT_ATLAS.discountStamp, { per
 
   .atlas-plate__index,
   .atlas-plate__vertical {
+    display: none;
+  }
+}
+
+/* 手机端回到 1:1 大图：底部三列 meta 在 390px 会挤成三行字，信息交给下方档案区。 */
+@media (max-width: 575px) {
+  .atlas-plate__frame {
+    aspect-ratio: 1 / 1;
+  }
+
+  .atlas-plate__plate-label,
+  .atlas-plate__meta {
     display: none;
   }
 }
