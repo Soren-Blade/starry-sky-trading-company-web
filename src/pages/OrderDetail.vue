@@ -26,215 +26,263 @@
     </div>
 
     <template v-else-if="order">
-      <!-- 下单成功后跳过来：用设计系统 Result 的 success 模板给一次明确回执 -->
-      <div v-if="showCreated" class="ec-redeem-result ec-redeem-result--success order-result">
-        <span class="ec-redeem-result__icon" aria-hidden="true">
+      <!-- 成功回执压成一条，不再用一整块 Result 把订单正文推下去 -->
+      <div v-if="showCreated" class="od-flash" role="status">
+        <span class="od-flash__mark" aria-hidden="true">
           <AppIcon name="check-circle" />
         </span>
-        <p class="ec-redeem-result__title">{{ TRADE.checkoutSuccess }}</p>
-        <p class="ec-redeem-result__desc">
-          {{ translate('trade.orderCreatedHint', TRADE.orderCreatedHint, { orderNo: order.order_no }) }}
-        </p>
-        <div class="ec-redeem-result__actions">
+        <div class="od-flash__copy">
+          <strong>{{ TRADE.checkoutSuccess }}</strong>
+          <span>{{ translate('trade.orderCreatedHint', TRADE.orderCreatedHint, { orderNo: order.order_no }) }}</span>
+        </div>
+        <div class="od-flash__actions">
           <button
             v-if="order.status === 'pending' && payEnabled"
             type="button"
-            class="ec-btn ec-btn--primary"
+            class="od-textlink"
             @click="scrollToPayment"
           >
             {{ TRADE.orderPay }}
           </button>
-          <router-link to="/user/orders" class="ec-btn ec-btn--outline">
-            {{ TRADE.orderViewAll }}
-          </router-link>
+          <router-link to="/user/orders" class="od-textlink">{{ TRADE.orderViewAll }}</router-link>
         </div>
       </div>
 
-      <header class="page-shell-head page-shell-head--row">
-        <div>
-          <p class="page-shell-eyebrow">{{ PAGES.orderDetail.eyebrow }}</p>
-          <h1 class="page-shell-title order-title">
-            <span class="order-title-label">{{ TRADE.orderNo }}</span>
-            <span class="order-title-value">{{ order.order_no }}</span>
-          </h1>
-          <p class="page-shell-desc">
-            {{ TRADE.orderCreatedAt }} {{ toDate(order.created_at) }}
-          </p>
+      <!-- 档案头：订单号是主标识，金额是唯一的视觉挥霍点 -->
+      <section class="od-hero">
+        <div class="od-hero__top">
+          <p class="od-kicker">ORDER DOSSIER</p>
+          <p class="od-hero__date">{{ TRADE.orderCreatedAt }} {{ toDate(order.created_at) }}</p>
         </div>
 
-        <div class="order-head-side">
-          <span class="u-tag" :class="statusTagClass(order.status)">
-            {{ order.status_text || orderStatusLabel(order.status) }}
-          </span>
-          <!-- 待付款的主操作放在标题旁：支付区在页面下半部分，不能只靠用户往下滚 -->
-          <button
-            v-if="order.status === 'pending' && payEnabled"
-            type="button"
-            class="u-btn-primary order-head-pay"
-            @click="scrollToPayment"
-          >
-            {{ TRADE.orderPayNow }}
-          </button>
-          <button type="button" class="link-btn" @click="copyOrderNo">
-            {{ TRADE.orderCopyNo }}
-          </button>
-        </div>
-      </header>
-
-      <p class="page-note order-notice">{{ paymentNotice }}</p>
-
-      <!-- 商品明细 -->
-      <section class="page-panel">
-        <h2 class="page-panel-head">{{ TRADE.orderItems }}</h2>
-
-        <ul class="detail-items">
-          <li v-for="(item, index) in order.items" :key="index" class="detail-item">
-            <router-link
-              v-if="item.product_id"
-              :to="`/product/${item.product_id}`"
-              class="detail-thumb"
-              :aria-label="translate('trade.orderViewItem', TRADE.orderViewItem, { title: item.product_title })"
-            >
-              <SmartImage
-                v-if="item.product_image"
-                :src="item.product_image"
-                :alt="item.product_title"
-                fallback-icon="shopping-bag"
-                fallback-class="detail-thumb-placeholder"
-              />
-              <span v-else class="detail-thumb-placeholder" aria-hidden="true">
-                <AppIcon name="shopping-bag" />
-              </span>
-            </router-link>
-            <span v-else class="detail-thumb">
-              <span class="detail-thumb-placeholder" aria-hidden="true">
-                <AppIcon name="shopping-bag" />
-              </span>
-            </span>
-
-            <div class="detail-main">
-              <component
-                :is="item.product_id ? 'router-link' : 'span'"
-                :to="item.product_id ? `/product/${item.product_id}` : undefined"
-                class="detail-title"
-              >
-                {{ item.product_title }}
-              </component>
-              <p class="detail-unit">
-                {{ formatPrice(item.unit_price) }} × {{ item.quantity }}
-              </p>
-            </div>
-
-            <p class="detail-subtotal">{{ formatPrice(item.subtotal) }}</p>
-          </li>
-        </ul>
-
-        <dl class="detail-totals">
-          <div class="detail-total-row">
-            <dt>{{ TRADE.orderItemCount }}</dt>
-            <dd>{{ order.item_count }}</dd>
+        <div class="od-hero__body">
+          <div class="od-hero__identity">
+            <h1 class="od-hero__title">{{ PAGES.orderDetail.eyebrow }}</h1>
+            <p class="od-hero__no">
+              <span class="od-hero__no-label">{{ TRADE.orderNo }}</span>
+              <span class="od-hero__no-value">{{ order.order_no }}</span>
+              <button type="button" class="od-copy" @click="copyOrderNo">{{ TRADE.orderCopyNo }}</button>
+            </p>
+            <p class="od-hero__items">
+              {{ order.item_count }} {{ TRADE.orderItemCount }}
+              <span class="od-dot" aria-hidden="true"></span>
+              {{ isCardOrder ? '虚拟商品' : '实物商品' }}
+            </p>
           </div>
 
-          <!-- 有优惠时展开：原价 / 优惠券 / 积分 / 实付，与服务端落库的六列同源 -->
-          <template v-if="hasSettlement">
-            <div
-              v-for="row in settlement"
-              :key="row.key"
-              class="detail-total-row"
-              :class="{ 'detail-total-row--amount': row.kind === 'total' }"
+          <div class="od-hero__amount">
+            <p class="od-kicker">{{ heroAmountLabel }}</p>
+            <p class="od-price">
+              <span class="od-price__currency">{{ heroTotal.prefix }}</span>
+              <span class="od-price__integer">{{ heroTotal.integer }}</span>
+              <span v-if="heroTotal.decimals" class="od-price__decimals">.{{ heroTotal.decimals }}</span>
+            </p>
+            <p class="od-hero__paynote">
+              {{ payNote }}
+            </p>
+            <p v-if="payFeeFen > 0" class="od-hero__fee">
+              含支付手续费 {{ formatPrice(payFeeFen / 100) }}（{{ Math.round(payFeeRate * 100) }}%）
+            </p>
+            <button
+              v-if="order.status === 'pending' && payEnabled"
+              type="button"
+              class="od-pay-cta"
+              @click="scrollToPayment"
             >
-              <dt>{{ row.label }}</dt>
-              <dd>
-                <span v-if="row.kind === 'total'" class="u-price detail-amount">
-                  <span>{{ settlementTotal.prefix }}{{ settlementTotal.integer }}</span>
-                  <span v-if="settlementTotal.decimals" class="u-price-decimals">.{{ settlementTotal.decimals }}</span>
-                </span>
-                <span v-else-if="row.kind === 'discount'">− {{ formatPrice(row.amount) }}</span>
-                <span v-else>{{ formatPrice(row.amount) }}</span>
-              </dd>
-            </div>
-          </template>
-
-          <div v-else class="detail-total-row detail-total-row--amount">
-            <dt>{{ TRADE.orderAmount }}</dt>
-            <dd>
-              <span class="u-price detail-amount">
-                <span>{{ amount.prefix }}{{ amount.integer }}</span>
-                <span v-if="amount.decimals" class="u-price-decimals">.{{ amount.decimals }}</span>
-              </span>
-            </dd>
-          </div>
-        </dl>
-      </section>
-
-      <!--
-        卡密订单的退款政策：**付款前后各说一次**。
-        · 未发卡（未付款/刚下单）：预告「付款后自动发卡 + 自动完成 + 不可退」；
-        · 已发卡：在卡密区块里再确认一次（见下方 cards 区块）。
-        只对卡密订单显示——实物订单仍走「确认收货 → 可售后」的老流程。
-      -->
-      <p v-if="isCardOrder && !cards.length" class="ec-alert ec-alert--warning detail-policy" role="note">
-        <span class="ec-alert__body">{{ CARD_PRODUCT.noticePending }}</span>
-      </p>
-
-      <!-- 卡密：卡密类商品在订单变为「已支付」时由服务端发放，这里只展示与复制。
-           默认脱敏（`abcd****wxyz`），点眼睛换成明文——脱敏是为了「截图/录屏不外泄」，
-           但不能牺牲买家拿走能激活的码，所以「复制」始终复制完整卡号。 -->
-      <section v-if="cards.length" class="page-panel">
-        <h2 class="page-panel-head">{{ TRADE.orderCards }}</h2>
-
-        <ul class="detail-cards">
-          <li v-for="card in cards" :key="card.card_no" class="detail-card">            <div class="detail-card-main">
-              <p class="detail-card-name">{{ card.product_title || card.card_name || TRADE.orderCards }}</p>
-              <p class="detail-card-line">
-                <code class="detail-card-no">
-                  <MaskedValue :value="revealed.has(card.card_no) ? card.card_no : maskCode(card.card_no)" />
-                </code>
-                <button
-                  type="button"
-                  class="link-btn detail-card-reveal"
-                  :aria-label="revealed.has(card.card_no) ? TRADE.orderCardHide : TRADE.orderCardReveal"
-                  :aria-pressed="revealed.has(card.card_no)"
-                  @click="toggleReveal(card.card_no)"
-                >
-                  <AppIcon :name="revealed.has(card.card_no) ? 'eye-off' : 'eye'" />
-                </button>
-              </p>
-              <p v-if="card.revoked_at" class="detail-card-revoked">{{ TRADE.orderCardRevoked }}</p>
-            </div>
-            <button type="button" class="link-btn detail-card-copy" @click="copyCard(card.card_no)">
-              {{ TRADE.orderCardCopy }}
+              {{ TRADE.orderPayNow }}
+              <AppIcon name="chevron-right" />
             </button>
-          </li>
-        </ul>
-
-        <p class="page-note">{{ TRADE.orderCardsHint }}</p>
-        <p class="page-note detail-policy-note">{{ CARD_PRODUCT.noticeAfter }}</p>
+          </div>
+        </div>
       </section>
 
-      <!-- 备注与联系信息：下单时填过才显示，空字段不占位 -->
-      <section v-if="order.contact || order.remark" class="page-panel">
-        <h2 class="page-panel-head">{{ TRADE.orderContactTitle }}</h2>
-        <dl class="detail-meta">
-          <div v-if="order.contact" class="detail-meta-row">
-            <dt>{{ TRADE.checkoutContact }}</dt>
-            <dd>{{ order.contact }}</dd>
-          </div>
-          <div v-if="order.remark" class="detail-meta-row">
-            <dt>{{ TRADE.checkoutRemark }}</dt>
-            <dd>{{ order.remark }}</dd>
-          </div>
-        </dl>
-      </section>
+      <div class="od-grid">
+        <main class="od-main">
+          <!-- 商品明细：编号 + 快照价 + 数量，像一张出库单 -->
+          <section class="od-block">
+            <header class="od-block__head">
+              <p class="od-kicker">01 / ITEMS</p>
+              <h2>{{ TRADE.orderItems }}</h2>
+            </header>
 
-      <!-- 在线支付：仅待付款且服务端已配置支付通道时出现（未配置时保留线下结算流程） -->
+            <ol class="od-items">
+              <li v-for="(item, index) in order.items" :key="index" class="od-item">
+                <span class="od-item__index" aria-hidden="true">{{ String(index + 1).padStart(2, '0') }}</span>
+                <router-link
+                  v-if="item.product_id"
+                  :to="`/product/${item.product_id}`"
+                  class="od-item__thumb"
+                  :aria-label="translate('trade.orderViewItem', TRADE.orderViewItem, { title: item.product_title })"
+                >
+                  <SmartImage
+                    v-if="item.product_image"
+                    :src="item.product_image"
+                    :alt="item.product_title"
+                    fallback-icon="shopping-bag"
+                    fallback-class="od-item__thumb-fallback"
+                  />
+                  <span v-else class="od-item__thumb-fallback" aria-hidden="true">
+                    <AppIcon name="shopping-bag" />
+                  </span>
+                </router-link>
+                <span v-else class="od-item__thumb">
+                  <span class="od-item__thumb-fallback" aria-hidden="true">
+                    <AppIcon name="shopping-bag" />
+                  </span>
+                </span>
+
+                <div class="od-item__main">
+                  <component
+                    :is="item.product_id ? 'router-link' : 'span'"
+                    :to="item.product_id ? `/product/${item.product_id}` : undefined"
+                    class="od-item__title"
+                  >
+                    {{ item.product_title }}
+                  </component>
+                  <p class="od-item__unit">{{ formatPrice(item.unit_price) }} × {{ item.quantity }}</p>
+                </div>
+
+                <p class="od-item__subtotal">{{ formatPrice(item.subtotal) }}</p>
+              </li>
+            </ol>
+
+            <dl class="od-sum">
+              <template v-if="hasVisibleSettlement">
+                <div v-for="row in visibleSettlement" :key="row.key" class="od-sum__row" :class="{ 'od-sum__row--total': row.kind === 'total' }">
+                  <dt>{{ row.label }}</dt>
+                  <dd>
+                    <span v-if="row.kind === 'total'" class="od-sum__total">
+                      {{ settlementTotal.prefix }}{{ settlementTotal.integer }}<small v-if="settlementTotal.decimals">.{{ settlementTotal.decimals }}</small>
+                    </span>
+                    <span v-else-if="row.kind === 'discount'" class="od-sum__discount">− {{ formatPrice(row.amount) }}</span>
+                    <span v-else>{{ formatPrice(row.amount) }}</span>
+                  </dd>
+                </div>
+              </template>
+              <div v-else class="od-sum__row od-sum__row--total">
+                <dt>{{ TRADE.orderAmount }}</dt>
+                <dd>
+                  <span class="od-sum__total">
+                    {{ settlementTotal.prefix }}{{ settlementTotal.integer }}<small v-if="settlementTotal.decimals">.{{ settlementTotal.decimals }}</small>
+                  </span>
+                </dd>
+              </div>
+            </dl>
+          </section>
+
+          <!-- 卡密：像保险库编号，默认只露首尾 -->
+          <section v-if="cards.length" class="od-block od-block--vault">
+            <header class="od-block__head">
+              <p class="od-kicker">02 / ACCESS</p>
+              <h2>{{ TRADE.orderCards }}</h2>
+            </header>
+
+            <ul class="od-vault">
+              <li v-for="card in cards" :key="card.card_no" class="od-vault__item">
+                <p class="od-vault__name">{{ card.product_title || card.card_name || TRADE.orderCards }}</p>
+                <p class="od-vault__line">
+                  <code class="od-vault__code">
+                    <MaskedValue :value="revealed.has(card.card_no) ? card.card_no : maskCode(card.card_no)" />
+                  </code>
+                  <button
+                    type="button"
+                    class="od-iconbtn"
+                    :aria-label="revealed.has(card.card_no) ? TRADE.orderCardHide : TRADE.orderCardReveal"
+                    :aria-pressed="revealed.has(card.card_no)"
+                    @click="toggleReveal(card.card_no)"
+                  >
+                    <AppIcon :name="revealed.has(card.card_no) ? 'eye-off' : 'eye'" />
+                  </button>
+                  <button type="button" class="od-textlink od-vault__copy" @click="copyCard(card.card_no)">
+                    {{ TRADE.orderCardCopy }}
+                  </button>
+                </p>
+                <p v-if="card.revoked_at" class="od-vault__revoked">{{ TRADE.orderCardRevoked }}</p>
+              </li>
+            </ul>
+
+            <p class="od-note">{{ TRADE.orderCardsHint }}</p>
+            <p class="od-note">{{ CARD_PRODUCT.noticeAfter }}</p>
+          </section>
+
+          <!-- 联系与备注：只在填过时占用版面 -->
+          <section v-if="order.contact || order.remark" class="od-block od-block--contact">
+            <header class="od-block__head">
+              <p class="od-kicker">03 / CONTACT</p>
+              <h2>{{ TRADE.orderContactTitle }}</h2>
+            </header>
+            <dl class="od-contact">
+              <div v-if="order.contact" class="od-contact__row">
+                <dt>{{ TRADE.checkoutContact }}</dt>
+                <dd>{{ order.contact }}</dd>
+              </div>
+              <div v-if="order.remark" class="od-contact__row">
+                <dt>{{ TRADE.checkoutRemark }}</dt>
+                <dd>{{ order.remark }}</dd>
+              </div>
+            </dl>
+          </section>
+        </main>
+
+        <aside class="od-rail">
+          <!-- 状态 + 下一步：这是订单页真正要回答的问题 -->
+          <section class="od-state">
+            <p class="od-kicker">ORDER STATE</p>
+            <div class="od-state__row">
+              <span class="od-stamp" :class="statusTagClass(order.status)">
+                {{ order.status_text || orderStatusLabel(order.status) }}
+              </span>
+            </div>
+            <p class="od-state__note">{{ stateNote }}</p>
+            <p v-if="pendingTodoNote" class="od-state__next">
+              {{ pendingTodoNote }}
+            </p>
+          </section>
+
+          <section class="od-journey-block">
+            <header class="od-block__head">
+              <p class="od-kicker">02 / JOURNEY</p>
+              <h2>{{ TRADE.orderTimelineTitle }}</h2>
+            </header>
+            <ol class="od-journey">
+              <li
+                v-for="(step, index) in journey"
+                :key="step.key"
+                class="od-journey__item"
+                :class="{ 'is-done': step.done, 'is-todo': step.todo, 'is-cancelled': step.cancelled }"
+              >
+                <span class="od-journey__node" aria-hidden="true">{{ String(index + 1).padStart(2, '0') }}</span>
+                <div class="od-journey__body">
+                  <p class="od-journey__label">{{ step.label }}</p>
+                  <p v-if="step.at" class="od-journey__time">{{ toDate(step.at) }}</p>
+                </div>
+              </li>
+            </ol>
+          </section>
+
+          <p v-if="isCardOrder && !cards.length" class="od-note od-note--warn">
+            {{ CARD_PRODUCT.noticePending }}
+          </p>
+
+          <p v-if="canRequestRefund(order.status)" class="od-refund">
+            {{ TRADE.orderRefundBefore }}
+            <router-link to="/support" class="od-textlink">{{ TRADE.orderRefundLink }}</router-link>
+            {{ TRADE.orderRefundAfter }}
+          </p>
+        </aside>
+      </div>
+
+      <!-- 在线支付留在正文流里：它不是侧栏信息，而是一段需要专注完成的动作 -->
       <section
         v-if="order.status === 'pending' && payEnabled"
         id="order-payment"
         ref="paymentSection"
-        class="page-panel"
+        class="od-payment"
       >
-        <h2 class="page-panel-head" tabindex="-1">{{ TRADE.orderPaymentTitle }}</h2>
+        <header class="od-block__head">
+          <p class="od-kicker">04 / PAYMENT</p>
+          <h2 tabindex="-1">{{ TRADE.orderPaymentTitle }}</h2>
+        </header>
         <PaymentPanel
           :order-no="order.order_no"
           :amount-fen="amountFen"
@@ -247,79 +295,37 @@
         />
       </section>
 
-      <!-- 状态时间线：只列出已经发生过的节点，顺序必须是真实发生的先后
-           （下单 → 已支付 → 已完成 → 已退款；已取消是替代分支）。 -->
-      <section class="page-panel">
-        <h2 class="page-panel-head">{{ TRADE.orderTimelineTitle }}</h2>
-        <ol class="timeline">
-          <li class="timeline-item timeline-item--done">
-            <span class="timeline-dot" aria-hidden="true"></span>
-            <span class="timeline-text">{{ TRADE.orderTimelineCreated }} {{ toDate(order.created_at) }}</span>
-          </li>
-          <li v-if="order.paid_at" class="timeline-item timeline-item--done">
-            <span class="timeline-dot" aria-hidden="true"></span>
-            <span class="timeline-text">{{ TRADE.orderTimelinePaid }} {{ toDate(order.paid_at) }}</span>
-          </li>
-          <li v-if="order.completed_at" class="timeline-item timeline-item--done">
-            <span class="timeline-dot" aria-hidden="true"></span>
-            <span class="timeline-text">{{ TRADE.orderTimelineCompleted }} {{ toDate(order.completed_at) }}</span>
-          </li>
-          <li v-if="order.cancelled_at" class="timeline-item timeline-item--cancelled">
-            <span class="timeline-dot" aria-hidden="true"></span>
-            <span class="timeline-text">{{ TRADE.orderTimelineCancelled }} {{ toDate(order.cancelled_at) }}</span>
-          </li>
-          <li v-if="order.refunded_at" class="timeline-item timeline-item--cancelled">
-            <span class="timeline-dot" aria-hidden="true"></span>
-            <span class="timeline-text">{{ TRADE.orderTimelineRefunded }} {{ toDate(order.refunded_at) }}</span>
-          </li>
-          <li v-if="pendingTodoNote" class="timeline-item timeline-item--todo">
-            <span class="timeline-dot" aria-hidden="true"></span>
-            <span class="timeline-text">{{ pendingTodoNote }}</span>
-          </li>
-        </ol>
-      </section>
-
-      <div class="page-actions order-detail-actions">
-        <router-link to="/user/orders" class="u-btn-secondary">
+      <div class="od-actions">
+        <router-link to="/user/orders" class="od-back">
+          <AppIcon name="chevron-left" />
           {{ TRADE.orderBackToList }}
         </router-link>
-        <button
-          v-if="canCancel(order.status)"
-          type="button"
-          class="u-btn-secondary"
-          :disabled="busy"
-          :aria-busy="busy"
-          @click="handleCancel"
-        >
-          <!-- 取消也要有转圈与文案变化：只置灰的话，用户看到的是一颗「按下去没反应」的按钮，
-               等一秒就会再点一次（重复请求被服务端挡掉，但观感是坏的）。 -->
-          <span v-if="busy" class="u-spinner u-spinner--sm" aria-hidden="true"></span>
-          <span>{{ busy ? TRADE.orderProcessing : TRADE.orderCancel }}</span>
-        </button>
-        <!-- 卡密订单不出现「确认完成」：付款那一刻服务端已自动完成
-             （docs/migrations/2026-11-01-auto-complete-card-orders.sql）。
-             这里再判一次 isCardOrder，是为了防历史数据（3.7.0 之前遗留的 paid 卡密单）
-             与自动完成失败这两种边缘态下又冒出一个人工按钮。 -->
-        <button
-          v-if="canConfirmComplete(order.status, payEnabled) && !isCardOrder"
-          type="button"
-          class="u-btn-primary"
-          :disabled="busy"
-          :aria-busy="busy"
-          @click="handleComplete"
-        >
-          <span v-if="busy" class="u-spinner u-spinner--sm" aria-hidden="true"></span>
-          <span>{{ busy ? TRADE.orderProcessing : TRADE.orderComplete }}</span>
-        </button>
+        <div class="od-actions__right">
+          <button
+            v-if="canCancel(order.status)"
+            type="button"
+            class="od-btn od-btn--ghost"
+            :disabled="busy"
+            :aria-busy="busy"
+            @click="handleCancel"
+          >
+            <span v-if="busy" class="u-spinner u-spinner--sm" aria-hidden="true"></span>
+            <span>{{ busy ? TRADE.orderProcessing : TRADE.orderCancel }}</span>
+          </button>
+          <!-- 卡密订单不出现「确认完成」：付款那一刻服务端已自动完成 -->
+          <button
+            v-if="canConfirmComplete(order.status, payEnabled) && !isCardOrder"
+            type="button"
+            class="od-btn od-btn--solid"
+            :disabled="busy"
+            :aria-busy="busy"
+            @click="handleComplete"
+          >
+            <span v-if="busy" class="u-spinner u-spinner--sm" aria-hidden="true"></span>
+            <span>{{ busy ? TRADE.orderProcessing : TRADE.orderComplete }}</span>
+          </button>
+        </div>
       </div>
-
-      <!-- 退款不开放自助：商户后台「自助退款」未开启，渠道退款必须人工处理。
-           对客户只给一条明确的路（客服/售后工单），不要放一个点了会失败的按钮。 -->
-      <p v-if="canRequestRefund(order.status)" class="order-detail-refund-tip">
-        {{ TRADE.orderRefundBefore }}
-        <router-link to="/support" class="order-detail-refund-link">{{ TRADE.orderRefundLink }}</router-link>
-        {{ TRADE.orderRefundAfter }}
-      </p>
     </template>
   </div>
 </template>
@@ -389,6 +395,29 @@ const loading = ref(true)
 const error = ref('')
 const busy = ref(false)
 const paymentNotice = ref(PRODUCT_GRID.paymentNotice)
+
+/** 状态卡只说这一单此刻的真实情况，不复用下单页的通用话术。 */
+const stateNote = computed(() => {
+  const status = order.value?.status
+  if (status === 'completed') {
+    return isCardOrder.value
+      ? translate('order.stateCompletedCard', '卡密已发放并可随时回看；卡密一经发出，不支持退货退款。')
+      : translate('order.stateCompleted', '订单已完成。如已收到商品，无需再操作；有问题请联系客服。')
+  }
+  if (status === 'paid') {
+    return translate('order.statePaid', '款项已到账，商家会按商品说明交付。收到商品后可在订单列表确认完成。')
+  }
+  if (status === 'cancelled') {
+    return translate('order.stateCancelled', '订单已取消，不会继续扣款或发货。需要的话可以重新下单。')
+  }
+  if (status === 'refunded') {
+    return translate('order.stateRefunded', '退款已按原支付渠道退回，具体到账时间以支付渠道为准。')
+  }
+  if (isCardOrder.value) {
+    return translate('order.statePendingCard', '请在 24 小时内完成支付；付款成功后卡密会自动发放，订单也会自动完成。')
+  }
+  return paymentNotice.value
+})
 /** 服务端是否已配置支付通道；未配置时详情页不出现支付面板，按钮回到线下结算的老流程 */
 const payEnabled = ref(false)
 /** 支持的支付方式，由服务端下发（未配置时为空数组） */
@@ -427,7 +456,6 @@ const currency = computed(() => ({
   decimals: themeStore.priceDecimals,
 }))
 const formatPrice = (value) => formatUtils.formatPrice(value, currency.value)
-const amount = computed(() => formatUtils.splitPrice(order.value?.total_amount, currency.value))
 
 /**
  * 金额明细（1.5.0 / M2 落库的六列）。
@@ -436,10 +464,75 @@ const amount = computed(() => formatUtils.splitPrice(order.value?.total_amount, 
  * 保持原来那一行「订单金额」更干净。
  */
 const settlement = computed(() => settlementRows(order.value, { totalLabel: TRADE.orderTotalLabel }))
-const hasSettlement = computed(() => settlement.value.length > 2)
+/** 只显示真实发生的优惠；0 元折扣行不占版面（确认单同一规则）。 */
+const visibleSettlement = computed(() =>
+  settlement.value.filter((row) => row.kind !== 'discount' || Number(row.amount) > 0),
+)
+const hasVisibleSettlement = computed(() => visibleSettlement.value.length > 2)
 const settlementTotal = computed(() =>
   formatUtils.splitPrice(order.value?.payable_amount ?? order.value?.total_amount, currency.value)
 )
+/** 头部金额：待付款显示含手续费的应付，已付/完成显示含手续费实付；线下结算回落商品金额。 */
+const heroTotal = computed(() => {
+  const includeFee = payEnabled.value && payTotalFen.value > 0
+  const fen = includeFee ? payTotalFen.value : amountFen.value
+  return formatUtils.splitPrice(fen / 100, currency.value)
+})
+const heroAmountLabel = computed(() => {
+  const status = order.value?.status
+  if (status === 'pending') {
+    return payEnabled.value
+      ? translate('order.heroDue', '应付')
+      : translate('order.heroAmount', '订单金额')
+  }
+  if (status === 'paid' || status === 'completed') {
+    return translate('order.heroPaid', '实付')
+  }
+  return TRADE.orderTotalLabel
+})
+/** 支付方式只描述真实发生的事：没有 paid_at 的已完成单是线下/人工完成，不能写成支付宝。 */
+const payNote = computed(() => {
+  if (order.value?.status === 'pending') {
+    return payEnabled.value ? '在线支付 · 支付宝' : '线下结算 · 联系客服'
+  }
+  if (order.value?.paid_at) return '支付宝 · 已支付'
+  return '未在线支付'
+})
+
+/** 时间线的数据形状统一：已发生的节点给时间，待办节点只给一句话。 */
+const journey = computed(() => {
+  const current = order.value
+  if (!current) return []
+  const rows = [{ key: 'created', label: TRADE.orderTimelineCreated, at: current.created_at, done: true }]
+  if (current.paid_at) {
+    rows.push({ key: 'paid', label: TRADE.orderTimelinePaid, at: current.paid_at, done: true })
+  }
+  if (current.completed_at) {
+    rows.push({ key: 'completed', label: TRADE.orderTimelineCompleted, at: current.completed_at, done: true })
+  }
+  if (current.cancelled_at) {
+    rows.push({
+      key: 'cancelled',
+      label: TRADE.orderTimelineCancelled,
+      at: current.cancelled_at,
+      done: true,
+      cancelled: true,
+    })
+  }
+  if (current.refunded_at) {
+    rows.push({
+      key: 'refunded',
+      label: TRADE.orderTimelineRefunded,
+      at: current.refunded_at,
+      done: true,
+      cancelled: true,
+    })
+  }
+  if (pendingTodoNote.value) {
+    rows.push({ key: 'todo', label: pendingTodoNote.value, at: '', done: false, todo: true })
+  }
+  return rows
+})
 
 const statusTagClass = (value) => orderStatusTagClass(value)
 
@@ -595,350 +688,800 @@ watch(orderNo, (value) => {
 
 <style scoped>
 /*
- * 订单详情：标题带 + 三个面板（明细 / 联系备注 / 状态时间线）+ 动作行。
+ * 订单详情：档案式版式
+ * 一条订单 = 一份凭证：抬头是订单号，金额是唯一的大字，
+ * 明细像出库单，状态/时间线缩进右侧栏，支付单独成段。
  */
-
-.order-title {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: calc(var(--space-unit) * 1.5);
+.order-detail-page {
+  padding-bottom: 72px;
 }
 
-.order-title-label {
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-label);
-  color: var(--text-muted);
-}
-
-.order-title-value {
-  font-family: var(--font-mono);
-  font-size: var(--fs-h2);
-  letter-spacing: normal;
-  text-transform: none;
-}
-
-.order-head-side {
+.od-flash {
   display: flex;
   align-items: center;
-  gap: calc(var(--space-unit) * 2);
-  flex-shrink: 0;
+  gap: 14px;
+  margin: 0 0 22px;
+  padding: 14px 18px;
+  background: var(--ec-bg-surface);
+  border: 1px solid var(--ec-border-subtle);
+  border-left: 2px solid var(--ec-success);
 }
 
-.order-head-pay {
-  padding: 7px 14px;
+/* 设计系统结果块只在这里补页面间距；内部排版仍归 .ec-redeem-result。 */
+.order-result {
+  margin-block: var(--ec-space-6);
+}
+
+.od-flash__mark {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  color: var(--ec-success-text);
+  background: var(--ec-success-soft);
+  border-radius: 50%;
+}
+
+.od-flash__copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
   font-size: 12px;
-  line-height: 1.2;
+  line-height: 1.6;
+  color: var(--ec-text-secondary);
 }
 
-.link-btn {
-  padding: 0;
-  font-size: var(--fs-sm);
-  font-family: inherit;
-  color: var(--accent);
-  background: none;
-  border: none;
-  cursor: pointer;
-  transition: color var(--transition-interactive);
+.od-flash__copy strong {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ec-text-primary);
 }
 
-.link-btn:hover {
-  color: var(--accent-strong);
-  text-decoration: underline;
-}
-
-.order-notice {
-  margin-bottom: calc(var(--space-unit) * 2.5);
-}
-
-.detail-items {
+.od-flash__actions {
   display: flex;
-  flex-direction: column;
-  gap: calc(var(--space-unit) * 2);
+  gap: 18px;
+  margin-left: auto;
+}
+
+.od-hero {
+  margin-top: 18px;
+  padding: 18px 0 34px;
+  border-top: 1px solid var(--ec-border-strong);
+  border-bottom: 1px solid var(--ec-border-default);
+}
+
+.od-hero__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.od-kicker {
   margin: 0;
+  font-family: var(--ec-font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ec-text-tertiary);
+}
+
+.od-hero__date {
+  margin: 0;
+  font-family: var(--ec-font-mono);
+  font-size: 11px;
+  color: var(--ec-text-secondary);
+}
+
+.od-hero__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 360px);
+  align-items: end;
+  gap: 48px;
+  margin-top: 30px;
+}
+
+.od-hero__title {
+  margin: 10px 0 0;
+  font-size: clamp(40px, 5.2vw, 72px);
+  font-weight: 500;
+  line-height: 0.95;
+  letter-spacing: -0.035em;
+  color: var(--ec-text-primary);
+}
+
+.od-hero__no {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 18px 0 0;
+  font-family: var(--ec-font-mono);
+  font-size: 13px;
+}
+
+.od-hero__no-label {
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ec-text-tertiary);
+}
+
+.od-hero__no-value {
+  color: var(--ec-text-primary);
+  letter-spacing: 0.02em;
+}
+
+.od-copy {
+  padding: 0;
+  font: inherit;
+  font-size: 11px;
+  color: var(--ec-text-secondary);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.od-hero__items {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--ec-text-secondary);
+}
+
+.od-dot {
+  width: 3px;
+  height: 3px;
+  background: var(--ec-border-strong);
+  border-radius: 50%;
+}
+
+.od-hero__amount {
+  padding-left: 32px;
+  border-left: 1px solid var(--ec-border-default);
+}
+
+.od-price {
+  display: flex;
+  align-items: flex-start;
+  margin: 8px 0 0;
+  font-family: var(--ec-font-num);
+  font-size: clamp(44px, 5vw, 64px);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--ec-text-primary);
+}
+
+.od-price__currency {
+  margin-top: 0.35em;
+  margin-right: 2px;
+  font-size: 0.42em;
+  font-weight: 500;
+}
+
+.od-price__decimals {
+  margin-top: 0.45em;
+  font-size: 0.45em;
+  color: var(--ec-text-secondary);
+}
+
+.od-hero__paynote {
+  margin: 10px 0 0;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--ec-text-secondary);
+}
+
+.od-hero__fee {
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: var(--ec-text-tertiary);
+}
+
+.od-pay-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  margin-top: 18px;
+  padding: 12px 16px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--ec-text-on-action);
+  background: var(--ec-action-primary);
+  border: 0;
+  border-radius: var(--ec-radius-xs);
+  cursor: pointer;
+  transition: background 150ms ease;
+}
+
+.od-pay-cta:hover {
+  background: var(--ec-action-primary-hover);
+}
+
+.od-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  align-items: start;
+  gap: clamp(28px, 5vw, 72px);
+  margin-top: 40px;
+}
+
+.od-main {
+  display: grid;
+  gap: 36px;
+  min-width: 0;
+}
+
+.od-block {
+  padding-top: 22px;
+  border-top: 1px solid var(--ec-border-default);
+}
+
+.od-block__head {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin-bottom: 8px;
+}
+
+.od-block__head h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--ec-text-primary);
+}
+
+.od-items {
+  margin: 12px 0 0;
   padding: 0;
   list-style: none;
 }
 
-.detail-item {
+.od-item {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: 32px 64px minmax(0, 1fr) auto;
   align-items: center;
-  gap: calc(var(--space-unit) * 2);
+  gap: 16px;
+  padding: 16px 0;
+  border-bottom: 1px dashed var(--ec-border-subtle);
 }
 
-.detail-thumb {
+.od-item__index {
+  font-family: var(--ec-font-mono);
+  font-size: 10px;
+  color: var(--ec-text-tertiary);
+}
+
+.od-item__thumb {
   display: grid;
   place-items: center;
-  width: calc(var(--space-unit) * 8);
-  height: calc(var(--space-unit) * 8);
+  width: 64px;
+  height: 64px;
   overflow: hidden;
-  background: var(--bg-surface-2);
-  border: var(--stroke-width) solid var(--border);
-  border-radius: var(--radius-media);
+  background: var(--ec-bg-muted);
+  border: 1px solid var(--ec-border-subtle);
 }
 
-.detail-thumb img {
+.od-item__thumb img {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-.detail-thumb-placeholder {
-  font-size: var(--fs-body);
+.od-item__thumb-fallback {
+  font-size: 20px;
+  color: var(--ec-text-tertiary);
 }
 
-.detail-main {
+.od-item__main {
   min-width: 0;
 }
 
-.detail-title {
+.od-item__title {
   display: block;
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-heading);
-  color: var(--text-primary);
   overflow: hidden;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ec-text-primary);
   text-overflow: ellipsis;
   white-space: nowrap;
-  transition: color var(--transition-interactive);
 }
 
-a.detail-title:hover {
-  color: var(--accent);
+a.od-item__title:hover {
+  color: var(--ec-action-primary);
 }
 
-.detail-unit {
-  margin: calc(var(--space-unit) * 0.25) 0 0;
-  font-family: var(--font-mono);
-  font-size: var(--fs-label);
-  color: var(--text-muted);
+.od-item__unit {
+  margin: 4px 0 0;
+  font-family: var(--ec-font-mono);
+  font-size: 11px;
+  color: var(--ec-text-secondary);
 }
 
-.detail-subtotal {
+.od-item__subtotal {
   margin: 0;
-  font-family: var(--font-mono);
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-heading);
-  color: var(--text-primary);
+  font-family: var(--ec-font-num);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ec-text-primary);
 }
 
-/* 卡密商品的退款政策条：与面板同宽，上下留一点呼吸；颜色由 .ec-alert--warning 决定 */
-.detail-policy {
-  margin: 0;
+.od-sum {
+  max-width: 420px;
+  margin: 18px 0 0 auto;
 }
 
-/* 已发卡后的确认文案：跟在上一条说明后面，字号更小、颜色更弱 */
-.detail-policy-note {
-  margin-top: calc(var(--space-unit) * 0.5);
-}
-
-/* 卡密：一张卡一行，号码用等宽字体（避免 0/O、1/l 混淆），复制按钮靠右 */
-.detail-cards {
+.od-sum__row {
   display: flex;
-  flex-direction: column;
-  gap: calc(var(--space-unit) * 1.25);
-  margin: 0 0 calc(var(--space-unit) * 1.5);
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 7px 0;
+  font-size: 12px;
+  color: var(--ec-text-secondary);
+}
+
+.od-sum__row dd {
+  margin: 0;
+  font-family: var(--ec-font-num);
+  font-variant-numeric: tabular-nums;
+}
+
+.od-sum__row--total {
+  margin-top: 6px;
+  padding-top: 12px;
+  font-size: 13px;
+  color: var(--ec-text-primary);
+  border-top: 1px solid var(--ec-border-default);
+}
+
+.od-sum__total {
+  font-family: var(--ec-font-num);
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.od-sum__total small {
+  font-size: 0.55em;
+  font-weight: 500;
+}
+
+.od-sum__discount {
+  color: var(--ec-success-text);
+}
+
+.od-block--vault {
+  padding: 22px 24px;
+  background: var(--ec-bg-muted);
+  border: 1px solid var(--ec-border-subtle);
+}
+
+.od-vault {
+  display: grid;
+  gap: 12px;
+  margin: 14px 0 0;
   padding: 0;
   list-style: none;
 }
 
-.detail-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: calc(var(--space-unit) * 2);
-  padding: calc(var(--space-unit) * 1.25) calc(var(--space-unit) * 1.5);
-  background: var(--bg-surface-2);
-  border: var(--stroke-width) solid var(--border);
-  border-radius: var(--radius-input);
+.od-vault__item {
+  padding: 14px 16px;
+  background: var(--ec-bg-surface);
+  border: 1px solid var(--ec-border-subtle);
 }
 
-.detail-card-main {
+.od-vault__name {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ec-text-secondary);
+}
+
+.od-vault__line {
   display: flex;
-  flex-direction: column;
-  gap: calc(var(--space-unit) * 0.5);
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0 0;
+}
+
+.od-vault__code {
+  flex: 1;
   min-width: 0;
-}
-
-.detail-card-name {
-  margin: 0;
-  font-size: var(--fs-label);
-  color: var(--text-muted);
-}
-
-/* 卡号与「显示/隐藏」眼睛同一行：眼睛贴着码，避免用户看不出它能点 */
-.detail-card-line {
-  display: flex;
-  align-items: center;
-  gap: calc(var(--space-unit) * 1);
-  margin: 0;
-}
-
-.detail-card-no {
-  font-family: var(--font-mono);
-  font-size: var(--fs-sm);
-  color: var(--text-primary);
+  font-family: var(--ec-font-mono);
+  font-size: 16px;
+  letter-spacing: 0.08em;
+  color: var(--ec-text-primary);
   word-break: break-all;
 }
 
-.detail-card-reveal {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  font-size: var(--fs-sm);
-}
-
-/* 已撤销（订单退款）：卡号仍可见（凭证），但要明确它已不能用 */
-.detail-card-revoked {
-  margin: 0;
-  font-size: var(--fs-label);
-  color: var(--danger);
-}
-
-.detail-card-copy {
-  flex-shrink: 0;
-}
-
-.detail-totals {
-  display: flex;
-  flex-direction: column;
-  gap: calc(var(--space-unit) * 1.25);
-  margin: calc(var(--space-unit) * 2.5) 0 0;
-  padding-top: calc(var(--space-unit) * 2);
-  border-top: var(--stroke-width) solid var(--divider);
-}
-
-.detail-total-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: calc(var(--space-unit) * 2);
-  font-size: var(--fs-sm);
-  color: var(--text-secondary);
-}
-
-.detail-total-row dd {
-  margin: 0;
-  font-family: var(--font-mono);
-  color: var(--text-primary);
-}
-
-.detail-amount {
-  font-size: var(--fs-price);
-  font-weight: var(--fw-price);
-}
-
-.detail-meta {
-  display: flex;
-  flex-direction: column;
-  gap: calc(var(--space-unit) * 1.5);
-  margin: 0;
-}
-
-.detail-meta-row {
+.od-iconbtn {
   display: grid;
-  grid-template-columns: calc(var(--space-unit) * 11) minmax(0, 1fr);
-  gap: calc(var(--space-unit) * 1.5);
-  font-size: var(--fs-sm);
+  place-items: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  color: var(--ec-text-secondary);
+  background: none;
+  border: 1px solid var(--ec-border-default);
+  border-radius: var(--ec-radius-xs);
+  cursor: pointer;
 }
 
-.detail-meta-row dt {
-  color: var(--text-muted);
+.od-iconbtn:hover {
+  color: var(--ec-text-primary);
+  border-color: var(--ec-border-strong);
 }
 
-.detail-meta-row dd {
+.od-vault__copy {
+  flex: 0 0 auto;
+}
+
+.od-vault__revoked {
+  margin: 6px 0 0;
+  font-size: 11px;
+  color: var(--ec-danger-text);
+}
+
+.od-contact {
+  display: grid;
+  gap: 0;
+  margin: 12px 0 0;
+}
+
+.od-contact__row {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 20px;
+  padding: 12px 0;
+  font-size: 12px;
+  border-bottom: 1px dashed var(--ec-border-subtle);
+}
+
+.od-contact__row dt {
+  color: var(--ec-text-tertiary);
+}
+
+.od-contact__row dd {
   margin: 0;
-  color: var(--text-primary);
-  overflow-wrap: anywhere;
+  color: var(--ec-text-primary);
+  word-break: break-word;
 }
 
-/* 时间线：一条竖向发丝线 + 节点圆点，只列出已发生的节点 */
-.timeline {
+.od-rail {
+  position: sticky;
+  top: 96px;
+  display: grid;
+  gap: 28px;
+  min-width: 0;
+}
+
+.od-state {
+  padding: 20px;
+  background: var(--ec-bg-surface);
+  border: 1px solid var(--ec-border-default);
+}
+
+.od-state__row {
+  margin-top: 14px;
+}
+
+.od-stamp {
+  display: inline-block;
+  padding: 6px 10px;
+  font-family: var(--ec-font-mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--ec-text-secondary);
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  transform: rotate(-2deg);
+}
+
+.od-stamp.u-tag--warning {
+  color: var(--ec-warning-text);
+}
+
+.od-stamp.u-tag--accent {
+  color: var(--ec-action-primary);
+}
+
+.od-stamp.u-tag--success {
+  color: var(--ec-success-text);
+}
+
+.od-stamp.u-tag--danger {
+  color: var(--ec-danger-text);
+}
+
+.od-state__note {
+  margin: 16px 0 0;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--ec-text-secondary);
+}
+
+.od-state__next {
+  margin: 10px 0 0;
+  padding-left: 10px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--ec-text-primary);
+  border-left: 2px solid var(--ec-action-primary);
+}
+
+.od-journey-block {
+  padding-top: 20px;
+  border-top: 1px solid var(--ec-border-default);
+}
+
+.od-journey {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: calc(var(--space-unit) * 1.5);
-  margin: 0;
-  padding: 0 0 0 calc(var(--space-unit) * 2.5);
+  margin: 16px 0 0;
+  padding: 0;
   list-style: none;
 }
 
-.timeline::before {
-  content: '';
+.od-journey::before {
   position: absolute;
-  top: calc(var(--space-unit) * 0.75);
-  bottom: calc(var(--space-unit) * 0.75);
-  left: calc(var(--space-unit) * 0.25);
-  width: var(--stroke-width);
-  background: var(--divider);
+  top: 8px;
+  bottom: 8px;
+  left: 13px;
+  width: 1px;
+  content: '';
+  background: var(--ec-border-default);
 }
 
-.timeline-item {
+.od-journey__item {
   position: relative;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 14px;
+  padding-bottom: 20px;
+}
+
+.od-journey__node {
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  font-family: var(--ec-font-mono);
+  font-size: 9px;
+  color: var(--ec-text-tertiary);
+  background: var(--ec-bg-base);
+  border: 1px solid var(--ec-border-default);
+  border-radius: 50%;
+}
+
+.od-journey__item.is-done .od-journey__node {
+  color: var(--ec-text-primary);
+  background: var(--ec-bg-surface);
+  border-color: var(--ec-text-primary);
+}
+
+.od-journey__item.is-todo .od-journey__node {
+  color: var(--ec-action-primary);
+  border-color: var(--ec-action-primary);
+  border-style: dashed;
+}
+
+.od-journey__item.is-cancelled .od-journey__node {
+  color: var(--ec-danger-text);
+  border-color: var(--ec-danger);
+}
+
+.od-journey__label {
+  margin: 3px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ec-text-primary);
+}
+
+.od-journey__time {
+  margin: 2px 0 0;
+  font-family: var(--ec-font-mono);
+  font-size: 10px;
+  color: var(--ec-text-tertiary);
+}
+
+.od-note {
+  margin: 10px 0 0;
+  font-size: 11px;
+  line-height: 1.7;
+  color: var(--ec-text-secondary);
+}
+
+.od-note--warn {
+  padding: 12px 14px;
+  color: var(--ec-warning-text);
+  background: var(--ec-warning-soft);
+  border-left: 2px solid var(--ec-warning);
+}
+
+.od-refund {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.7;
+  color: var(--ec-text-tertiary);
+}
+
+.od-payment {
+  margin-top: 48px;
+  padding-top: 24px;
+  border-top: 1px solid var(--ec-border-strong);
+}
+
+.od-payment .od-block__head {
+  margin-bottom: 16px;
+}
+
+.od-actions {
   display: flex;
   align-items: center;
-  gap: calc(var(--space-unit));
-  font-size: var(--fs-sm);
-  color: var(--text-secondary);
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 40px;
+  padding-top: 20px;
+  border-top: 1px solid var(--ec-border-default);
 }
 
-.timeline-dot {
-  position: absolute;
-  left: calc(var(--space-unit) * -2.5);
-  width: calc(var(--space-unit));
-  height: calc(var(--space-unit));
-  background: var(--text-muted);
-  border-radius: var(--radius-pill);
+.od-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--ec-text-secondary);
+  text-decoration: none;
 }
 
-.timeline-item--done .timeline-dot {
-  background: var(--success);
+.od-back:hover {
+  color: var(--ec-text-primary);
 }
 
-.timeline-item--cancelled .timeline-dot {
-  background: var(--danger);
+.od-actions__right {
+  display: flex;
+  gap: 10px;
 }
 
-.timeline-item--todo {
-  color: var(--text-muted);
+.od-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 18px;
+  font: inherit;
+  font-size: 12px;
+  border-radius: var(--ec-radius-xs);
+  cursor: pointer;
 }
 
-.order-detail-actions {
-  margin-top: var(--section-gap);
+.od-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 
-/* 退款引导：只解释「怎么退」，不渲染会失败的自助按钮 */
-.order-detail-refund-tip {
-  margin: calc(var(--space-unit) * 2) 0 0;
-  font-size: var(--fs-sm);
-  color: var(--text-secondary);
+.od-btn--ghost {
+  color: var(--ec-text-secondary);
+  background: transparent;
+  border: 1px solid var(--ec-border-default);
 }
 
-.order-detail-refund-link {
-  color: var(--accent);
-  text-decoration: underline;
+.od-btn--ghost:hover:not(:disabled) {
+  color: var(--ec-text-primary);
+  border-color: var(--ec-border-strong);
 }
 
-/* 结果块（下单成功 / 订单不存在）：模板样式来自 .ec-redeem-result，这里只补页面间距 */
-.order-result {
-  margin-block: var(--ec-space-6);
+.od-btn--solid {
+  color: var(--ec-text-on-action);
+  background: var(--ec-action-primary);
+  border: 1px solid var(--ec-action-primary);
 }
 
-/* ── 响应式：断点统一 1199 / 991 / 767 / 575 ────────────────── */
+.od-btn--solid:hover:not(:disabled) {
+  background: var(--ec-action-primary-hover);
+}
+
+@media (min-width: 768px) and (max-width: 991px) {
+  /* 平板保留双栏：订单详情不是商品图版，单栏会把状态/时间线推到第二屏之外。 */
+  .od-grid {
+    grid-template-columns: minmax(0, 1fr) 280px;
+  }
+}
+
 @media (max-width: 767px) {
-  .order-title-value {
-    font-size: calc(var(--fs-h3));
-  }
-
-  .order-detail-actions {
-    margin-top: calc(var(--section-gap) * var(--mobile-section-scale));
-  }
-}
-
-@media (max-width: 575px) {
-  .detail-meta-row {
+  .od-hero__body {
     grid-template-columns: minmax(0, 1fr);
-    gap: calc(var(--space-unit) * 0.25);
+    gap: 24px;
+  }
+
+  .od-hero__amount {
+    padding-top: 24px;
+    padding-left: 0;
+    border-top: 1px solid var(--ec-border-default);
+    border-left: 0;
+  }
+
+  .od-price {
+    font-size: 52px;
+  }
+
+  .od-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .od-rail {
+    position: static;
+    order: -1;
+  }
+
+  .od-flash {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .od-flash__actions {
+    width: 100%;
+    margin-left: 44px;
+  }
+
+  .od-hero {
+    padding-bottom: 24px;
+  }
+
+  .od-hero__title {
+    font-size: 40px;
+  }
+
+  .od-hero__no {
+    font-size: 11px;
+  }
+
+  .od-item {
+    grid-template-columns: 24px 52px minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .od-item__thumb {
+    width: 52px;
+    height: 52px;
+  }
+
+  .od-item__subtotal {
+    grid-column: 3;
+    margin-top: 2px;
+    text-align: right;
+  }
+
+  .od-sum {
+    max-width: none;
+  }
+
+  .od-contact__row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .od-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .od-actions__right {
+    flex-direction: column;
+  }
+
+  .od-btn {
+    width: 100%;
   }
 }
 </style>

@@ -60,11 +60,11 @@ test('下单成功走 success 模板，标题复用 TRADE.checkoutSuccess', () =
   assert.ok(block, '成功分支必须由 showCreated 控制')
 
   const html = block[0]
-  assert.match(html, /ec-redeem-result--success/, '下单成功应用 success 模板')
-  assert.match(html, /ec-redeem-result__icon[\s\S]*check-circle/, '成功模板图标应是 check-circle')
+  assert.match(html, /class="od-flash"/, '下单成功用紧凑的档案回执，而不是整块 Result')
+  assert.match(html, /od-flash__mark[\s\S]*check-circle/, '回执图标应是 check-circle')
   assert.ok(html.includes('{{ TRADE.checkoutSuccess }}'), '标题应与下单成功的提示同源')
   assert.ok(html.includes('order.order_no'), '说明里要带上订单号')
-  assert.match(html, /ec-redeem-result__actions/, '结果块必须有动作区')
+  assert.match(html, /od-flash__actions/, '回执必须有动作区')
   assert.ok(html.includes('to="/user/orders"'), '成功回执应引导去订单列表')
 
   assert.ok(

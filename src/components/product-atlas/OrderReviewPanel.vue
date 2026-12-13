@@ -87,24 +87,27 @@
 
                 <label class="atlas-review__field">
                   <span class="atlas-review__label">{{ copy.checkoutCoupon }}</span>
-                  <select
-                    v-model="couponCode"
-                    class="atlas-review__input"
-                    :disabled="submitting || quoting || coupons.length === 0"
-                    @change="refreshQuote"
-                  >
-                    <option value="">{{ copy.checkoutCouponNone }}</option>
-                    <option
-                      v-for="coupon in coupons"
-                      :key="coupon.id"
-                      :value="coupon.id"
-                      :disabled="coupon.selectable !== true"
-                    >
-                      {{ couponLabel(coupon) }}
-                    </option>
-                  </select>
-                  <span v-if="coupons.length === 0" class="atlas-review__hint">
+                  <span v-if="coupons.length === 0" class="atlas-review__empty">
                     {{ copy.checkoutCouponEmpty }}
+                  </span>
+                  <span v-else class="atlas-review__select">
+                    <select
+                      v-model="couponCode"
+                      class="atlas-review__input atlas-review__select-input"
+                      :disabled="submitting || quoting"
+                      @change="refreshQuote"
+                    >
+                      <option value="">{{ copy.checkoutCouponNone }}</option>
+                      <option
+                        v-for="coupon in coupons"
+                        :key="coupon.id"
+                        :value="coupon.id"
+                        :disabled="coupon.selectable !== true"
+                      >
+                        {{ couponLabel(coupon) }}
+                      </option>
+                    </select>
+                    <AppIcon name="chevron-down" class="atlas-review__select-icon" />
                   </span>
                 </label>
 
@@ -117,14 +120,27 @@
                       type="number"
                       inputmode="numeric"
                       min="0"
-                      step="100"
-                      :disabled="submitting || quoting || maxPoints <= 0"
-                      @change="refreshQuote"
+                      :max="maxUsablePoints"
+                      step="1"
+                      :placeholder="pointsBalance === 0 ? '暂无可用积分' : '0'"
+                      :disabled="submitting || quoting || maxUsablePoints <= 0"
+                      @input="onPointsInput"
+                      @blur="refreshQuote"
                     />
                     <button
+                      v-if="pointsInput !== ''"
+                      type="button"
+                      class="atlas-review__mini atlas-review__mini--clear"
+                      :disabled="submitting || quoting"
+                      @click="clearPoints"
+                    >
+                      {{ copy.checkoutPointsClear }}
+                    </button>
+                    <button
+                      v-else
                       type="button"
                       class="atlas-review__mini"
-                      :disabled="submitting || quoting || maxPoints <= 0"
+                      :disabled="submitting || quoting || maxUsablePoints <= 0"
                       @click="useAllPoints"
                     >
                       {{ copy.checkoutUseAllPoints }}
@@ -138,7 +154,7 @@
                 <p v-if="quoteError" class="atlas-review__quote-error" role="alert">
                   {{ quoteError }}
                   <button type="button" class="atlas-review__retry" @click="refreshQuote">
-                    {{ copy.checkoutQuoteLoading }}
+                    {{ copy.checkoutQuoteRetry }}
                   </button>
                 </p>
               </section>
@@ -149,22 +165,22 @@
                   <dd>{{ formatPrice(originalAmount) }}</dd>
                 </div>
                 <div
+                  v-if="memberDiscount > 0"
                   class="atlas-review__sum-row atlas-review__sum-row--discount"
-                  :class="{ 'is-empty': memberDiscount <= 0 }"
                 >
                   <dt>{{ copy.checkoutMemberDiscount }}</dt>
                   <dd>- {{ formatPrice(memberDiscount) }}</dd>
                 </div>
                 <div
+                  v-if="couponDiscount > 0"
                   class="atlas-review__sum-row atlas-review__sum-row--discount"
-                  :class="{ 'is-empty': couponDiscount <= 0 }"
                 >
                   <dt>{{ copy.checkoutCouponDiscount }}</dt>
                   <dd>- {{ formatPrice(couponDiscount) }}</dd>
                 </div>
                 <div
+                  v-if="pointsDiscount > 0"
                   class="atlas-review__sum-row atlas-review__sum-row--discount"
-                  :class="{ 'is-empty': pointsDiscount <= 0 }"
                 >
                   <dt>{{ copy.checkoutPointsDiscount }}（{{ pointsUsed }} 积分）</dt>
                   <dd>- {{ formatPrice(pointsDiscount) }}</dd>
@@ -233,12 +249,13 @@
  * 手续费必须在这里出现：用户在点「支付」之前就要知道 9% 通道费，
  * 而不是到了收银台才发现金额变高。金额一律用整数分算。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import { formatUtils } from '@/utils/index.js'
 import { calcFeeBreakdown, feePercent } from '@/utils/payFee.js'
 import { couponOptionLabel } from '@/utils/checkout.js'
 import { getAvailable, previewUse } from '@/api/ask/coupon.js'
+import { getAccount } from '@/api/ask/points.js'
 import { archiveNo as productArchiveNo, fillCopy } from '@/utils/productAtlas.js'
 import { useModalA11y } from '@/hooks/useModalA11y'
 import { PRODUCT_ATLAS } from '@/constants/content.js'
@@ -262,6 +279,7 @@ const remark = ref('')
 const coupons = ref([])
 const couponCode = ref('')
 const pointsInput = ref('0')
+const pointsBalance = ref(null)
 const quote = ref(null)
 const quoting = ref(false)
 const quoteError = ref('')
@@ -298,11 +316,26 @@ const discountTotal = computed(() =>
 const maxPoints = computed(() => {
   const cap = Number(quote.value?.limits?.max_points_discount)
   if (!Number.isFinite(cap) || cap <= 0) return 0
-  return Math.floor((cap * 100) / 100) * 100
+  const step = Number(quote.value?.limits?.points_step) || 100
+  return Math.floor((cap * 100) / step) * step
 })
-const pointsHint = computed(() =>
-  copy.value.checkoutPointsHint.replace('{max}', String(maxPoints.value)),
-)
+/** 真正可用的积分：还要受账户余额约束；余额读取失败时交给服务端收口。 */
+const maxUsablePoints = computed(() => {
+  if (!Number.isFinite(Number(pointsBalance.value))) return maxPoints.value
+  return Math.min(maxPoints.value, Math.max(0, Number(pointsBalance.value)))
+})
+const maxPointsAmount = computed(() => {
+  const cap = Number(quote.value?.limits?.max_points_discount)
+  return Number.isFinite(cap) && cap > 0 ? cap : 0
+})
+const pointsHint = computed(() => {
+  if (pointsBalance.value === 0) return '当前积分 0，暂不可抵扣'
+  const usableAmount = Math.min(maxPointsAmount.value, maxUsablePoints.value / 100)
+  return fillCopy(copy.value.checkoutPointsHint, {
+    amount: usableAmount.toFixed(2),
+    points: String(maxUsablePoints.value),
+  })
+})
 
 const breakdown = computed(() => calcFeeBreakdown(payableFen.value, props.feeRate))
 const percent = computed(() => feePercent(props.feeRate))
@@ -347,9 +380,25 @@ async function loadCoupons() {
       productIds: String(props.product?.id || ''),
     })
     coupons.value = Array.isArray(data?.coupons) ? data.coupons : []
+    if (coupons.value.length === 0) couponCode.value = ''
   } catch {
     // 优惠券是增强项：拿不到就按无券走，不阻断下单
     coupons.value = []
+    couponCode.value = ''
+  }
+}
+
+/** 先读余额再让用户输入：余额为 0 时输入框直接禁用，避免「输完才报积分不足」。 */
+async function loadPoints() {
+  try {
+    const { data } = await getAccount()
+    const points = Number(data?.points)
+    pointsBalance.value = Number.isFinite(points) ? Math.max(0, Math.floor(points)) : null
+  } catch {
+    pointsBalance.value = null
+  }
+  if (pointsBalance.value === 0) {
+    pointsInput.value = ''
   }
 }
 
@@ -357,8 +406,14 @@ async function loadCoupons() {
  * 用服务端结算内核试算，和 createOrder 同源，保证「这里看到多少，下单就扣多少」。
  * 券不可用/积分超限时服务端 400/409，这里展示 message 并阻止提交。
  */
+let quoteTimer = null
+
 async function refreshQuote() {
   if (!props.product?.id) return
+  if (quoteTimer) {
+    clearTimeout(quoteTimer)
+    quoteTimer = null
+  }
   quoting.value = true
   quoteError.value = ''
   try {
@@ -371,22 +426,48 @@ async function refreshQuote() {
     quote.value = data || null
   } catch (error) {
     const body = error?.response?.data || {}
-    quote.value = null
+    // 保留上一次成功的试算：用户输错积分时，合计不应瞬间归零或跳回原价。
     quoteError.value = body.message || error?.message || copy.value.checkoutQuoteFailed
   } finally {
     quoting.value = false
   }
 }
 
+/**
+ * 积分输入不要「输错就锁死」：输入时先清掉旧错误并防抖重算，
+ * 清空也要能立刻恢复可提交状态，否则只能取消订单重来。
+ */
+function onPointsInput() {
+  let digits = String(pointsInput.value ?? '').replace(/\D/g, '')
+  const cap = maxUsablePoints.value
+  if (cap > 0 && Number(digits) > cap) digits = String(cap)
+  pointsInput.value = digits
+  quoteError.value = ''
+  if (quoteTimer) clearTimeout(quoteTimer)
+  quoteTimer = setTimeout(refreshQuote, 450)
+}
+
+function clearPoints() {
+  pointsInput.value = ''
+  quoteError.value = ''
+  refreshQuote()
+}
+
 function useAllPoints() {
-  if (maxPoints.value <= 0) return
-  pointsInput.value = String(maxPoints.value)
+  if (maxUsablePoints.value <= 0) return
+  pointsInput.value = String(maxUsablePoints.value)
+  quoteError.value = ''
   refreshQuote()
 }
 
 onMounted(() => {
   loadCoupons()
+  loadPoints()
   refreshQuote()
+})
+
+onBeforeUnmount(() => {
+  if (quoteTimer) clearTimeout(quoteTimer)
 })
 
 function requestClose() {
@@ -687,6 +768,41 @@ function submit() {
   border-color: var(--ec-action-primary);
 }
 
+.atlas-review__field.is-disabled .atlas-review__label {
+  color: var(--ec-text-tertiary);
+}
+
+.atlas-review__select {
+  position: relative;
+  display: block;
+  width: min(100%, 252px);
+}
+
+.atlas-review__select-input {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 34px;
+  cursor: pointer;
+}
+
+.atlas-review__select-input:disabled {
+  color: var(--ec-text-tertiary);
+  background: var(--ec-bg-muted);
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+.atlas-review__select-icon {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  width: 12px;
+  height: 12px;
+  color: var(--ec-text-tertiary);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
 .atlas-review__input--area {
   resize: vertical;
   min-height: 56px;
@@ -758,6 +874,17 @@ function submit() {
   color: var(--ec-text-tertiary);
 }
 
+.atlas-review__empty {
+  display: flex;
+  align-items: center;
+  min-height: 42px;
+  padding: 0 12px;
+  font-size: 13px;
+  color: var(--ec-text-tertiary);
+  background: var(--ec-bg-sunken);
+  border: 1px dashed var(--ec-border-subtle);
+}
+
 .atlas-review__quote-error {
   grid-column: 1 / -1;
   margin: 0;
@@ -820,11 +947,6 @@ function submit() {
 
 .atlas-review__sum-row--discount dd {
   color: var(--ec-success-text);
-}
-
-/* 0 元优惠行保留在账目中（用户要看到全部优惠），但降为次要色，避免三行绿字制造“已省钱”的错觉。 */
-.atlas-review__sum-row--discount.is-empty dd {
-  color: var(--ec-text-tertiary);
 }
 
 .atlas-review__sum-row--discount-total {
