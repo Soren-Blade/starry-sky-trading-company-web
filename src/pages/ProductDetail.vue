@@ -1,194 +1,241 @@
 <template>
-  <div class="page-shell product-page">
-    <!-- 加载 / 失败：失败态同时承担「商品不存在」与「网络错误」两种情形，
-         两者对用户的下一步动作是同一个 —— 回上一页或去热门推荐 -->
-    <div v-if="loading" class="u-loading-block" role="status">
-      <span class="u-spinner u-spinner--lg" aria-hidden="true"></span>
-      <span>{{ PRODUCT_GRID.detailLoading }}</span>
+  <div class="page-shell atlas-page">
+    <!-- 加载：骨架比 spinner 更早给出「这一页长什么样」，减少布局跳动 -->
+    <div v-if="loading" class="atlas-loading" aria-busy="true">
+      <div class="atlas-loading__status" role="status">
+        <span class="u-spinner u-spinner--lg" aria-hidden="true" />
+        <span>{{ PRODUCT_ATLAS.loading }}</span>
+      </div>
+      <div class="atlas-skeleton" aria-hidden="true">
+        <div class="atlas-skeleton__plate" />
+        <div class="atlas-skeleton__info">
+          <span class="atlas-skeleton__line atlas-skeleton__line--sm" />
+          <span class="atlas-skeleton__line atlas-skeleton__line--xl" />
+          <span class="atlas-skeleton__line atlas-skeleton__line--md" />
+          <span class="atlas-skeleton__line atlas-skeleton__line--price" />
+          <span class="atlas-skeleton__line atlas-skeleton__line--lg" />
+        </div>
+      </div>
     </div>
 
-    <div v-else-if="error" class="page-empty">
+    <!-- 失败态同时承担「不存在 / 已下架 / 网络错误」：下一步动作是同一个 -->
+    <div v-else-if="error" class="page-empty atlas-missing">
       <p class="page-empty-title">{{ error }}</p>
-      <div class="page-actions product-fallback">
-        <router-link to="/hot" class="u-btn-primary">{{ PRODUCT_GRID.fallbackHot }}</router-link>
-        <button type="button" class="u-btn-secondary" @click="goBack">
-          {{ PRODUCT_GRID.detailBack }}
-        </button>
+      <div class="page-actions">
+        <router-link to="/hot" class="u-btn-primary">{{ PRODUCT_ATLAS.fallbackHot }}</router-link>
+        <button type="button" class="u-btn-secondary" @click="goBack">{{ PRODUCT_ATLAS.back }}</button>
       </div>
     </div>
 
     <template v-else-if="product">
-      <!-- 面包屑：给深链进来的用户一条回退路径（末项是当前页，不可点） -->
       <PageBreadcrumb :items="breadcrumbItems" />
 
-      <div class="product-layout">
-        <!-- 媒体区 -->
-        <figure class="product-media">
-          <SmartImage
-            v-if="product.main_image_url"
-            :src="product.main_image_url"
-            :alt="title"
-            fallback-icon="shopping-bag"
-            fallback-class="product-media-placeholder"
-            loading="eager"
-          />
-          <div v-else class="product-media-placeholder" aria-hidden="true">
-            <AppIcon name="shopping-bag" />
+      <div class="atlas-top">
+        <ProductPlate
+          :product="viewProduct"
+          class="atlas-top__plate"
+          :plate-note="PRODUCT_ATLAS.plateNote"
+        />
+
+        <div class="atlas-dossier">
+          <div class="atlas-file">
+            <span class="atlas-file__eyebrow">{{ PRODUCT_ATLAS.eyebrow }}</span>
+            <span class="atlas-file__no">{{ PRODUCT_ATLAS.noLabel }} {{ archiveNumber }}</span>
           </div>
-          <span v-if="isOut" class="u-tag u-tag--danger product-flag">
-            {{ PRODUCT_GRID.soldOut }}
-          </span>
-          <span v-else-if="product.discount_percent > 0" class="u-discount product-flag">
-            -{{ Math.round(product.discount_percent) }}%
-          </span>
-        </figure>
 
-        <!-- 信息区 -->
-        <div class="product-info">
-          <p class="page-shell-eyebrow">{{ PAGES.product.eyebrow }}</p>
-          <h1 class="page-shell-title product-title">{{ title }}</h1>
-          <p v-if="subtitle" class="product-subtitle">{{ subtitle }}</p>
+          <h1 class="atlas-title">{{ title }}</h1>
+          <p v-if="subtitle" class="atlas-subtitle">{{ subtitle }}</p>
 
-          <p class="product-prices">
-            <span class="u-price">
-              <span>{{ price.prefix }}{{ price.integer }}</span>
-              <span v-if="price.decimals" class="u-price-decimals">.{{ price.decimals }}</span>
-            </span>
-            <span v-if="showOriginal" class="u-price-original">{{ originalPrice.text }}</span>
+          <div class="atlas-price-row">
+            <p class="atlas-price">
+              <span class="atlas-price__sym">{{ price.prefix }}</span>
+              <span class="atlas-price__int">{{ price.integer }}</span>
+              <span v-if="price.decimals" class="atlas-price__dec">.{{ price.decimals }}</span>
+            </p>
+            <div class="atlas-price-side">
+              <p v-if="showOriginal" class="atlas-original">
+                <span>{{ PRODUCT_ATLAS.originalLabel }}</span>
+                <s>{{ formatPrice(product.original_price) }}</s>
+              </p>
+              <span v-if="savedAmount > 0" class="atlas-save">{{ saveLabel }}</span>
+            </div>
+          </div>
+
+          <ProductReadouts :product="product" class="atlas-readouts" />
+
+          <p v-if="deliveryNote" class="atlas-delivery">
+            <span class="atlas-delivery__label">{{ PRODUCT_ATLAS.deliveryLabel }}</span>
+            <span class="atlas-delivery__text">{{ deliveryNote }}</span>
           </p>
 
-          <dl class="product-stats">
-            <div class="product-stat">
-              <dt>{{ PRODUCT_GRID.viewsLabel }}</dt>
-              <dd>{{ formatReviewCount(product.view_count) }}</dd>
-            </div>
-            <div class="product-stat">
-              <dt>{{ PRODUCT_GRID.salesLabel }}</dt>
-              <dd>{{ formatReviewCount(product.sales_count) }}</dd>
-            </div>
-            <div class="product-stat">
-              <dt>{{ PRODUCT_GRID.stockLabel }}</dt>
-              <dd :class="{ out: isOut }">{{ product.stock_quantity }}</dd>
-            </div>
-          </dl>
-
-          <!--
-            交付说明：按 `goods_type` 告诉用户这件商品怎么交付（卡密 / 物流 /
-            客服 / 账号），不是装饰。文案在 constants/content.js 的 GOODS_TYPE，
-            拼接规则在 utils/goodsType.js；形态缺失或非法时整段不渲染。
-          -->
-          <p v-if="deliveryNote" class="ec-alert ec-alert--info product-delivery" role="note">
-            <span class="ec-alert__body">{{ deliveryNote }}</span>
+          <p v-if="product.is_card_product" class="atlas-warning" role="note">
+            {{ CARD_PRODUCT.noticeBefore }}
           </p>
 
-          <!--
-            卡密商品的退款政策：必须在下单前说清楚。付款成功后服务端立刻发卡并把
-            订单置为「已完成」，没有可撤回的交付物 —— 事后才告知等于欺瞒。
-            用 --warning 而不是 --info：这是「不可退」的硬约束，不是中性说明。
-          -->
-          <p
-            v-if="product.is_card_product"
-            class="ec-alert ec-alert--warning product-delivery product-no-refund"
-            role="note"
-          >
-            <span class="ec-alert__body">{{ CARD_PRODUCT.noticeBefore }}</span>
-          </p>
+          <div class="atlas-buy">
+            <div class="atlas-qty">
+              <span id="atlas-qty-label" class="atlas-qty__label">{{ PRODUCT_ATLAS.quantity }}</span>
+              <div class="atlas-stepper" role="group" aria-labelledby="atlas-qty-label">
+                <button
+                  type="button"
+                  class="atlas-stepper__btn"
+                  :aria-label="PRODUCT_ATLAS.decreaseQty"
+                  :disabled="quantity <= 1 || isOut"
+                  @click="setQuantity(quantity - 1)"
+                >
+                  −
+                </button>
+                <input
+                  id="atlas-qty"
+                  v-model.number="quantity"
+                  class="atlas-stepper__input"
+                  type="number"
+                  min="1"
+                  :max="maxQuantity"
+                  inputmode="numeric"
+                  :aria-label="PRODUCT_ATLAS.quantity"
+                  :disabled="isOut"
+                  @change="normalizeQuantity"
+                />
+                <button
+                  type="button"
+                  class="atlas-stepper__btn"
+                  :aria-label="PRODUCT_ATLAS.increaseQty"
+                  :disabled="quantity >= maxQuantity || isOut"
+                  @click="setQuantity(quantity + 1)"
+                >
+                  +
+                </button>
+              </div>
+              <span v-if="!isOut" class="atlas-qty__limit">{{ perOrderLabel }}</span>
+            </div>
 
-          <!-- 数量：控件是真 <input type="number">，桌面可键盘输入、移动端唤起数字键盘 -->
-          <div class="u-field product-quantity">
-            <label class="u-field-label" for="product-quantity">{{ PRODUCT_GRID.quantity }}</label>
-            <div class="quantity-control">
+            <div class="atlas-actions">
               <button
                 type="button"
-                class="u-btn-secondary quantity-step"
-                :aria-label="PRODUCT_GRID.decreaseQty"
-                :disabled="quantity <= 1"
-                @click="setQuantity(quantity - 1)"
+                class="atlas-btn atlas-btn--primary"
+                :disabled="isOut || cartBusy"
+                :aria-busy="cartBusy"
+                @click="handleAddToCart"
               >
-                −
+                <span v-if="cartBusy" class="u-spinner u-spinner--sm" aria-hidden="true" />
+                <span>{{ isOut ? PRODUCT_GRID.soldOut : PRODUCT_ATLAS.addToCart }}</span>
               </button>
-              <input
-                id="product-quantity"
-                v-model.number="quantity"
-                class="u-input quantity-input"
-                type="number"
-                min="1"
-                :max="maxQuantity"
-                inputmode="numeric"
-                @change="normalizeQuantity"
-              />
               <button
                 type="button"
-                class="u-btn-secondary quantity-step"
-                :aria-label="PRODUCT_GRID.increaseQty"
-                :disabled="quantity >= maxQuantity"
-                @click="setQuantity(quantity + 1)"
+                class="atlas-btn atlas-btn--outline"
+                :disabled="isOut"
+                aria-controls="atlas-review"
+                :aria-expanded="checkoutOpen"
+                @click="handleBuyNow"
               >
-                +
+                {{ PRODUCT_ATLAS.buyNow }}
+              </button>
+              <button
+                type="button"
+                class="atlas-fav"
+                :class="{ 'atlas-fav--on': isFavorited }"
+                :aria-pressed="isFavorited"
+                :aria-label="favoriteLabel"
+                @click="handleToggleFavorite"
+              >
+                <AppIcon name="heart" :filled="isFavorited" />
               </button>
             </div>
-            <span class="u-field-hint">
-              {{ translate('productGrid.stockLine', PRODUCT_GRID.stockLine, { stock: product.stock_quantity, max: maxQuantity }) }}
-            </span>
           </div>
 
-          <div class="page-actions product-actions">
-            <button
-              type="button"
-              class="u-btn-primary"
-              :disabled="isOut || busy"
-              :aria-busy="busy"
-              @click="handleAddToCart"
-            >
-              <span v-if="busy === 'cart'" class="u-spinner u-spinner--sm" aria-hidden="true"></span>
-              <span>{{ isOut ? PRODUCT_GRID.soldOut : PRODUCT_GRID.addToCart }}</span>
+          <p v-if="!userStore.isLoggedIn" class="atlas-login">
+            <span>{{ PRODUCT_ATLAS.loginHint }}</span>
+            <button type="button" class="atlas-login__btn" @click="userStore.openLoginModal()">
+              {{ PRODUCT_ATLAS.loginAction }}
             </button>
-            <button
-              type="button"
-              class="u-btn-secondary"
-              :disabled="isOut || busy"
-              :aria-busy="busy === 'buy'"
-              @click="handleBuyNow"
-            >
-              <!-- 「立即购买」会先建单再跳转，中间这一两秒原本毫无反馈（按钮只是变灰），
-                   用户会以为没点上而连点，最后下了好几张单 -->
-              <span v-if="busy === 'buy'" class="u-spinner u-spinner--sm" aria-hidden="true"></span>
-              <span>{{ busy === 'buy' ? PRODUCT_GRID.buying : PRODUCT_GRID.buyNow }}</span>
-            </button>
-            <!-- 收藏：图标按钮 + aria-pressed 表达状态 -->
-            <button
-              type="button"
-              class="u-icon-btn product-favorite"
-              :class="{ active: isFavorited }"
-              :aria-pressed="isFavorited"
-              :aria-label="isFavorited
-                ? translate('productGrid.unfavorite', PRODUCT_GRID.unfavorite, { title })
-                : translate('productGrid.favorite', PRODUCT_GRID.favorite, { title })"
-              @click="handleToggleFavorite"
-            >
-              <!-- 实心/空心表达选中状态；颜色仍走 currentColor，因此仍是单色并随主题变化 -->
-              <AppIcon name="heart" :filled="isFavorited" />
-            </button>
-          </div>
-
-          <p v-if="!userStore.isLoggedIn" class="page-note">
-            {{ PRODUCT_GRID.loginHint }}
           </p>
+
+          <div v-if="added" class="atlas-receipt" role="status" aria-live="polite">
+            <span class="atlas-receipt__icon" aria-hidden="true">
+              <AppIcon name="check-circle" style="font-size: 17px" />
+            </span>
+            <div class="atlas-receipt__body">
+              <p class="atlas-receipt__title">{{ PRODUCT_ATLAS.addedTitle }}</p>
+              <p class="atlas-receipt__hint">{{ addedHintText }}</p>
+            </div>
+            <router-link to="/cart" class="atlas-receipt__go">{{ PRODUCT_ATLAS.goCart }}</router-link>
+            <button type="button" class="atlas-receipt__close" @click="added = false">
+              {{ PRODUCT_ATLAS.continueShopping }}
+            </button>
+          </div>
+
+          <div v-if="checkoutOpen" id="atlas-review" ref="reviewEl" class="atlas-review-wrap">
+            <OrderReviewPanel
+              :product="viewProduct"
+              :quantity="quantity"
+              :currency="currency"
+              :submitting="submitting"
+              :error="reviewError"
+              @submit="submitOrder"
+              @cancel="closeReview"
+            />
+          </div>
+
+          <ul class="atlas-trust">
+            <li v-for="item in trustItems" :key="item.title" class="atlas-trust__item">
+              <span class="atlas-trust__icon" aria-hidden="true"><AppIcon :name="item.icon" style="font-size: 15px" /></span>
+              <span class="atlas-trust__body">
+                <span class="atlas-trust__title">{{ item.title }}</span>
+                <span class="atlas-trust__desc">{{ item.desc }}</span>
+              </span>
+            </li>
+          </ul>
         </div>
       </div>
 
-      <!-- 描述：单独一块，长文本不挤压信息区 -->
-      <section v-if="product.description" class="page-panel product-description">
-        <h2 class="page-panel-head">{{ PRODUCT_GRID.descriptionTitle }}</h2>
-        <p class="product-description-text">{{ product.description }}</p>
-      </section>
+      <div class="atlas-doc">
+        <section v-if="product.description" class="atlas-note" aria-labelledby="atlas-note-title">
+          <header class="atlas-section-head">
+            <p class="atlas-eyebrow">{{ PRODUCT_ATLAS.descriptionEyebrow }}</p>
+            <h2 id="atlas-note-title" class="atlas-section-title">{{ PRODUCT_ATLAS.descriptionTitle }}</h2>
+          </header>
+          <p class="atlas-note__text">{{ product.description }}</p>
+        </section>
 
-      <!-- 同类推荐：只取该分类下除自己以外的商品，空则不渲染整块 -->
-      <section v-if="related.length" class="related">
-        <h2 class="related-title">{{ PRODUCT_GRID.relatedTitle }}</h2>
-        <ul class="related-grid">
-          <li v-for="(item, index) in related" :key="item.id" class="related-cell">
-            <ProductCard :product="item" :style="{ '--i': index }" @go-detail="goDetail" @add-to-cart="addToCart" />
+        <ProductSpecSheet
+          :rows="specRows"
+          :eyebrow="PRODUCT_ATLAS.specsEyebrow"
+          :title="PRODUCT_ATLAS.specsTitle"
+          :empty-text="PRODUCT_ATLAS.emptySpecs"
+        />
+      </div>
+
+      <PurchaseFlow
+        :stage="stage"
+        class="atlas-flow-section"
+        :steps="PRODUCT_ATLAS.flow"
+        :eyebrow="PRODUCT_ATLAS.flowEyebrow"
+        :title="PRODUCT_ATLAS.flowTitle"
+        :description="PRODUCT_ATLAS.flowDesc"
+      />
+
+      <section v-if="related.length" class="atlas-related" aria-labelledby="atlas-related-title">
+        <header class="atlas-related__head">
+          <div>
+            <p class="atlas-eyebrow">{{ PRODUCT_ATLAS.relatedEyebrow }}</p>
+            <h2 id="atlas-related-title" class="atlas-section-title">{{ PRODUCT_ATLAS.relatedTitle }}</h2>
+          </div>
+          <router-link v-if="category" :to="`/category/${category.id}`" class="atlas-related__link">
+            {{ PRODUCT_ATLAS.relatedLink }}
+            <AppIcon name="chevron-right" style="font-size: 13px" />
+          </router-link>
+        </header>
+
+        <ul class="atlas-related__grid">
+          <li v-for="(item, index) in related" :key="item.id" class="atlas-related__cell">
+            <ProductCard
+              :product="item"
+              variant="atlas"
+              :style="{ '--i': index }"
+              @go-detail="goDetail"
+              @add-to-cart="addToCart"
+            />
           </li>
         </ul>
       </section>
@@ -198,32 +245,38 @@
 
 <script setup>
 /**
- * 商品详情页
+ * 商品详情 —— 星图档案
  *
- * 数据来自 `GET /shop/getProduct/:id`（公开接口，深链可直接打开）。
- * 服务端对已下架商品返回 404，因此这里不需要再判 `status` ——
- * 「不存在」与「已下架」对用户是同一件事：看不到这件商品。
+ * 一屏之内回答四个问题：这是什么（图版 + 标题）、多少钱（价格 +
+ * 省额）、还能不能买（读数 + 交付）、买了会怎样（数量 + 加购 / 立即购买）。
+ * 页面下半段才是档案正文、规格与购买流程。
  *
- * 与商品卡的分工：卡片只做「看」与「加购」，真正的数量选择与立即购买在这里。
+ * 闭环：加购 → 内联回执（去购物车）；立即购买 → 内联订单确认 →
+ * 创建订单 → 订单详情支付。详情页自己不收款，支付状态始终以订单接口为准。
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import api from '@/api/index'
 import AppIcon from '@/components/AppIcon.vue'
-import SmartImage from '@/components/SmartImage.vue'
 import ProductCard from '@/components/ProductCard.vue'
 import PageBreadcrumb from '@/components/PageBreadcrumb.vue'
+import ProductPlate from '@/components/product-atlas/ProductPlate.vue'
+import ProductReadouts from '@/components/product-atlas/ProductReadouts.vue'
+import ProductSpecSheet from '@/components/product-atlas/ProductSpecSheet.vue'
+import PurchaseFlow from '@/components/product-atlas/PurchaseFlow.vue'
+import OrderReviewPanel from '@/components/product-atlas/OrderReviewPanel.vue'
 import { useShopStore } from '@/stores/shop'
 import { useThemeStore } from '@/stores/theme'
 import { useFavoriteStore } from '@/stores/favorite'
 import { useUserStore } from '@/stores/user'
+import { useCartStore } from '@/stores/cart'
 import { useProductActions } from '@/hooks/useProductActions'
 import { notify } from '@/hooks/useToast/index.js'
 import { formatUtils } from '@/utils/index.js'
 import { buildDeliveryNote } from '@/utils/goodsType.js'
-import { PAGES, PRODUCT_GRID, CARD_PRODUCT } from '@/constants/index.js'
-import { translate } from '@/i18n/index.js'
+import { archiveNo, savingsAmount, atlasStage, buildSpecRows, fillCopy } from '@/utils/productAtlas.js'
+import { PRODUCT_GRID, CARD_PRODUCT, PRODUCT_ATLAS, GOODS_TYPE } from '@/constants/index.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -231,8 +284,8 @@ const shopStore = useShopStore()
 const themeStore = useThemeStore()
 const favoriteStore = useFavoriteStore()
 const userStore = useUserStore()
+const cartStore = useCartStore()
 const { addToCart, buyNow, goDetail } = useProductActions()
-
 const { shopClass } = storeToRefs(shopStore)
 
 const product = ref(null)
@@ -240,15 +293,19 @@ const related = ref([])
 const loading = ref(true)
 const error = ref('')
 const quantity = ref(1)
-/** 进行中的动作（'cart' / 'buy' / null）—— 用来禁用按钮并显示内联 spinner */
-const busy = ref(null)
+const cartBusy = ref(false)
+const submitting = ref(false)
+const reviewError = ref('')
+const added = ref(false)
+const checkoutOpen = ref(false)
+const orderCreated = ref(false)
+const reviewEl = ref(null)
 
-const formatReviewCount = formatUtils.formatReviewCount
-
-const title = computed(
-  () => product.value?.main_title || product.value?.sub_title || '商品'
-)
+const title = computed(() => product.value?.main_title || product.value?.sub_title || PRODUCT_ATLAS.untitled)
 const subtitle = computed(() => product.value?.sub_title || '')
+const imageUrl = computed(() => product.value?.image_url || product.value?.main_image_url || '')
+/** 图版 / 订单确认需要统一的展示字段：接口列表用 image_url，详情用 main_image_url */
+const viewProduct = computed(() => ({ ...(product.value || {}), title: title.value, image_url: imageUrl.value }))
 
 const currency = computed(() => ({
   prefix: themeStore.pricePrefix,
@@ -256,13 +313,13 @@ const currency = computed(() => ({
 }))
 
 const price = computed(() => formatUtils.splitPrice(product.value?.price, currency.value))
-const originalPrice = computed(() =>
-  formatUtils.splitPrice(product.value?.original_price, currency.value)
-)
+const savedAmount = computed(() => savingsAmount(product.value))
+const showOriginal = computed(() => Number(product.value?.original_price) > Number(product.value?.price))
+const formatPrice = (value) => formatUtils.formatPrice(value, currency.value)
+const archiveNumber = computed(() => archiveNo(product.value))
+const saveLabel = computed(() => fillCopy(PRODUCT_ATLAS.saveLabel, { amount: formatPrice(savedAmount.value) }))
+const addedHintText = computed(() => fillCopy(PRODUCT_ATLAS.addedHint, { count: cartStore.count }))
 
-const showOriginal = computed(() => Boolean(product.value?.has_discount))
-
-/** 形态交付说明：形态缺失/非法时为空串，模板据此不显示这一段 */
 const deliveryNote = computed(() => buildDeliveryNote(product.value))
 
 const isOut = computed(() => {
@@ -272,7 +329,7 @@ const isOut = computed(() => {
   return Number(item.stock_quantity) <= 0
 })
 
-/** 单笔最多 999 件（与服务端 cart_items 的 CHECK、orders 的数量上限一致） */
+/** 单笔最多 999 件（与服务端数量上限一致） */
 const maxQuantity = computed(() => {
   const stock = Number(product.value?.stock_quantity)
   if (!Number.isFinite(stock) || stock <= 0) return 1
@@ -283,32 +340,50 @@ const isFavorited = computed(() =>
   product.value ? favoriteStore.isProductFavorited(product.value.id) : false
 )
 
-/** 所属分类：从已加载的分类树里找，找不到就不显示面包屑那一段 */
+const perOrderLabel = computed(() => fillCopy(PRODUCT_ATLAS.perOrder, { max: maxQuantity.value }))
+
+const favoriteLabel = computed(() =>
+  fillCopy(isFavorited.value ? PRODUCT_ATLAS.unfavorite : PRODUCT_ATLAS.favorite, { title: title.value })
+)
+
 const category = computed(() => {
   const id = product.value?.category_id
   if (id === null || id === undefined) return null
-  const found = (shopClass.value || []).find((item) => Number(item.id) === Number(id))
-  return found || null
+  return (shopClass.value || []).find((item) => Number(item.id) === Number(id)) || null
 })
 
-/**
- * 面包屑分段：分类可能缺（分类树没加载 / 商品没挂分类），缺了就跳过这一段，
- * 不要留一个指向 undefined 的空链接。末项固定是商品自身，由组件渲染成当前页。
- */
 const breadcrumbItems = computed(() => {
   const items = [
     { label: '首页', to: '/home' },
     { label: '商品分类', to: '/categories' },
   ]
-  if (category.value) {
-    items.push({
-      label: category.value.category_name,
-      to: `/category/${category.value.id}`,
-    })
-  }
+  if (category.value) items.push({ label: category.value.category_name, to: `/category/${category.value.id}` })
   items.push({ label: title.value })
   return items
 })
+
+const specRows = computed(() =>
+  buildSpecRows(product.value, {
+    labels: {
+      code: PRODUCT_ATLAS.specCode,
+      category: PRODUCT_ATLAS.specCategory,
+      type: PRODUCT_ATLAS.specType,
+      stock: PRODUCT_ATLAS.specStock,
+      weight: PRODUCT_ATLAS.specWeight,
+      dimensions: PRODUCT_ATLAS.specDimensions,
+      listed: PRODUCT_ATLAS.specListed,
+    },
+    categoryName: category.value?.category_name || '',
+    goodsTypeLabel: GOODS_TYPE.labels?.[product.value?.goods_type] || '',
+    stockUnit: PRODUCT_ATLAS.stockUnit,
+  })
+)
+
+const trustItems = computed(() => PRODUCT_ATLAS.trust || [])
+
+const stage = computed(() =>
+  atlasStage({ added: added.value, checkoutOpen: checkoutOpen.value, orderCreated: orderCreated.value })
+)
 
 const normalizeQuantity = () => {
   const raw = Number(quantity.value)
@@ -326,23 +401,61 @@ const goBack = () => {
   else router.push({ name: 'Hot' })
 }
 
+const scrollToReview = () => {
+  nextTick(() => {
+    const heading = reviewEl.value?.querySelector('#atlas-review-title')
+    heading?.focus?.({ preventScroll: true })
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
+    reviewEl.value?.scrollIntoView?.({ behavior: reduced ? 'auto' : 'smooth', block: 'center' })
+  })
+}
+
 const handleAddToCart = async () => {
-  if (busy.value) return
-  busy.value = 'cart'
+  if (cartBusy.value || isOut.value) return
+  cartBusy.value = true
   try {
-    await addToCart(product.value, quantity.value)
+    const result = await addToCart(product.value, quantity.value)
+    if (result?.success) {
+      added.value = true
+      checkoutOpen.value = false
+      orderCreated.value = false
+    }
   } finally {
-    busy.value = null
+    cartBusy.value = false
   }
 }
 
-const handleBuyNow = async () => {
-  if (busy.value) return
-  busy.value = 'buy'
+const handleBuyNow = () => {
+  if (isOut.value) return
+  if (!userStore.isLoggedIn) {
+    userStore.openLoginModal(PRODUCT_GRID.orderNeedLogin)
+    return
+  }
+  checkoutOpen.value = true
+  orderCreated.value = false
+  reviewError.value = ''
+  scrollToReview()
+}
+
+const closeReview = () => {
+  if (submitting.value) return
+  checkoutOpen.value = false
+  reviewError.value = ''
+}
+
+const submitOrder = async ({ contact, remark } = {}) => {
+  if (submitting.value) return
+  submitting.value = true
+  reviewError.value = ''
   try {
-    await buyNow(product.value, quantity.value)
+    const result = await buyNow(product.value, quantity.value, { contact, remark })
+    if (result?.success) {
+      orderCreated.value = true
+    } else {
+      reviewError.value = result?.message || PRODUCT_ATLAS.orderFailed
+    }
   } finally {
-    busy.value = null
+    submitting.value = false
   }
 }
 
@@ -358,23 +471,25 @@ const handleToggleFavorite = async () => {
   else notify.error(result.message)
 }
 
-/** 拉商品（含同类推荐）。推荐失败不影响主内容，因此单独吞掉 */
 const load = async (id) => {
   loading.value = true
   error.value = ''
   product.value = null
   related.value = []
   quantity.value = 1
+  added.value = false
+  checkoutOpen.value = false
+  orderCreated.value = false
+  reviewError.value = ''
 
   try {
     const result = await api.getProduct(id)
     if (!result?.success || !result.data?.product) {
-      error.value = result?.message || PRODUCT_GRID.detailMissing
+      error.value = result?.message || PRODUCT_ATLAS.missing
       return
     }
     product.value = result.data.product
 
-    // 同类商品：复用商品列表接口按 category_id 过滤，取 8 条后去掉自己
     const categoryId = product.value.category_id
     if (categoryId !== null && categoryId !== undefined) {
       const list = await api.getProducts({
@@ -389,23 +504,18 @@ const load = async (id) => {
       related.value = items.filter((item) => Number(item.id) !== Number(product.value.id)).slice(0, 4)
     }
   } catch (err) {
-    error.value = err?.status === 404
-      ? PRODUCT_GRID.detailMissing
-      : err?.message || PRODUCT_GRID.detailMissing
+    error.value = err?.status === 404 ? PRODUCT_ATLAS.missing : err?.message || PRODUCT_ATLAS.missing
   } finally {
     loading.value = false
   }
 }
 
 onMounted(() => {
-  // 分类树用于面包屑；未加载时补一次，失败也不影响详情主体
   if (!shopClass.value.length) shopStore.getCategories()
   favoriteStore.load()
   load(route.params.id)
 })
 
-// 从「同类商品」跳到另一件商品时组件被复用，必须监听路由参数重新拉取，
-// 否则页面会停在上一个商品的数据上
 watch(() => route.params.id, (id) => {
   if (id) load(id)
 })
@@ -413,244 +523,704 @@ watch(() => route.params.id, (id) => {
 
 <style scoped>
 /*
- * 商品详情
+ * 商品档案
  *
- * 外壳（容器宽度、标题带、面板、空态、动作行）来自 global.css 的 .page-shell /
- * .page-panel / .page-empty / .page-actions；这里只写详情页特有的两栏布局。
+ * 版式规则：
+ * - 一屏只允许一个暗面（左侧图版）；右侧档案区保持纸白。
+ * - 强调色只给「主行动 + 当前流程节点 + 省额」，价格/折扣用语义红。
+ * - 间距按 8 的倍数；区块之间用 1px 细线分隔，不用色块堆叠。
  */
 
-/* 左媒体 / 右信息：桌面两栏，991 以下单栏 */
-.product-layout {
+.atlas-page {
+  padding-bottom: 72px;
+}
+
+.atlas-top {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
   align-items: start;
-  gap: var(--section-gap);
+  gap: clamp(32px, 5vw, 72px);
+  margin-top: 22px;
 }
 
-.product-media {
-  position: relative;
-  display: grid;
-  place-items: center;
-  margin: 0;
-  overflow: hidden;
-  background: var(--bg-surface-2);
-  border: var(--stroke-width) solid var(--border);
-  border-radius: var(--radius-card);
-}
-
-.product-media img {
-  display: block;
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
-}
-
-.product-media-placeholder {
-  font-size: calc(var(--fs-display) * 2);
-  line-height: 1;
-  padding: calc(var(--space-unit) * 12) 0;
-}
-
-.product-flag {
-  position: absolute;
-  top: calc(var(--space-unit) * 1.5);
-  left: calc(var(--space-unit) * 1.5);
-}
-
-.product-info {
+.atlas-dossier {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: calc(var(--space-unit) * 1.5);
   min-width: 0;
+  padding-top: 2px;
 }
 
-.product-title {
-  /* 详情页标题按内容换行，不套 --heading-transform 之外的额外处理 */
-  overflow-wrap: anywhere;
-}
-
-.product-subtitle {
-  margin: 0;
-  font-size: var(--fs-body);
-  color: var(--text-secondary);
-}
-
-.product-prices {
-  display: flex;
-  align-items: baseline;
-  gap: calc(var(--space-unit) * 1.5);
-  margin: calc(var(--space-unit)) 0 0;
-}
-
-/* 详情页的价格比卡片大一档（--fs-h2 而不是 --price-size），
- * 因为这里是决策页面，价格是主角 */
-.product-prices .u-price {
-  font-size: var(--fs-h2);
-}
-
-.product-stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: calc(var(--space-unit) * 3);
-  margin: 0;
-}
-
-.product-stat {
-  display: flex;
-  flex-direction: column-reverse;
-  gap: calc(var(--space-unit) * 0.25);
-}
-
-.product-stat dt {
-  font-size: var(--tag-font-size);
-  letter-spacing: var(--tracking-label);
-  color: var(--text-muted);
-}
-
-.product-stat dd {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-heading);
-  color: var(--text-primary);
-}
-
-.product-stat dd.out {
-  color: var(--danger);
-}
-
-/* 交付说明：沿用 EC 告警条；信息区是 flex 列，需要显式撑满宽度 */
-.product-delivery {
-  align-self: stretch;
-  margin: 0;
-}
-
-.product-quantity {
-  margin-top: calc(var(--space-unit));
-}
-
-.quantity-control {
+.atlas-file {
   display: flex;
   align-items: center;
-  gap: calc(var(--space-unit));
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--ec-border-subtle);
 }
 
-/* 加减按钮是方形图标按钮尺寸，因此宽度取 --icon-btn-size 而不是自适应 */
-.quantity-step {
-  width: var(--icon-btn-size);
-  min-width: var(--icon-btn-size);
-  padding: 0;
-  font-size: var(--fs-h3);
-  line-height: 1;
+.atlas-file__eyebrow,
+.atlas-file__no {
+  font-family: var(--ec-font-mono);
+  font-size: 9px;
+  line-height: 1.5;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ec-text-tertiary);
 }
 
-.quantity-input {
-  width: calc(var(--space-unit) * 10);
-  text-align: center;
-  font-family: var(--font-mono);
+.atlas-title {
+  margin: 18px 0 0;
+  font-size: clamp(32px, 3.5vw, 50px);
+  line-height: 1.1;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  color: var(--ec-text-primary);
+  text-wrap: balance;
 }
 
-/* 去掉 number 输入框的上下微调箭头：它会和两侧的加减按钮重复，且占用宽度 */
-.quantity-input::-webkit-outer-spin-button,
-.quantity-input::-webkit-inner-spin-button {
-  margin: 0;
-  appearance: none;
+.atlas-subtitle {
+  margin: 12px 0 0;
+  font-size: 14px;
+  line-height: 1.75;
+  color: var(--ec-text-secondary);
 }
 
-.product-actions {
-  margin-top: calc(var(--space-unit) * 2);
-}
-
-.product-favorite {
-  transition: transform var(--transition-interactive), border-color var(--transition-interactive);
-}
-
-.product-favorite.active {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-}
-
-.product-fallback {
-  justify-content: center;
-  margin-top: calc(var(--space-unit) * 2.5);
-}
-
-.product-description {
-  margin-top: var(--section-gap);
-}
-
-.product-description-text {
-  margin: 0;
-  font-size: var(--fs-body);
-  line-height: var(--leading-body);
-  color: var(--text-secondary);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.related {
-  margin-top: var(--section-gap);
-}
-
-.related-title {
-  margin: 0 0 calc(var(--space-unit) * 2.5);
-  font-family: var(--font-display);
-  font-size: var(--fs-h3);
-  font-weight: var(--fw-heading);
-  letter-spacing: var(--tracking-display);
-  text-transform: var(--heading-transform);
-  color: var(--text-primary);
-}
-
-.related-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(var(--card-width), 1fr));
-  gap: var(--grid-gap);
-  margin: 0;
-  padding: 0;
-}
-
-.related-cell {
+.atlas-price-row {
   display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px 20px;
+  margin-top: 24px;
+}
+
+.atlas-price {
+  display: flex;
+  align-items: baseline;
+  margin: 0;
+  font-family: var(--ec-font-num);
+  font-variant-numeric: tabular-nums;
+  color: var(--ec-text-primary);
+}
+
+.atlas-price__sym {
+  margin-right: 3px;
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.atlas-price__int {
+  font-size: clamp(34px, 3.2vw, 46px);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.atlas-price__dec {
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.atlas-price-side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 12px;
+  padding-bottom: 3px;
+}
+
+.atlas-original {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  font-size: 11px;
+  color: var(--ec-text-tertiary);
+}
+
+.atlas-original s {
+  font-family: var(--ec-font-num);
+  font-size: 12px;
+}
+
+.atlas-save {
+  padding: 3px 7px;
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--ec-action-primary);
+  background: var(--ec-action-primary-soft);
+  border-radius: 1px;
+}
+
+.atlas-readouts {
+  margin-top: 20px;
+}
+
+.atlas-delivery {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--ec-border-subtle);
+}
+
+.atlas-delivery__label {
+  flex: none;
+  width: 56px;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--ec-text-tertiary);
+}
+
+.atlas-delivery__text {
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--ec-text-secondary);
+}
+
+.atlas-warning {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  font-size: 11px;
+  line-height: 1.7;
+  color: var(--ec-warning-text);
+  background: var(--ec-warning-soft);
+  border-left: 2px solid var(--ec-warning);
+}
+
+.atlas-buy {
+  margin-top: 22px;
+}
+
+.atlas-qty {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.atlas-qty__label {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--ec-text-secondary);
+}
+
+.atlas-stepper {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--ec-border-default);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.atlas-stepper__btn {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  font-family: var(--ec-font-num);
+  font-size: 15px;
+  color: var(--ec-text-secondary);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  transition: background-color var(--ec-dur-fast) var(--ec-ease-out), color var(--ec-dur-fast) var(--ec-ease-out);
+}
+
+.atlas-stepper__btn:hover:not(:disabled) {
+  color: var(--ec-text-primary);
+  background: var(--ec-bg-muted);
+}
+
+.atlas-stepper__btn:disabled {
+  color: var(--ec-text-tertiary);
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.atlas-stepper__input {
+  width: 48px;
+  height: 34px;
+  padding: 0;
+  font-family: var(--ec-font-num);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--ec-text-primary);
+  background: transparent;
+  border: 0;
+  border-right: 1px solid var(--ec-border-subtle);
+  border-left: 1px solid var(--ec-border-subtle);
+  outline: none;
+  appearance: textfield;
+}
+
+.atlas-stepper__input:focus {
+  box-shadow: inset 0 0 0 1px var(--ec-action-primary);
+}
+
+.atlas-qty__limit {
+  font-size: 10px;
+  color: var(--ec-text-tertiary);
+}
+
+.atlas-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 46px;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.atlas-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 46px;
+  padding: 0 14px;
+  font-family: var(--ec-font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: background-color var(--ec-dur-fast) var(--ec-ease-out), border-color var(--ec-dur-fast) var(--ec-ease-out),
+    color var(--ec-dur-fast) var(--ec-ease-out);
+}
+
+.atlas-btn--primary {
+  color: var(--ec-text-inverse);
+  background: var(--ec-action-primary);
+  border: 1px solid var(--ec-action-primary);
+}
+
+.atlas-btn--primary:hover:not(:disabled) {
+  background: var(--ec-action-primary-hover);
+  border-color: var(--ec-action-primary-hover);
+}
+
+.atlas-btn--outline {
+  color: var(--ec-text-primary);
+  background: transparent;
+  border: 1px solid var(--ec-border-default);
+}
+
+.atlas-btn--outline:hover:not(:disabled) {
+  border-color: var(--ec-border-strong);
+  background: var(--ec-bg-muted);
+}
+
+.atlas-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.atlas-fav {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  color: var(--ec-text-secondary);
+  background: transparent;
+  border: 1px solid var(--ec-border-default);
+  border-radius: 2px;
+  cursor: pointer;
+  transition: color var(--ec-dur-fast) var(--ec-ease-out), border-color var(--ec-dur-fast) var(--ec-ease-out);
+}
+
+.atlas-fav:hover {
+  color: var(--ec-text-primary);
+  border-color: var(--ec-border-strong);
+}
+
+.atlas-fav--on {
+  color: var(--ec-action-primary);
+  border-color: var(--ec-action-primary-border);
+  background: var(--ec-action-primary-soft);
+}
+
+.atlas-login {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  margin: 12px 0 0;
+  font-size: 11px;
+  line-height: 1.7;
+  color: var(--ec-text-tertiary);
+}
+
+.atlas-login__btn {
+  padding: 0;
+  font-size: 11px;
+  color: var(--ec-text-primary);
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--ec-border-strong);
+  cursor: pointer;
+}
+
+.atlas-receipt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 10px 12px;
+  background: var(--ec-action-primary-soft);
+  border-left: 2px solid var(--ec-action-primary);
+}
+
+.atlas-receipt__icon {
+  display: grid;
+  place-items: center;
+  color: var(--ec-action-primary);
+}
+
+.atlas-receipt__body {
+  flex: 1 1 auto;
   min-width: 0;
 }
 
-/* ── 响应式：断点统一 1199 / 991 / 767 / 575 ────────────────── */
+.atlas-receipt__title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--ec-text-primary);
+}
+
+.atlas-receipt__hint {
+  margin: 1px 0 0;
+  font-size: 10px;
+  color: var(--ec-text-secondary);
+}
+
+.atlas-receipt__go {
+  flex: none;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ec-action-primary);
+  text-decoration: none;
+}
+
+.atlas-receipt__go:hover {
+  text-decoration: underline;
+}
+
+.atlas-receipt__close {
+  flex: none;
+  padding: 0;
+  font-size: 10px;
+  color: var(--ec-text-tertiary);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.atlas-review-wrap {
+  scroll-margin-top: 94px;
+}
+
+.atlas-trust {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 20px 0 0;
+  padding: 16px 0 0;
+  list-style: none;
+  border-top: 1px solid var(--ec-border-subtle);
+}
+
+.atlas-trust__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.atlas-trust__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  color: var(--ec-text-tertiary);
+  border: 1px solid var(--ec-border-subtle);
+  border-radius: 50%;
+}
+
+.atlas-trust__body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.atlas-trust__title {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--ec-text-primary);
+}
+
+.atlas-trust__desc {
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--ec-text-tertiary);
+}
+
+.atlas-doc {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: clamp(36px, 6vw, 88px);
+  margin-top: clamp(44px, 6vw, 72px);
+}
+
+.atlas-note {
+  padding-top: 30px;
+  border-top: 1px solid var(--ec-border-subtle);
+}
+
+.atlas-section-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.atlas-eyebrow {
+  margin: 0;
+  font-family: var(--ec-font-mono);
+  font-size: 10px;
+  line-height: 1.5;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ec-text-tertiary);
+}
+
+.atlas-section-title {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.4;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ec-text-primary);
+}
+
+.atlas-note__text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 2;
+  color: var(--ec-text-secondary);
+  white-space: pre-line;
+}
+
+.atlas-flow-section {
+  margin-top: clamp(40px, 5vw, 64px);
+}
+
+.atlas-related {
+  margin-top: clamp(40px, 5vw, 64px);
+  padding-top: 34px;
+  border-top: 1px solid var(--ec-border-subtle);
+}
+
+.atlas-related__head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 22px;
+}
+
+.atlas-related__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 11px;
+  color: var(--ec-text-secondary);
+  text-decoration: none;
+}
+
+.atlas-related__link:hover {
+  color: var(--ec-text-primary);
+}
+
+.atlas-related__grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.atlas-related__cell {
+  min-width: 0;
+}
+
+/* 加载骨架 */
+.atlas-loading {
+  padding-top: 30px;
+}
+
+.atlas-loading__status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 24px;
+  font-size: 12px;
+  color: var(--ec-text-tertiary);
+}
+
+.atlas-skeleton {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(32px, 5vw, 72px);
+}
+
+.atlas-skeleton__plate {
+  aspect-ratio: 1 / 1;
+  background: var(--ec-bg-muted);
+  border-radius: 2px;
+  animation: atlas-pulse 1.6s ease-in-out infinite;
+}
+
+.atlas-skeleton__info {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 8px;
+}
+
+.atlas-skeleton__line {
+  display: block;
+  height: 14px;
+  background: var(--ec-bg-muted);
+  animation: atlas-pulse 1.6s ease-in-out infinite;
+}
+
+.atlas-skeleton__line--sm {
+  width: 30%;
+  height: 9px;
+}
+
+.atlas-skeleton__line--xl {
+  width: 82%;
+  height: 44px;
+}
+
+.atlas-skeleton__line--md {
+  width: 58%;
+}
+
+.atlas-skeleton__line--price {
+  width: 40%;
+  height: 38px;
+  margin-top: 18px;
+}
+
+.atlas-skeleton__line--lg {
+  width: 100%;
+  height: 88px;
+  margin-top: 12px;
+}
+
+@keyframes atlas-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.atlas-missing {
+  margin-top: 40px;
+}
+
+@media (max-width: 1199px) {
+  .atlas-related__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 991px) {
-  .product-layout {
+  .atlas-top {
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--section-gap);
+    gap: 28px;
+  }
+
+  .atlas-top__plate {
+    max-width: 560px;
+  }
+
+  .atlas-doc {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 36px;
+  }
+
+  .atlas-related__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .atlas-skeleton {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .atlas-skeleton__plate {
+    max-width: 420px;
   }
 }
 
 @media (max-width: 767px) {
-  .product-layout {
-    gap: calc(var(--section-gap) * var(--mobile-section-scale));
+  .atlas-actions {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 46px;
   }
 
-  .product-description,
-  .related {
-    margin-top: calc(var(--section-gap) * var(--mobile-section-scale));
+  .atlas-trust {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
   }
 
-  .related-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .atlas-receipt {
+    flex-wrap: wrap;
   }
 
-  .product-media-placeholder {
-    padding: calc(var(--space-unit) * 8) 0;
+  .atlas-receipt__close {
+    display: none;
   }
 }
 
 @media (max-width: 575px) {
-  .related-grid {
-    grid-template-columns: minmax(0, 1fr);
+  .atlas-page {
+    padding-right: 18px;
+    padding-left: 18px;
   }
 
-  .quantity-input {
-    flex: 1;
-    width: auto;
+  .atlas-title {
+    font-size: 30px;
+  }
+
+  .atlas-actions {
+    grid-template-columns: minmax(0, 1fr) 46px;
+  }
+
+  .atlas-actions .atlas-btn--outline {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .atlas-related__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atlas-skeleton__plate,
+  .atlas-skeleton__line {
+    animation: none;
   }
 }
 </style>

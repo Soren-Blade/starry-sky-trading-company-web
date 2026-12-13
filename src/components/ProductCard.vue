@@ -1,7 +1,7 @@
 <template>
   <article
     class="ec-product product-card u-enter"
-    :class="{ 'is-soldout': isOut }"
+    :class="{ 'is-soldout': isOut, 'product-card--atlas': variant === 'atlas' }"
     role="link"
     tabindex="0"
     :aria-label="ariaLabel"
@@ -165,6 +165,12 @@ const props = defineProps({
   featured: { type: Boolean, default: false },
   /** 榜单名次：>0 时在封面右上角显示序号 */
   rank: { type: Number, default: 0 },
+  /**
+   * 视觉变体：`atlas` 为商品详情页「同类商品」的档案风格 —— 去阴影、
+   * 直角细边、主按钮降为文字动作，避免与详情页主 CTA 抢强调色。
+   * 缺省保持全站通用卡片不变。
+   */
+  variant: { type: String, default: '' },
 })
 
 const emit = defineEmits(['go-detail', 'add-to-cart'])
@@ -402,6 +408,91 @@ async function onToggleFavorite() {
   }
 }
 
+/* ── 档案变体：详情页「同类商品」 ──────────────────────────────
+ * 同一套 DOM/交互，只换「语气」：去掉卡片阴影与圆角，主按钮退成文字动作，
+ * 让页面唯一的实心强调色留给详情页的「加入购物车」。 */
+.product-card--atlas {
+  background: transparent;
+  border-color: var(--ec-border-subtle);
+  border-radius: 2px;
+  box-shadow: none;
+}
+
+.product-card--atlas:hover {
+  transform: none;
+  box-shadow: none;
+  border-color: var(--ec-border-strong);
+}
+
+.product-card--atlas .ec-product__cover {
+  aspect-ratio: 1 / 1;
+  background: var(--ec-bg-muted);
+}
+
+.product-card--atlas .ec-product__body {
+  gap: 9px;
+  padding: 14px;
+}
+
+.product-card--atlas .ec-product__title {
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.product-card--atlas .product-card__sub {
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--ec-text-tertiary);
+}
+
+.product-card--atlas .product-card__meta {
+  font-size: 10px;
+  letter-spacing: 0;
+  color: var(--ec-text-tertiary);
+}
+
+.product-card--atlas :deep(.ec-price__int) {
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.product-card--atlas :deep(.ec-price__sym),
+.product-card--atlas :deep(.ec-price__dec) {
+  font-size: 12px;
+}
+
+.product-card--atlas .ec-product__cta {
+  gap: 4px;
+  margin-block-start: 4px;
+  padding-block-start: 10px;
+  border-top: 1px solid var(--ec-border-subtle);
+}
+
+.product-card--atlas .product-card__icon {
+  width: 30px;
+  height: 30px;
+}
+
+.product-card--atlas .product-card__buy {
+  flex: 0 0 auto;
+  min-height: 0;
+  margin-inline-start: auto;
+  padding: 4px 0 4px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--ec-text-primary);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+.product-card--atlas .product-card__buy:hover {
+  color: var(--ec-action-primary);
+  background: transparent;
+}
+
 @media (max-width: 575px) {
   .product-card .ec-product__body {
     gap: var(--ec-space-1);
@@ -443,5 +534,15 @@ async function onToggleFavorite() {
   .product-card :deep(.ec-price__dec) {
     font-size: var(--ec-caption-size);
   }
+
+  .product-card--atlas .ec-product__body {
+    gap: var(--ec-space-1);
+    padding: var(--ec-space-3);
+  }
+
+  .product-card--atlas .ec-product__cta {
+    padding-block-start: 8px;
+  }
 }
+
 </style>

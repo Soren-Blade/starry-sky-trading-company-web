@@ -13,6 +13,29 @@
 
 ---
 
+## [4.62.0] - 2026-12-13
+
+### 变更
+
+- **商品详情页重做为「商品档案」版式**：左图版 + 右档案双栏；新增 `PRODUCT_ARCHIVE` / `NO.` 编号、`PRODUCT_READOUTS`（库存 / 销量 / 浏览）、`SPECIFICATIONS`（商品编号 / 形态 / 库存 / 上架日期）、`DESCRIPTION` 档案正文与 `FROM PLATE TO PARCEL` 四步流程条。
+- **「立即购买」改为页内订单确认**：点击后在档案栏内展开数量、应付金额、联系方式、订单备注与「提交订单」；提交成功后跳转订单详情，不在详情页重复整页表单。未接入在线支付时，按订单详情页的线下结算提示收尾，不伪造支付成功。
+- 新增详情专用组件：`ProductPlate`（图版 / 折扣印戳 / 图纸网格）、`ProductReadouts`、`ProductSpecSheet`、`PurchaseFlow`、`OrderReviewPanel`，并把档案字段整理进 `src/content/productAtlas.js` + `PRODUCT_ATLAS` 中英词条。
+- **`ProductCard` 新增 `variant="atlas"`**：同类商品去阴影与圆角、改直角细边、封面 1:1、主按钮退为右对齐文字动作；默认变体保持全站卡片不变。
+- 登录 / 收藏 / 加购 / 立即购买共用同一套 `useProductActions` 与登录弹窗；未登录操作先拉起登录，登录后留在当前页。
+- 「同类商品」改为更安静的档案卡后，页面唯一的实心紫色动作只剩主 CTA；流程条随「加入购物车 / 立即购买 / 页内确认」推进到对应步骤。
+- 新增设计说明 `docs/design/2026-12-13-product-atlas.md`，记录版式、令牌、交互契约与验收口径。
+
+### 修复
+
+- 折扣印戳曾显示原始 i18n key `productAtlas.discountStamp`：改用 `fillCopy()` 直填 `PRODUCT_ATLAS` 文案，避免依赖全局 `t()` 的词条注册时序。
+- 新组件里的色值字面量违反 EC 令牌契约：图版渐变 / 网格 / 描边 / 印戳改为 `--ec-neutral-*`、`--ec-action-primary-dim`、`--ec-border-inverse`、`--ec-text-on-action` 等令牌。
+- 三个详情组件的 `product` prop 改为默认空对象并加注释：组件级 SSR / 单测不带 props 挂载时不再抛 `Cannot read properties of undefined`。
+
+### 测试
+
+- `npm test` 1338 / 1338 通过，`npm run lint` 通过。
+- 浏览器实测 1440×2200 与 390×3661（CDP 设备模拟）：无横向溢出；登录后「立即购买 → 订单确认 → 提交订单 → 订单详情」全链路通过（测试订单 `SSTC20261213NWBM6ZC7`）；未登录点加购 / 收藏拉起登录弹窗。
+
 ## [4.61.0] - 2026-12-12
 
 ### 变更

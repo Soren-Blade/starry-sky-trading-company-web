@@ -540,6 +540,101 @@ const CARD_PRODUCT_RAW = {
 }
 
 /**
+ * 商品档案页文案
+ *
+ * 4.62.0 起商品详情改用「星图档案」版式：图版 / 读数 / 规格 / 流程 / 订单确认
+ * 各有自己的词条。与 PRODUCT_GRID 分开的原因同上：这里改的是详情页叙事，
+ * 不是商品卡。
+ */
+const PRODUCT_ATLAS_RAW = {
+  eyebrow: 'PRODUCT ARCHIVE',
+  title: '商品档案',
+  description: '图版、读数、规格与到手方式，一件商品的全部记录',
+  plateLabel: 'PLATE 01',
+  vertical: 'STAR ATLAS · SPECIMEN',
+  noLabel: 'NO.',
+  fileLabel: '档案编号',
+  priceLabel: '当前标价',
+  originalLabel: '原价',
+  saveLabel: '立省 {amount}',
+  quantity: '数量',
+  decreaseQty: '减少数量',
+  increaseQty: '增加数量',
+  addToCart: '加入购物车',
+  buyNow: '立即购买',
+  favorite: '收藏 {title}',
+  unfavorite: '取消收藏 {title}',
+  addedTitle: '已加入购物车',
+  addedHint: '购物车里现有 {count} 件商品',
+  goCart: '去购物车结算',
+  continueShopping: '继续浏览',
+  readouts: {
+    stock: '库存',
+    sales: '销量',
+    views: '浏览',
+  },
+  stockUnit: '件',
+  perOrder: '单笔最多 {max} 件',
+  deliveryLabel: '交付方式',
+  plateNote: '图版为示意，实物以交付为准。',
+  specsEyebrow: 'SPECIFICATIONS',
+  specsTitle: '规格摘录',
+  specCode: '商品编号',
+  specCategory: '品类',
+  specType: '形态',
+  specStock: '库存',
+  specWeight: '重量',
+  specDimensions: '尺寸',
+  specListed: '上架日期',
+  descriptionEyebrow: 'DESCRIPTION',
+  descriptionTitle: '档案正文',
+  flowEyebrow: 'FROM PLATE TO PARCEL',
+  flowTitle: '从浏览到收货',
+  flowDesc: '四次确认，一条路径；每一步都留在同一页里。',
+  flowDone: '已完成',
+  flowProgress: '第 {stage} 步，共 {total} 步',
+  flow: [
+    { title: '浏览档案', desc: '价格、库存、交付方式与规格都在这一页。' },
+    { title: '确认购买', desc: '加入购物车，或直接进入订单确认。' },
+    { title: '核对订单', desc: '确认数量、联系方式与实付金额。' },
+    { title: '支付与交付', desc: '支付成功后按商品形态发货；未开通在线支付时按订单页提示结算。' },
+  ],
+  checkoutEyebrow: 'ORDER REVIEW',
+  checkoutTitle: '订单确认',
+  checkoutDesc: '核对数量与金额后创建订单，下一步完成支付。',
+  checkoutItem: '商品',
+  checkoutQty: '数量',
+  checkoutTotal: '应付金额',
+  contactLabel: '联系方式（选填）',
+  contactPlaceholder: '手机号或邮箱，便于客服联系',
+  remarkLabel: '订单备注（选填）',
+  remarkPlaceholder: '例如发货时间、账号要求',
+  submitOrder: '提交订单',
+  submitting: '正在创建订单…',
+  cancel: '取消',
+  orderFailed: '订单创建失败，请稍后重试',
+  loginAction: '去登录',
+  untitled: '未命名商品',
+  checkoutPayNote:
+    '创建订单后，若在线支付已开通，可在订单详情直接付款；未开通时按页面提示联系客服结算。',
+  loginHint: '加入购物车、收藏与下单需要登录账号；游客可以先浏览完整档案。',
+  trust: [
+    { icon: 'check-circle', title: '品质保证', desc: '上架前人工核对' },
+    { icon: 'package', title: '快速配送', desc: '按商品形态交付' },
+    { icon: 'lock', title: '安全支付', desc: '支付状态以订单为准' },
+  ],
+  relatedEyebrow: 'SAME CONSTELLATION',
+  relatedTitle: '同类商品',
+  relatedLink: '查看全部',
+  missing: '商品不存在或已下架',
+  loading: '正在展开商品档案…',
+  back: '返回上一页',
+  fallbackHot: '去看热门推荐',
+  discountStamp: '-{percent}%',
+  emptySpecs: '这件商品暂未提供规格摘录。',
+}
+
+/**
  * 交易页文案（购物车 / 订单 / 下单）
  *
  * 与 PRODUCT_GRID 分开：那里是商品卡片的文案，这里是交易流程的文案，
@@ -1460,6 +1555,7 @@ export const PAGES = localizeNamespace('pages', PAGES_RAW)
 export const PRODUCT_GRID = localizeNamespace('productGrid', PRODUCT_GRID_RAW)
 export const GOODS_TYPE = localizeNamespace('goodsType', GOODS_TYPE_RAW)
 export const CARD_PRODUCT = localizeNamespace('cardProduct', CARD_PRODUCT_RAW)
+export const PRODUCT_ATLAS = localizeNamespace('productAtlas', PRODUCT_ATLAS_RAW)
 export const TRADE = localizeNamespace('trade', TRADE_RAW)
 export const CATEGORY_PAGE = localizeNamespace('categoryPage', CATEGORY_PAGE_RAW)
 export const BOOT = localizeNamespace('boot', BOOT_RAW)
