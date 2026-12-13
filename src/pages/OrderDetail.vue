@@ -1220,8 +1220,13 @@ a.od-item__title:hover {
 }
 
 .od-journey-block {
-  padding-top: 20px;
-  border-top: 1px solid var(--ec-border-default);
+  /* 与 ORDER STATE 卡片同规格：边框 + 20px 内边距。
+     状态卡有 20px padding，而 journey 原来只画顶边线，标题会贴住右栏左缘，
+     视觉上比状态卡内容左出一截。 */
+  margin-top: 4px;
+  padding: 20px;
+  background: var(--ec-bg-surface);
+  border: 1px solid var(--ec-border-default);
 }
 
 .od-journey {
@@ -1302,7 +1307,8 @@ a.od-item__title:hover {
 }
 
 .od-note--warn {
-  padding: 12px 14px;
+  /* 文字起点与右侧两张卡片的内容对齐（20px），不要只靠 14px 内边距。 */
+  padding: 14px 20px;
   color: var(--ec-warning-text);
   background: var(--ec-warning-soft);
   border-left: 2px solid var(--ec-warning);
