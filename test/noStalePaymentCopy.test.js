@@ -102,3 +102,24 @@ test('状态键集合与后端 ORDER_STATUSES 逐项一致（前端不发明状�
   const keys = [...block[1].matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort()
   assert.deepEqual(keys, ['cancelled', 'completed', 'paid', 'pending', 'refunded'])
 })
+
+test('卡密商品的可售判断必须走卡密库存，不能只看主表 is_in_stock', () => {
+  const detail = stripComments(read(join(WEB_ROOT, 'src/pages/ProductDetail.vue')))
+  assert.ok(
+    /if \(item\.is_card_product\) return Number\(item\.stock_quantity\) <= 0/.test(detail),
+    '卡密商品的 isOut 必须先看卡密派生库存；否则 is_in_stock=false 的有卡商品会被判成「缺货」'
+  )
+})
+
+test('9% 手续费在支付前可见：0.01 元订单也要显示费率行', () => {
+  const review = stripComments(read(join(WEB_ROOT, 'src/components/product-atlas/OrderReviewPanel.vue')))
+  assert.ok(review.includes('calcFeeBreakdown'), '订单确认必须复用统一的手续费拆账')
+  assert.ok(review.includes('checkoutFee'), '订单确认必须显示手续费文案')
+
+  const panel = stripComments(read(join(WEB_ROOT, 'src/components/PaymentPanel.vue')))
+  assert.ok(
+    /Number\(feeInfo\.value\.rate\) \|\| 0\) > 0/.test(panel),
+    'PaymentPanel 的 hasFee 必须按费率判断；否则 0.01 元订单四舍五入后手续费为 0，费率行会消失'
+  )
+})
+

@@ -28,6 +28,11 @@ const props = defineProps({
   // 只做展示，不参与任何金额计算（比较一律用 amountFen 的整数分）。
   amountYuan: { type: [String, Number], default: '' },
   payMethods: { type: Array, default: () => ['alipay'] },
+  // 下单页/订单详情在**建支付单之前**就拿到的手续费口径（服务端 paymentMeta）。
+  // 没有它，首屏只能显示商品金额，用户点「立即支付」后金额才跳成含费值。
+  feeRate: { type: Number, default: 0 },
+  feeFen: { type: Number, default: 0 },
+  totalFen: { type: Number, default: 0 },
 })
 
 const emit = defineEmits(['paid'])
@@ -45,8 +50,12 @@ const qrDataUrl = ref('')
 const errorText = ref('')
 const paid = ref(false)
 const polling = ref(false)
-/** 服务端下发的手续费口径（分）。拿到之前按 0 处理，不自己猜费率 */
-const feeInfo = ref({ rate: 0, feeFen: 0, totalFen: 0 })
+/** 服务端下发的手续费口径（分）。首屏用订单接口的报价，建单后再用支付单校准 */
+const feeInfo = ref({
+  rate: Number(props.feeRate) || 0,
+  feeFen: Number(props.feeFen) || 0,
+  totalFen: Number(props.totalFen) || 0,
+})
 
 let timer = null
 
@@ -86,7 +95,8 @@ const feeRateText = computed(() => {
   const rate = Number(feeInfo.value.rate) || 0
   return `${Math.round(rate * 1000) / 10}%`
 })
-const hasFee = computed(() => feeInfo.value.feeFen > 0)
+/** 只要费率大于 0 就展示手续费行：¥0.01 的单 9% 四舍五入为 ¥0.00，隐藏行会让用户以为没有手续费 */
+const hasFee = computed(() => (Number(feeInfo.value.rate) || 0) > 0 || feeInfo.value.feeFen > 0)
 
 const methods = computed(() =>
   (props.payMethods || []).map((value) => ({

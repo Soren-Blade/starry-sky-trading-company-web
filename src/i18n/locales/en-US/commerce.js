@@ -144,6 +144,14 @@ export default {
     checkoutItem: 'Item',
     checkoutQty: 'Quantity',
     checkoutTotal: 'Amount due',
+    checkoutBase: 'Item amount',
+    checkoutFee: 'Payment fee ({percent}%)',
+    checkoutDue: 'Total due',
+    checkoutFeeNote:
+      'The payment channel adds a {percent}% fee, already included in the total; the cashier shows the same amount.',
+    checkoutPayCta: 'Create order and pay',
+    checkoutOfflineNote:
+      'Online payment is not enabled. After creating the order, follow the order page to settle with support.',
     contactLabel: 'Contact (optional)',
     contactPlaceholder: 'Phone or email, so support can reach you',
     remarkLabel: 'Order note (optional)',

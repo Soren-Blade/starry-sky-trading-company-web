@@ -17,6 +17,17 @@ const baseURL = '/payApi'
  */
 
 /**
+ * 支付公开配置（无需登录）
+ *
+ * 下单前的「订单确认」也要展示 9% 手续费，此时还没有支付单，不能靠 `/status`。
+ * @returns {Promise<{pay_enabled: boolean, pay_methods: string[],
+ *   fee_rate: number, fee_percent: number}>}
+ */
+function getPaymentConfig() {
+    return request.get(`${baseURL}/config`)
+}
+
+/**
  * 创建（或复用）支付单
  * @param {{order_no: string, pay_type?: 'alipay'|'wxpay', device?: string}} data
  * @returns {Promise<{out_trade_no: string, order_no: string, amount_fen: number,
@@ -38,6 +49,7 @@ function getPaymentStatus(params = {}) {
 }
 
 export default {
+    getPaymentConfig,
     createPayment,
     getPaymentStatus,
 }

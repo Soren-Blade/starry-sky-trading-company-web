@@ -231,6 +231,9 @@
           :amount-fen="amountFen"
           :amount-yuan="payableAmount"
           :pay-methods="payMethods"
+          :fee-rate="payFeeRate"
+          :fee-fen="payFeeFen"
+          :total-fen="payTotalFen"
           @paid="handlePaid"
         />
       </section>
@@ -381,6 +384,10 @@ const paymentNotice = ref(PRODUCT_GRID.paymentNotice)
 const payEnabled = ref(false)
 /** 支持的支付方式，由服务端下发（未配置时为空数组） */
 const payMethods = ref([])
+/** 服务端在订单接口里给出的手续费报价：建支付单之前也要让用户看到含费金额 */
+const payFeeRate = ref(0)
+const payFeeFen = ref(0)
+const payTotalFen = ref(0)
 /** 在线支付区：下单成功回执里的「去支付」直接落到这里 */
 const paymentSection = ref(null)
 
@@ -390,7 +397,10 @@ const scrollToPayment = () => {
     const section = paymentSection.value
     if (!section) return
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
-    section.scrollIntoView?.({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })
+    // 顶部导航是 sticky 的：直接用 scrollIntoView(block:'start') 会把「在线支付」标题压在导航下面。
+    // 预留 88px（导航 64 + 一点呼吸），再落位。
+    const top = section.getBoundingClientRect().top + window.scrollY - 88
+    window.scrollTo?.({ top: Math.max(0, top), behavior: reduced ? 'auto' : 'smooth' })
     section.querySelector('h2')?.focus?.({ preventScroll: true })
   })
 }
@@ -466,6 +476,9 @@ const load = async () => {
     if (result.data.payment_notice) paymentNotice.value = result.data.payment_notice
     payEnabled.value = result.data?.pay_enabled === true
     payMethods.value = Array.isArray(result.data?.pay_methods) ? result.data.pay_methods : []
+    payFeeRate.value = Number(result.data?.pay_fee_rate) || 0
+    payFeeFen.value = Number(result.data?.pay_fee_fen) || 0
+    payTotalFen.value = Number(result.data?.pay_total_fen) || 0
   } catch (err) {
     error.value = err?.status === 404 ? TRADE.orderNotFound : err?.message || TRADE.orderNotFound
     order.value = null

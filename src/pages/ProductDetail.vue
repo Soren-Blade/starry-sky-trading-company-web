@@ -125,8 +125,7 @@
                 type="button"
                 class="atlas-btn atlas-btn--outline"
                 :disabled="isOut"
-                aria-controls="atlas-review"
-                :aria-expanded="checkoutOpen"
+                :aria-haspopup="'dialog'"
                 @click="handleBuyNow"
               >
                 {{ PRODUCT_ATLAS.buyNow }}
@@ -165,17 +164,18 @@
             </button>
           </div>
 
-          <div v-if="checkoutOpen" id="atlas-review" ref="reviewEl" class="atlas-review-wrap">
-            <OrderReviewPanel
-              :product="viewProduct"
-              :quantity="quantity"
-              :currency="currency"
-              :submitting="submitting"
-              :error="reviewError"
-              @submit="submitOrder"
-              @cancel="closeReview"
-            />
-          </div>
+          <OrderReviewPanel
+            v-if="checkoutOpen"
+            :product="viewProduct"
+            :quantity="quantity"
+            :currency="currency"
+            :fee-rate="payConfig.fee_rate"
+            :pay-enabled="payConfig.pay_enabled"
+            :submitting="submitting"
+            :error="reviewError"
+            @submit="submitOrder"
+            @cancel="closeReview"
+          />
 
           <ul class="atlas-trust">
             <li v-for="item in trustItems" :key="item.title" class="atlas-trust__item">
@@ -254,10 +254,11 @@
  * 闭环：加购 → 内联回执（去购物车）；立即购买 → 内联订单确认 →
  * 创建订单 → 订单详情支付。详情页自己不收款，支付状态始终以订单接口为准。
  */
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import api from '@/api/index'
+import paymentApi from '@/api/ask/payment.js'
 import AppIcon from '@/components/AppIcon.vue'
 import ProductCard from '@/components/ProductCard.vue'
 import PageBreadcrumb from '@/components/PageBreadcrumb.vue'
@@ -299,7 +300,7 @@ const reviewError = ref('')
 const added = ref(false)
 const checkoutOpen = ref(false)
 const orderCreated = ref(false)
-const reviewEl = ref(null)
+const payConfig = ref({ pay_enabled: false, pay_methods: [], fee_rate: 0, fee_percent: 0 })
 
 const title = computed(() => product.value?.main_title || product.value?.sub_title || PRODUCT_ATLAS.untitled)
 const subtitle = computed(() => product.value?.sub_title || '')
@@ -325,6 +326,9 @@ const deliveryNote = computed(() => buildDeliveryNote(product.value))
 const isOut = computed(() => {
   const item = product.value
   if (!item) return false
+  // 卡密商品的 is_in_stock 来自商品主表（最初上架时可能是 false），真实可售量由卡密库存决定；
+  // 只看 is_in_stock 会把有卡的商品误判成缺货，用户根本走不到支付。
+  if (item.is_card_product) return Number(item.stock_quantity) <= 0
   if (item.is_in_stock === false) return true
   return Number(item.stock_quantity) <= 0
 })
@@ -401,15 +405,6 @@ const goBack = () => {
   else router.push({ name: 'Hot' })
 }
 
-const scrollToReview = () => {
-  nextTick(() => {
-    const heading = reviewEl.value?.querySelector('#atlas-review-title')
-    heading?.focus?.({ preventScroll: true })
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
-    reviewEl.value?.scrollIntoView?.({ behavior: reduced ? 'auto' : 'smooth', block: 'center' })
-  })
-}
-
 const handleAddToCart = async () => {
   if (cartBusy.value || isOut.value) return
   cartBusy.value = true
@@ -434,7 +429,6 @@ const handleBuyNow = () => {
   checkoutOpen.value = true
   orderCreated.value = false
   reviewError.value = ''
-  scrollToReview()
 }
 
 const closeReview = () => {
@@ -515,10 +509,26 @@ const load = async (id) => {
   }
 }
 
+/**
+ * 支付配置是公开信息（是否可支付、费率、可用方式），与商品可并行加载。
+ * 失败时不挡下单：确认单按「未启用」渲染，订单详情仍以服务端报价为准。
+ */
+const loadPayConfig = async () => {
+  try {
+    const result = await paymentApi.getPaymentConfig()
+    if (result?.success && result.data) {
+      payConfig.value = { ...payConfig.value, ...result.data }
+    }
+  } catch {
+    /* 公开配置拿不到时静默降级，不打断商品浏览 */
+  }
+}
+
 onMounted(() => {
   if (!shopClass.value.length) shopStore.getCategories()
   favoriteStore.load()
   load(route.params.id)
+  loadPayConfig()
 })
 
 watch(() => route.params.id, (id) => {
@@ -921,10 +931,6 @@ watch(() => route.params.id, (id) => {
   background: none;
   border: 0;
   cursor: pointer;
-}
-
-.atlas-review-wrap {
-  scroll-margin-top: 94px;
 }
 
 .atlas-trust {

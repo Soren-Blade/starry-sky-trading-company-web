@@ -605,6 +605,14 @@ const PRODUCT_ATLAS_RAW = {
   checkoutItem: '商品',
   checkoutQty: '数量',
   checkoutTotal: '应付金额',
+  checkoutBase: '商品金额',
+  checkoutFee: '支付手续费（{percent}%）',
+  checkoutDue: '应付合计',
+  checkoutFeeNote:
+    '手续费由支付通道按 {percent}% 收取，已计入应付合计；收银台金额与此处一致。',
+  checkoutPayCta: '提交订单，去支付',
+  checkoutOfflineNote:
+    '当前支付通道未启用，提交后请在订单详情页按提示联系客服完成结算。',
   contactLabel: '联系方式（选填）',
   contactPlaceholder: '手机号或邮箱，便于客服联系',
   remarkLabel: '订单备注（选填）',
