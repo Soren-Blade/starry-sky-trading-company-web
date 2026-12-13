@@ -448,7 +448,12 @@ const submitOrder = async ({ contact, remark } = {}) => {
   submitting.value = true
   reviewError.value = ''
   try {
-    const result = await buyNow(product.value, quantity.value, { contact, remark })
+    const result = await buyNow(product.value, quantity.value, {
+      contact,
+      remark,
+      // 建单后直接落到订单详情：成功回执 + 支付区，别让用户自己再找一遍
+      query: { created: '1', pay: '1' },
+    })
     if (result?.success) {
       orderCreated.value = true
     } else {

@@ -21,6 +21,7 @@ const read = (relPath) => readFileSync(join(SRC_DIR, `../${relPath}`), 'utf8')
 
 const ORDER_DETAIL = read('src/pages/OrderDetail.vue')
 const CART = read('src/pages/Cart.vue')
+const PRODUCT_DETAIL = read('src/pages/ProductDetail.vue')
 const CONTENT = read('src/constants/content.js')
 
 const stripComments = (source) =>
@@ -81,10 +82,28 @@ test('created=1 只消费一次：挂载后从地址栏抹掉', () => {
   assert.match(ORDER_DETAIL, /router\.replace\(\{[\s\S]*created: undefined/, '挂载后应把 created 从地址栏清掉')
   assert.match(
     ORDER_DETAIL,
-    /onMounted\(\(\) => \{[\s\S]*showCreated\.value[\s\S]*load\(\)\s*\}\s*\)/,
+    /onMounted\(async \(\) => \{[\s\S]*showCreated\.value[\s\S]*await load\(\)/,
     '清理要在加载订单之前完成',
   )
   assert.match(ORDER_DETAIL, /import \{ useRoute, useRouter \} from 'vue-router'/, '需要 useRouter')
+})
+
+test('商品详情下单后带 created=1 与 pay=1 进入订单详情', () => {
+  assert.match(
+    PRODUCT_DETAIL,
+    /query: \{ created: '1', pay: '1' \}/,
+    '页内下单要同时展示成功回执与支付入口，不能把支付留成用户自己去找',
+  )
+})
+
+test('订单详情的支付区可被结果页按钮定位，且 pay=1 只消费一次', () => {
+  assert.match(ORDER_DETAIL_NO_COMMENTS, /id="order-payment"/, '支付区要有稳定锚点')
+  assert.match(ORDER_DETAIL_NO_COMMENTS, /scrollToPayment/, '成功回执里要有去支付的出口')
+  assert.match(
+    ORDER_DETAIL,
+    /route\.query\.pay === '1'[\s\S]*pay: undefined/,
+    'pay=1 应驱动一次定位并从地址栏抹掉，刷新不再重复滚动',
+  )
 })
 
 test('购物车下单成功后带上 created=1 跳到订单详情', () => {

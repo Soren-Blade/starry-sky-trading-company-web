@@ -252,7 +252,7 @@ onBeforeUnmount(() => {
 <template>
   <section class="pay-panel ui-card">
     <header class="pay-panel-head">
-      <h3 class="pay-panel-title">在线支付</h3>
+      <h3 class="pay-panel-title">{{ paid ? '支付金额' : '待支付金额' }}</h3>
       <span class="pay-panel-amount">¥{{ totalText }}</span>
     </header>
 

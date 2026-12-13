@@ -36,6 +36,14 @@
           {{ translate('trade.orderCreatedHint', TRADE.orderCreatedHint, { orderNo: order.order_no }) }}
         </p>
         <div class="ec-redeem-result__actions">
+          <button
+            v-if="order.status === 'pending' && payEnabled"
+            type="button"
+            class="ec-btn ec-btn--primary"
+            @click="scrollToPayment"
+          >
+            {{ TRADE.orderPay }}
+          </button>
           <router-link to="/user/orders" class="ec-btn ec-btn--outline">
             {{ TRADE.orderViewAll }}
           </router-link>
@@ -211,8 +219,13 @@
       </section>
 
       <!-- 在线支付：仅待付款且服务端已配置支付通道时出现（未配置时保留线下结算流程） -->
-      <section v-if="order.status === 'pending' && payEnabled" class="page-panel">
-        <h2 class="page-panel-head">{{ TRADE.orderPaymentTitle }}</h2>
+      <section
+        v-if="order.status === 'pending' && payEnabled"
+        id="order-payment"
+        ref="paymentSection"
+        class="page-panel"
+      >
+        <h2 class="page-panel-head" tabindex="-1">{{ TRADE.orderPaymentTitle }}</h2>
         <PaymentPanel
           :order-no="order.order_no"
           :amount-fen="amountFen"
@@ -309,7 +322,7 @@
  * 明细里的 `product_title` / `unit_price` 是**下单当时的快照**，
  * 商品后来改名或调价都不会改变这里显示的内容，这也是订单页能作为凭证的原因。
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import api from '@/api/index'
 import AppIcon from '@/components/AppIcon.vue'
@@ -368,6 +381,19 @@ const paymentNotice = ref(PRODUCT_GRID.paymentNotice)
 const payEnabled = ref(false)
 /** 支持的支付方式，由服务端下发（未配置时为空数组） */
 const payMethods = ref([])
+/** 在线支付区：下单成功回执里的「去支付」直接落到这里 */
+const paymentSection = ref(null)
+
+/** 把视线送到支付面板：结果页的「去支付」与 pay=1 的入口共用 */
+const scrollToPayment = () => {
+  nextTick(() => {
+    const section = paymentSection.value
+    if (!section) return
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
+    section.scrollIntoView?.({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })
+    section.querySelector('h2')?.focus?.({ preventScroll: true })
+  })
+}
 
 /**
  * 是否展示「下单成功」结果块。
@@ -526,12 +552,17 @@ const handleComplete = async () => {
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
   // 成功回执只消费一次：把 created 从地址栏去掉，刷新不会重复弹出
   if (showCreated.value) {
     router.replace({ path: route.path, query: { ...route.query, created: undefined } })
   }
-  load()
+  await load()
+  // 商品详情建单后带 pay=1 进来：通道可用时直接把支付面板送到眼前，消费一次即抹掉
+  if (route.query.pay === '1') {
+    if (payEnabled.value && order.value?.status === 'pending') scrollToPayment()
+    router.replace({ path: route.path, query: { ...route.query, pay: undefined } })
+  }
 })
 
 // 订单列表里点开另一笔订单时组件被复用，必须重新拉取

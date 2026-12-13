@@ -106,7 +106,7 @@ export function useProductActions() {
    * 立即下单（单件商品直接生成订单）
    * @param {object} product
    * @param {number} [quantity]
-   * @param {{contact?: string, remark?: string}} [extra]
+   * @param {{contact?: string, remark?: string, query?: Record<string, string>}} [extra]
    */
   const buyNowNow = async (product, quantity = 1, extra = {}) => {
     const id = Number(product?.id)
@@ -133,7 +133,12 @@ export function useProductActions() {
 
       if (orderNo) {
         notify.success('下单成功')
-        router.push({ name: 'OrderDetail', params: { orderNo } })
+        // 入口页面可以带 query 把「建单之后去哪一步」说清楚：商品详情用
+        // created=1 展示成功回执、pay=1 直接落到支付区；其他入口保持原样。
+        const query = extra.query && typeof extra.query === 'object' ? extra.query : null
+        router.push(query
+          ? { name: 'OrderDetail', params: { orderNo }, query }
+          : { name: 'OrderDetail', params: { orderNo } })
       } else {
         // 极少数情况下服务端没回订单号：至少把用户带到订单列表，
         // 不要停在一个「成功了但不知道去哪看」的页面上

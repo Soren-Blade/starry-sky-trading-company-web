@@ -597,7 +597,7 @@ const PRODUCT_ATLAS_RAW = {
     { title: '浏览档案', desc: '价格、库存、交付方式与规格都在这一页。' },
     { title: '确认购买', desc: '加入购物车，或直接进入订单确认。' },
     { title: '核对订单', desc: '确认数量、联系方式与实付金额。' },
-    { title: '支付与交付', desc: '支付成功后按商品形态发货；未开通在线支付时按订单页提示结算。' },
+    { title: '支付与交付', desc: '订单创建后进入订单详情：已开通在线支付可直接付款，未开通则按页面提示线下结算。' },
   ],
   checkoutEyebrow: 'ORDER REVIEW',
   checkoutTitle: '订单确认',
@@ -616,7 +616,7 @@ const PRODUCT_ATLAS_RAW = {
   loginAction: '去登录',
   untitled: '未命名商品',
   checkoutPayNote:
-    '创建订单后，若在线支付已开通，可在订单详情直接付款；未开通时按页面提示联系客服结算。',
+    '创建订单后进入订单详情完成支付（易支付）；通道未开通时会按页面提示改为线下结算。',
   loginHint: '加入购物车、收藏与下单需要登录账号；游客可以先浏览完整档案。',
   trust: [
     { icon: 'check-circle', title: '品质保证', desc: '上架前人工核对' },
