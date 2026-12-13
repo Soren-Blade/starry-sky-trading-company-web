@@ -40,7 +40,9 @@
             v-if="order.status === 'pending' && payEnabled"
             type="button"
             class="od-textlink"
-            @click="scrollToPayment"
+            :aria-expanded="payOpen"
+            aria-controls="order-payment"
+            @click="openPayment"
           >
             {{ TRADE.orderPay }}
           </button>
@@ -87,7 +89,9 @@
               v-if="order.status === 'pending' && payEnabled"
               type="button"
               class="od-pay-cta"
-              @click="scrollToPayment"
+              :aria-expanded="payOpen"
+              aria-controls="order-payment"
+              @click="openPayment"
             >
               {{ TRADE.orderPayNow }}
               <AppIcon name="chevron-right" />
@@ -96,8 +100,12 @@
         </div>
       </section>
 
-      <div class="od-grid">
-        <main class="od-main">
+      <div
+        class="od-stage"
+        :class="{ 'is-pay-open': payOpen && order.status === 'pending' && payEnabled }"
+      >
+        <div class="od-group">
+          <main class="od-main">
           <!-- 商品明细：编号 + 快照价 + 数量，像一张出库单 -->
           <section class="od-block">
             <header class="od-block__head">
@@ -270,30 +278,34 @@
             {{ TRADE.orderRefundAfter }}
           </p>
         </aside>
-      </div>
+        </div>
 
-      <!-- 在线支付留在正文流里：它不是侧栏信息，而是一段需要专注完成的动作 -->
-      <section
-        v-if="order.status === 'pending' && payEnabled"
-        id="order-payment"
-        ref="paymentSection"
-        class="od-payment"
-      >
-        <header class="od-block__head">
-          <p class="od-kicker">04 / PAYMENT</p>
-          <h2 tabindex="-1">{{ TRADE.orderPaymentTitle }}</h2>
-        </header>
-        <PaymentPanel
-          :order-no="order.order_no"
-          :amount-fen="amountFen"
-          :amount-yuan="payableAmount"
-          :pay-methods="payMethods"
-          :fee-rate="payFeeRate"
-          :fee-fen="payFeeFen"
-          :total-fen="payTotalFen"
-          @paid="handlePaid"
-        />
-      </section>
+        <!-- 支付不是正文的一段，而是从订单组右侧挤出来的操作台：不打断浏览、不推走订单信息 -->
+        <aside
+          v-if="payOpen && order.status === 'pending' && payEnabled"
+          id="order-payment"
+          ref="paymentSection"
+          class="od-payment"
+          :aria-label="TRADE.orderPaymentTitle"
+        >
+          <div class="od-payment__top">
+            <p class="od-kicker">04 / PAYMENT</p>
+            <button type="button" class="od-payment__close" @click="closePayment">
+              收起
+            </button>
+          </div>
+          <PaymentPanel
+            :order-no="order.order_no"
+            :amount-fen="amountFen"
+            :amount-yuan="payableAmount"
+            :pay-methods="payMethods"
+            :fee-rate="payFeeRate"
+            :fee-fen="payFeeFen"
+            :total-fen="payTotalFen"
+            @paid="handlePaid"
+          />
+        </aside>
+      </div>
 
       <div class="od-actions">
         <router-link to="/user/orders" class="od-back">
@@ -426,20 +438,28 @@ const payMethods = ref([])
 const payFeeRate = ref(0)
 const payFeeFen = ref(0)
 const payTotalFen = ref(0)
-/** 在线支付区：下单成功回执里的「去支付」直接落到这里 */
+/** 右侧支付操作台是否展开：默认收起，点 hero / 回执里的「立即支付」才挤出来 */
+const payOpen = ref(false)
 const paymentSection = ref(null)
 
-/** 把视线送到支付面板：结果页的「去支付」与 pay=1 的入口共用 */
-const scrollToPayment = () => {
+const openPayment = () => {
+  payOpen.value = true
   nextTick(() => {
-    const section = paymentSection.value
-    if (!section) return
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
-    // 顶部导航是 sticky 的：直接用 scrollIntoView(block:'start') 会把「在线支付」标题压在导航下面。
-    // 预留 88px（导航 64 + 一点呼吸），再落位。
-    const top = section.getBoundingClientRect().top + window.scrollY - 88
-    window.scrollTo?.({ top: Math.max(0, top), behavior: reduced ? 'auto' : 'smooth' })
-    section.querySelector('h2')?.focus?.({ preventScroll: true })
+    const panel = paymentSection.value
+    // 桌面端支付台就在右侧，不滚动；窄屏落回订单组下方，需要把操作台带进视口。
+    if (panel && panel.getBoundingClientRect().top > window.innerHeight - 120) {
+      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
+      const top = panel.getBoundingClientRect().top + window.scrollY - 88
+      window.scrollTo?.({ top: Math.max(0, top), behavior: reduced ? 'auto' : 'smooth' })
+    }
+    panel?.querySelector('.od-payment__close')?.focus?.({ preventScroll: true })
+  })
+}
+
+const closePayment = () => {
+  payOpen.value = false
+  nextTick(() => {
+    document.querySelector('.od-pay-cta')?.focus?.({ preventScroll: true })
   })
 }
 
@@ -592,6 +612,9 @@ const load = async () => {
 /** 支付面板轮询到已付款：重新拉订单，让徽标/时间线/按钮一起进入新状态 */
 const handlePaid = async () => {
   notify.success(TRADE.orderPaySuccess)
+  // 支付成功后订单进入 paid：支付台会因 v-if 消失，收起状态也要同步，
+  // 否则 65% 的订单组会一直给一块空着的 35% 让位。
+  payOpen.value = false
   await load()
 }
 
@@ -673,9 +696,9 @@ onMounted(async () => {
     router.replace({ path: route.path, query: { ...route.query, created: undefined } })
   }
   await load()
-  // 商品详情建单后带 pay=1 进来：通道可用时直接把支付面板送到眼前，消费一次即抹掉
+  // 商品详情建单后带 pay=1 进来：通道可用时直接展开右侧支付台，消费一次即抹掉
   if (route.query.pay === '1') {
-    if (payEnabled.value && order.value?.status === 'pending') scrollToPayment()
+    if (payEnabled.value && order.value?.status === 'pending') openPayment()
     router.replace({ path: route.path, query: { ...route.query, pay: undefined } })
   }
 })
@@ -907,21 +930,40 @@ watch(orderNo, (value) => {
   background: var(--ec-action-primary-hover);
 }
 
-.od-grid {
+/*
+ * 订单组 = od-block 行 + od-rail 行，两者作为一组占 100%；
+ * 支付台展开时整组让到 65%，支付台从右侧占 35%。
+ */
+.od-stage {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
-  gap: clamp(28px, 5vw, 72px);
+  gap: 32px;
   margin-top: 40px;
+  transition: grid-template-columns 320ms cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+.od-stage.is-pay-open {
+  grid-template-columns: minmax(0, 65fr) minmax(360px, 35fr);
+}
+
+.od-group {
+  display: grid;
+  gap: 28px;
+  min-width: 0;
 }
 
 .od-main {
-  display: grid;
-  gap: 36px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 28px;
   min-width: 0;
 }
 
 .od-block {
+  flex: 1 1 220px;
+  min-width: 0;
   padding-top: 22px;
   border-top: 1px solid var(--ec-border-default);
 }
@@ -1158,14 +1200,16 @@ a.od-item__title:hover {
 }
 
 .od-rail {
-  position: sticky;
-  top: 96px;
-  display: grid;
-  gap: 28px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 20px;
   min-width: 0;
 }
 
 .od-state {
+  flex: 1 1 0;
+  min-width: 0;
   padding: 20px;
   background: var(--ec-bg-surface);
   border: 1px solid var(--ec-border-default);
@@ -1220,10 +1264,9 @@ a.od-item__title:hover {
 }
 
 .od-journey-block {
-  /* 与 ORDER STATE 卡片同规格：边框 + 20px 内边距。
-     状态卡有 20px padding，而 journey 原来只画顶边线，标题会贴住右栏左缘，
-     视觉上比状态卡内容左出一截。 */
-  margin-top: 4px;
+  /* 与 ORDER STATE 卡片同规格：边框 + 20px 内边距，和状态卡并排成一行。 */
+  flex: 1 1 0;
+  min-width: 0;
   padding: 20px;
   background: var(--ec-bg-surface);
   border: 1px solid var(--ec-border-default);
@@ -1308,6 +1351,7 @@ a.od-item__title:hover {
 
 .od-note--warn {
   /* 文字起点与右侧两张卡片的内容对齐（20px），不要只靠 14px 内边距。 */
+  flex: 1 1 100%;
   padding: 14px 20px;
   color: var(--ec-warning-text);
   background: var(--ec-warning-soft);
@@ -1315,20 +1359,71 @@ a.od-item__title:hover {
 }
 
 .od-refund {
+  flex: 1 1 100%;
   margin: 0;
   font-size: 11px;
   line-height: 1.7;
   color: var(--ec-text-tertiary);
 }
 
+/*
+ * 右侧支付台：和订单组同高起步，内部滚动。
+ * 不抢正文的阅读顺序，只作为「立即支付」展开出来的一段专注动作。
+ */
 .od-payment {
-  margin-top: 48px;
-  padding-top: 24px;
-  border-top: 1px solid var(--ec-border-strong);
+  position: sticky;
+  top: 96px;
+  min-width: 0;
+  animation: od-pay-in 320ms cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 
-.od-payment .od-block__head {
-  margin-bottom: 16px;
+.od-payment__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 20px;
+  background: var(--ec-bg-surface);
+  border: 1px solid var(--ec-border-default);
+  border-bottom: 0;
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+}
+
+.od-payment__top .od-kicker {
+  margin: 0;
+}
+
+.od-payment__close {
+  padding: 8px 10px;
+  margin: -8px -10px -8px 0;
+  font-size: 11px;
+  color: var(--ec-text-secondary);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.od-payment__close:hover {
+  color: var(--ec-text-primary);
+}
+
+.od-payment :deep(.pay-panel.ui-card) {
+  margin: 0;
+  background: var(--ec-bg-surface);
+  border-radius: 0 0 var(--radius-card) var(--radius-card);
+  box-shadow: none;
+}
+
+@keyframes od-pay-in {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
 
 .od-actions {
@@ -1397,10 +1492,14 @@ a.od-item__title:hover {
   background: var(--ec-action-primary-hover);
 }
 
-@media (min-width: 768px) and (max-width: 991px) {
-  /* 平板保留双栏：订单详情不是商品图版，单栏会把状态/时间线推到第二屏之外。 */
-  .od-grid {
-    grid-template-columns: minmax(0, 1fr) 280px;
+@media (min-width: 768px) and (max-width: 1180px) {
+  /* 窄桌面/平板：支付台不挤在右侧，落回订单组下方，避免 35% 只剩一条缝。 */
+  .od-stage.is-pay-open {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .od-payment {
+    position: static;
   }
 }
 
@@ -1421,13 +1520,25 @@ a.od-item__title:hover {
     font-size: 52px;
   }
 
-  .od-grid {
+  .od-stage.is-pay-open {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .od-rail {
+  .od-payment {
     position: static;
-    order: -1;
+  }
+
+  .od-main {
+    gap: 24px;
+  }
+
+  .od-rail {
+    gap: 14px;
+  }
+
+  .od-state,
+  .od-journey-block {
+    flex-basis: 100%;
   }
 
   .od-flash {

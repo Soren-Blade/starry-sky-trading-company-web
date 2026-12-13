@@ -96,13 +96,13 @@ test('商品详情下单后带 created=1 与 pay=1 进入订单详情', () => {
   )
 })
 
-test('订单详情的支付区可被结果页按钮定位，且 pay=1 只消费一次', () => {
-  assert.match(ORDER_DETAIL_NO_COMMENTS, /id="order-payment"/, '支付区要有稳定锚点')
-  assert.match(ORDER_DETAIL_NO_COMMENTS, /scrollToPayment/, '成功回执里要有去支付的出口')
+test('订单详情的支付台可被结果页按钮展开，且 pay=1 只消费一次', () => {
+  assert.match(ORDER_DETAIL_NO_COMMENTS, /id="order-payment"/, '支付台要有稳定锚点')
+  assert.match(ORDER_DETAIL_NO_COMMENTS, /openPayment/, '成功回执与 hero 里要有展开支付台的出口')
   assert.match(
     ORDER_DETAIL,
     /route\.query\.pay === '1'[\s\S]*pay: undefined/,
-    'pay=1 应驱动一次定位并从地址栏抹掉，刷新不再重复滚动',
+    'pay=1 应驱动一次展开并从地址栏抹掉，刷新不再重复展开',
   )
 })
 
