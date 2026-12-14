@@ -35,7 +35,9 @@ if (!BUILT) {
   const jsFiles = assets('.js')
   const cssFiles = assets('.css')
   const allJs = readDirText(jsFiles)
-  const allCss = readDirText(cssFiles)
+  // 令牌的「出现次数」只能数真实规则：Vite 会保留注释，theme-dark.css 的说明里
+  // 本身就写着 `:root[data-theme="dark"]`，不剥注释会把说明误判成第二份覆写块。
+  const allCss = readDirText(cssFiles).replace(/\/\*[\s\S]*?\*\//g, '')
 
   test('产物中保留已修复缺陷的「行为标识」（未被 tree-shaking 掉）', () => {
     const markers = [

@@ -302,6 +302,7 @@
             :fee-rate="payFeeRate"
             :fee-fen="payFeeFen"
             :total-fen="payTotalFen"
+            :auto-start="true"
             @paid="handlePaid"
           />
         </aside>

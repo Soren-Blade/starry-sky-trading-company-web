@@ -4,8 +4,9 @@
  *
  * 只在「订单待支付」时出现。四个刻意的行为：
  *
- * 1. **不自动建支付单**：用户点「立即支付」才 `createPayment`。下单即建单会让
- *    每一次「打开详情页看看」都在网关上留下一次尝试记录。
+ * 1. **按入口决定是否自动建单**：支付台只在用户打开支付操作台时挂载，`autoStart`
+ *    打开后先恢复已有支付单，确认没有待支付二维码再调用 `createPayment`，避免空白面板
+ *    再让用户点一次；直接挂载 Panel 的旧场景仍保留手动按钮。
  * 2. **再次进入直接恢复上次的二维码**：`getPaymentStatus` 现在会带回
  *    `pay_url`/`pay_type`/`fee_*`，pending 且已有渠道参数时直接渲染，用户不用重新点。
  * 3. **轮询有节流与停表**：2.5 秒一次，页面隐藏时暂停、重新可见立刻补查一次；
@@ -18,7 +19,6 @@ import QRCode from 'qrcode'
 
 import AppIcon from '@/components/AppIcon.vue'
 import paymentApi from '@/api/ask/payment.js'
-import { notify } from '@/hooks/useToast/index.js'
 import { formatUtils } from '@/utils/index.js'
 
 const props = defineProps({
@@ -33,6 +33,8 @@ const props = defineProps({
   feeRate: { type: Number, default: 0 },
   feeFen: { type: Number, default: 0 },
   totalFen: { type: Number, default: 0 },
+  /** 订单页打开支付台时自动恢复/创建支付单，直接展示二维码 */
+  autoStart: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['paid'])
@@ -45,6 +47,8 @@ const PAY_TYPE_LABELS = {
 
 const payType = ref(props.payMethods[0] || 'alipay')
 const creating = ref(false)
+/** 自动创建前先查是否有可恢复的 pending 支付单，避免重复建单；期间保留二维码占位 */
+const checking = ref(props.autoStart)
 const payload = ref(null)
 const qrDataUrl = ref('')
 const errorText = ref('')
@@ -104,6 +108,12 @@ const methods = computed(() =>
     label: (PAY_TYPE_LABELS[value] || { label: value }).label,
   }))
 )
+/** 付款前的提示文案：自动支付台不再引导用户再点一次，失败时只给恢复出口 */
+const prepayHint = computed(() => {
+  if (!props.autoStart) return '选择支付方式后生成支付单（30 分钟内有效）。'
+  if (errorText.value) return '二维码生成失败，请点击下方重试。'
+  return '正在准备支付二维码…'
+})
 
 const stopPolling = () => {
   polling.value = false
@@ -195,12 +205,14 @@ const applyPayload = async (data) => {
  * 所以换方式必须重新建单：本地先清掉旧的二维码，用户点「立即支付」时自然走新单。
  */
 const choosePayType = (value) => {
-  if (payType.value === value) return
+  if (creating.value || checking.value || payType.value === value) return
   payType.value = value
   payload.value = null
   qrDataUrl.value = ''
   errorText.value = ''
   stopPolling()
+  // 自动支付台下切换通道后也必须直接换成对应二维码，不能退回「选择后生成」的旧空态。
+  if (props.autoStart) handlePay()
 }
 
 const handlePay = async () => {
@@ -218,7 +230,6 @@ const handlePay = async () => {
       return
     }
     await applyPayload(data)
-    notify('支付单已创建，请扫码或点击下方链接完成支付', 'info')
   } catch (error) {
     errorText.value = (error && error.message) || '支付单创建失败，请稍后重试'
   } finally {
@@ -237,6 +248,22 @@ const openUrlScheme = () => {
   window.location.href = payload.value.urlscheme
 }
 
+/**
+ * 支付台首次挂载时：先查已有支付单（可能上一页已经付过/已经生成过二维码），
+ * 没有可恢复的二维码才自动建单。这样自动展示二维码不会与 refreshStatus 抢跑，
+ * 也不会对已付款订单再发一次建单请求。
+ */
+const bootstrap = async () => {
+  if (props.autoStart) checking.value = true
+  try {
+    await refreshStatus()
+  } finally {
+    checking.value = false
+  }
+  if (!props.autoStart || paid.value || payload.value || creating.value) return
+  await handlePay()
+}
+
 watch(
   () => props.orderNo,
   () => {
@@ -244,13 +271,16 @@ watch(
     payload.value = null
     qrDataUrl.value = ''
     paid.value = false
+    errorText.value = ''
+    checking.value = props.autoStart
+    if (props.autoStart) bootstrap()
   }
 )
 
 onMounted(() => {
   if (typeof document !== 'undefined') document.addEventListener('visibilitychange', handleVisibility)
   // 进来先查一次：可能用户已经在上一页付过款
-  refreshStatus()
+  bootstrap()
 })
 
 onBeforeUnmount(() => {
@@ -260,7 +290,10 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="pay-panel ui-card">
+  <section
+    class="pay-panel ui-card"
+    :aria-busy="autoStart && (checking || creating)"
+  >
     <header class="pay-panel-head">
       <h3 class="pay-panel-title">{{ paid ? '支付金额' : '待支付金额' }}</h3>
       <span class="pay-panel-amount">¥{{ totalText }}</span>
@@ -290,30 +323,45 @@ onBeforeUnmount(() => {
         手续费由支付通道收取，收银台显示的金额即「实付合计」。
       </p>
 
-      <div v-if="!payload" class="pay-panel-body">
-        <p class="pay-panel-tip">选择支付方式后生成支付单（30 分钟内有效）。</p>
-        <div v-if="methods.length > 1" class="pay-panel-methods">
-          <button
-            v-for="item in methods"
-            :key="item.value"
-            type="button"
-            class="pay-panel-method"
-            :class="{ 'pay-panel-method--active': payType === item.value }"
-            @click="choosePayType(item.value)"
-          >
-            {{ item.label }}
-          </button>
+      <div v-if="methods.length > 1" class="pay-panel-methods">
+        <button
+          v-for="item in methods"
+          :key="item.value"
+          type="button"
+          class="pay-panel-method"
+          :class="{ 'pay-panel-method--active': payType === item.value }"
+          :disabled="creating || checking"
+          :aria-pressed="payType === item.value"
+          @click="choosePayType(item.value)"
+        >
+          {{ item.label }}
+        </button>
+      </div>
+
+      <div
+        v-if="autoStart && !payload && (checking || creating) && !errorText"
+        class="pay-panel-body pay-panel-body--loading"
+        role="status"
+        aria-live="polite"
+      >
+        <div class="pay-panel-qr-placeholder" aria-hidden="true">
+          <span class="u-spinner" aria-hidden="true"></span>
         </div>
-        <p v-else-if="methods.length === 1" class="pay-panel-tip">
+        <p class="pay-panel-tip">正在生成支付二维码，请稍候…</p>
+      </div>
+
+      <div v-else-if="!payload" class="pay-panel-body">
+        <p class="pay-panel-tip">{{ prepayHint }}</p>
+        <p v-if="methods.length === 1" class="pay-panel-tip">
           当前仅支持{{ methods[0].label }}支付。
         </p>
         <p v-if="isWechat" class="pay-panel-warn">
           微信里无法直接打开支付宝收银台，请复制链接到浏览器打开。
         </p>
         <button type="button" class="u-btn-primary pay-panel-pay" :disabled="creating" @click="handlePay">
-          {{ creating ? '正在创建支付单…' : '立即支付' }}
+          {{ creating ? '正在创建支付单…' : autoStart ? '重新生成二维码' : '立即支付' }}
         </button>
-        <p v-if="errorText" class="pay-panel-error">{{ errorText }}</p>
+        <p v-if="errorText" class="pay-panel-error" role="alert">{{ errorText }}</p>
       </div>
 
       <div v-else class="pay-panel-body pay-panel-body--qr">
@@ -418,6 +466,23 @@ onBeforeUnmount(() => {
   text-align: center;
 }
 
+.pay-panel-body--loading {
+  align-items: center;
+  justify-content: center;
+  min-height: 262px;
+  text-align: center;
+}
+
+.pay-panel-qr-placeholder {
+  display: grid;
+  place-items: center;
+  width: 220px;
+  height: 220px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-input);
+  background: var(--bg-soft);
+}
+
 .pay-panel-tip,
 .pay-panel-polling,
 .pay-panel-warn,
@@ -459,6 +524,11 @@ onBeforeUnmount(() => {
   border-color: var(--accent);
   color: var(--accent);
   background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.pay-panel-method:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .pay-panel-pay {
