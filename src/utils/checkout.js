@@ -17,7 +17,11 @@
 
 import { translate } from '../i18n/index.js'
 
-/** 100 积分 = ¥1，且积分必须是 100 的整数倍（服务端 `INVALID_PARAMS` 的口径） */
+/**
+ * 100 积分 = ¥1。
+ * 不足 100 积分时仍要求是 100 的整数倍；100 积分及以上允许任意整数
+ * （100 积分 = ¥1，1 积分 = ¥0.01，与服务端结算函数保持一致）。
+ */
 export const POINTS_STEP = 100
 
 /**
@@ -40,13 +44,14 @@ export function normalizePointsInput(value, { max = Infinity } = {}) {
   if (!Number.isInteger(raw)) {
     return { ok: false, points: 0, error: '积分必须是整数', clamped: false }
   }
-  if (raw % POINTS_STEP !== 0) {
-    return { ok: false, points: 0, error: `积分必须是 ${POINTS_STEP} 的整数倍`, clamped: false }
+  if (raw < POINTS_STEP && raw % POINTS_STEP !== 0) {
+    return { ok: false, points: 0, error: '100 以下积分必须是 100 的整数倍', clamped: false }
   }
 
   const limit = Number(max)
   if (Number.isFinite(limit) && limit >= 0 && raw > limit) {
-    const capped = Math.max(0, Math.floor(limit / POINTS_STEP) * POINTS_STEP)
+    // 上限 >=100 时可精确到 1 积分；不足 100 的上限不能使用任何积分。
+    const capped = limit >= POINTS_STEP ? Math.max(0, Math.floor(limit)) : 0
     if (capped === raw) return { ok: true, points: raw, error: '', clamped: false }
     return {
       ok: true,
@@ -69,18 +74,17 @@ export function normalizePointsInput(value, { max = Infinity } = {}) {
 export function maxUsablePoints(quote, balance = 0) {
   if (!quote) return 0
   const capAmount = Number(quote.limits?.max_points_discount ?? 0)
-  const capPoints = Number.isFinite(capAmount) && capAmount > 0
-    ? Math.floor((capAmount * 100) / POINTS_STEP) * POINTS_STEP
-    : 0
-  const step = Number(quote.limits?.points_step ?? POINTS_STEP) || POINTS_STEP
-  const balancePoints = Math.floor(Math.max(0, Number(balance) || 0) / step) * step
-  return Math.max(0, Math.min(capPoints, balancePoints))
+  const capPoints = Number.isFinite(capAmount) && capAmount > 0 ? Math.round(capAmount * 100) : 0
+  const usableCap = capPoints >= POINTS_STEP ? capPoints : 0
+  const balancePoints = Math.floor(Math.max(0, Number(balance) || 0))
+  const usableBalance = balancePoints >= POINTS_STEP ? balancePoints : 0
+  return Math.max(0, Math.min(usableCap, usableBalance))
 }
 
 /**
  * 结算明细行：**只做筛选与排序，不做算术**。
  *
- * 金额为 0 的优惠行不展示（会员价优惠为 0 时给非会员看一行「会员优惠 -¥0」是噪音）。
+ * 所有优惠行都展示（2026-12-14 起：0 元也保留，说明优惠已参与试算）；
  * `payable_amount` 永远展示，它是这一屏最需要看清的数字。
  *
  * 订单与试算的字段同名（`original_amount` / `member_discount` / `coupon_discount` /
@@ -104,7 +108,8 @@ export function settlementRows(quote, { totalLabel = translate('trade.settlement
     },
     { key: 'payable_amount', label: totalLabel, amount: Number(quote.payable_amount) || 0, kind: 'total' },
   ]
-  return rows.filter((row) => row.kind !== 'discount' || row.amount > 0)
+  // 0 元优惠也保留：让用户看到「优惠已参与试算，只是本单金额为 0」。
+  return rows
 }
 
 /**

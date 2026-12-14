@@ -535,6 +535,9 @@ export default {
       entitlementsError: '已激活工具读取失败，请稍后重试。',
       copyCardMissing: '这张卡密没有可复制的卡号，请到订单详情查看。',
       copyCardFailed: '复制失败，请手动长按选择卡号。',
+      prevPage: '上一页',
+      nextPage: '下一页',
+      pagerAria: '资产列表分页',
     },
     pointsPage: {
       title: '积分中心',
@@ -575,6 +578,7 @@ export default {
       historyEmptyDesc: '签到、下单与任务都会在这里留下记录',
       refOrder: '单号 {no}',
       balance: '余额 {value}',
+      currentBalance: '当前积分余额：{value}',
       pagerInfo: '{page} / {total}（共 {count} 条）',
       prev: '上一页',
       next: '下一页',

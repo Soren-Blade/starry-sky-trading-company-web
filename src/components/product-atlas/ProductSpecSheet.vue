@@ -9,7 +9,6 @@
       <div v-for="(row, index) in rows" :key="row.key" class="atlas-spec__row">
         <span class="atlas-spec__no" aria-hidden="true">{{ String(index + 1).padStart(2, '0') }}</span>
         <dt class="atlas-spec__label">{{ row.label }}</dt>
-        <span class="atlas-spec__leader" aria-hidden="true" />
         <dd class="atlas-spec__value">{{ row.value }}</dd>
       </div>
     </dl>
@@ -66,47 +65,48 @@ defineProps({
 }
 
 .atlas-spec__list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
   margin: 0;
 }
 
 .atlas-spec__row {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  padding: 11px 0;
-  border-bottom: 1px solid var(--ec-border-subtle);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 68px;
+  padding: 12px 14px;
+  border: 1px solid var(--ec-border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--bg-surface);
 }
 
 .atlas-spec__no {
-  flex: none;
-  width: 18px;
+  grid-row: 1;
+  grid-column: 1;
   font-family: var(--ec-font-mono);
   font-size: 10px;
   color: var(--ec-text-tertiary);
 }
 
 .atlas-spec__label {
-  flex: none;
-  min-width: 68px;
+  grid-row: 1;
+  grid-column: 2;
   font-size: 12px;
   color: var(--ec-text-secondary);
 }
 
-.atlas-spec__leader {
-  flex: 1 1 auto;
-  min-width: 16px;
-  height: 1px;
-  border-bottom: 1px dotted var(--ec-border-default);
-  transform: translateY(-3px);
-}
-
 .atlas-spec__value {
-  flex: 0 1 auto;
+  grid-row: 2;
+  grid-column: 1 / -1;
   margin: 0;
   font-family: var(--ec-font-num);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.5;
-  text-align: right;
+  font-weight: 600;
+  text-align: left;
   font-variant-numeric: tabular-nums;
   color: var(--ec-text-primary);
   overflow-wrap: anywhere;
@@ -120,19 +120,17 @@ defineProps({
 }
 
 @media (max-width: 575px) {
-  .atlas-spec__row {
-    flex-wrap: wrap;
-    gap: 4px 10px;
+  .atlas-spec__list {
+    gap: 8px;
   }
 
-  .atlas-spec__leader {
-    display: none;
+  .atlas-spec__row {
+    min-height: 62px;
+    padding: 10px;
   }
 
   .atlas-spec__value {
-    width: 100%;
-    padding-left: 30px;
-    text-align: left;
+    font-size: 13px;
   }
 }
 </style>

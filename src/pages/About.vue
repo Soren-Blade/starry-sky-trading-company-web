@@ -386,5 +386,97 @@ import { PAGES, CONTACT } from '@/constants/index.js'
   .about-lead {
     font-size: calc(var(--fs-body) * var(--mobile-body-scale));
   }
+
+  /* 移动端重新组织信息层级：开场收成一块完整的编辑式封面，
+     价值列表与联系方式拆成可扫读的独立条目，避免长段落堆叠。 */
+  .about-aside {
+    padding-bottom: calc(var(--space-unit) * 2.5);
+    border-bottom: var(--stroke-width) solid var(--divider);
+  }
+
+  .about-title {
+    font-size: calc(var(--fs-h1) * 0.72);
+    line-height: 1.05;
+  }
+
+  .about-lead {
+    line-height: 1.65;
+  }
+
+  .about-nav {
+    margin-top: calc(var(--space-unit) * 1);
+  }
+
+  .about-nav-list {
+    gap: calc(var(--space-unit) * 0.75);
+    padding-bottom: 2px;
+  }
+
+  .about-nav-list a {
+    min-height: 40px;
+    padding: 0 calc(var(--space-unit) * 1.5);
+    background: transparent;
+    font-size: var(--fs-sm);
+  }
+
+  .about-body {
+    gap: calc(var(--space-unit) * 3);
+  }
+
+  .about-section {
+    gap: calc(var(--space-unit) * 1.25);
+  }
+
+  .about-section + .about-section {
+    padding-top: calc(var(--space-unit) * 2.5);
+  }
+
+  .value-list {
+    gap: calc(var(--space-unit) * 0.75);
+  }
+
+  .value-item {
+    padding: calc(var(--space-unit) * 1.5);
+    column-gap: calc(var(--space-unit) * 1.25);
+    row-gap: calc(var(--space-unit) * 0.25);
+    border: var(--stroke-width) solid var(--ec-border-subtle);
+    border-radius: var(--radius-card);
+    background: var(--bg-surface-2);
+  }
+
+  .value-item + .value-item {
+    border-top: var(--stroke-width) solid var(--ec-border-subtle);
+  }
+
+  .value-index {
+    font-size: var(--fs-body);
+    color: var(--accent);
+  }
+
+  .contact-table {
+    gap: calc(var(--space-unit) * 0.75);
+  }
+
+  .contact-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: calc(var(--space-unit) * 0.25);
+    padding: calc(var(--space-unit) * 1.25) calc(var(--space-unit) * 1.5);
+    border: var(--stroke-width) solid var(--ec-border-subtle);
+    border-radius: var(--radius-card);
+    background: var(--bg-surface-2);
+  }
+
+  .contact-row + .contact-row {
+    border-top: var(--stroke-width) solid var(--ec-border-subtle);
+  }
+
+  .contact-label {
+    font-size: var(--fs-label);
+  }
+
+  .contact-value {
+    font-size: var(--fs-sm);
+    word-break: break-word;
+  }
 }
 </style>

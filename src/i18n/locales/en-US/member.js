@@ -264,6 +264,9 @@ export default {
       entitlementsError: 'Could not load activated tools. Please try again.',
       copyCardMissing: 'This card key has no copyable number. Check the order details instead.',
       copyCardFailed: 'Copy failed. Press and hold to select the number manually.',
+      prevPage: 'Previous',
+      nextPage: 'Next',
+      pagerAria: 'Asset list pagination',
     },
     pointsPage: {
       title: 'Points center',
@@ -304,6 +307,7 @@ export default {
       historyEmptyDesc: 'Check-ins, orders and tasks all leave a record here',
       refOrder: 'Order {no}',
       balance: 'Balance {value}',
+      currentBalance: 'Current points balance: {value}',
       pagerInfo: '{page} / {total} ({count} records)',
       prev: 'Previous',
       next: 'Next',

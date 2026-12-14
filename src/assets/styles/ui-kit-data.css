@@ -56,6 +56,9 @@
 .u-table-wrap {
   width: 100%;
   overflow-x: auto;
+  background: var(--bg-surface);
+  border: var(--stroke-width) solid var(--border);
+  border-radius: var(--radius-card);
 }
 
 .u-table {

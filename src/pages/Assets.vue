@@ -52,7 +52,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="item in digitalItems" :key="`${item.order_no}-${item.product_id ?? item.product_title}`">
+            <tr v-for="item in pagedDigitalItems" :key="`${item.order_no}-${item.product_id ?? item.product_title}`">
               <td>
                 <span class="assets-name">{{ item.product_title }}</span>
               </td>
@@ -78,6 +78,17 @@
           </tbody>
         </table>
       </div>
+      <nav v-if="digitalPages > 1" class="u-mm-pager" :aria-label="t('member.assetsPage.pagerAria')">
+        <span class="u-mm-pager-info">{{ digitalPage }} / {{ digitalPages }}</span>
+        <div class="u-mm-pager-btns">
+          <button type="button" class="u-btn-secondary" :disabled="digitalPage <= 1" @click="digitalPage -= 1">
+            {{ t('member.assetsPage.prevPage') }}
+          </button>
+          <button type="button" class="u-btn-secondary" :disabled="digitalPage >= digitalPages" @click="digitalPage += 1">
+            {{ t('member.assetsPage.nextPage') }}
+          </button>
+        </div>
+      </nav>
     </section>
 
     <section class="ui-card assets-section" aria-labelledby="assets-cards-title">
@@ -102,7 +113,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="card in cards" :key="card.id">
+            <tr v-for="card in pagedCards" :key="card.id">
               <td><span class="assets-name">{{ card.card_name || '—' }}</span></td>
               <!--
                 卡号：默认脱敏（截图/录屏不外泄），右侧一键复制**完整**卡号 ——
@@ -136,6 +147,17 @@
           </tbody>
         </table>
       </div>
+      <nav v-if="cardPages > 1" class="u-mm-pager" :aria-label="t('member.assetsPage.pagerAria')">
+        <span class="u-mm-pager-info">{{ cardsPage }} / {{ cardPages }}</span>
+        <div class="u-mm-pager-btns">
+          <button type="button" class="u-btn-secondary" :disabled="cardsPage <= 1" @click="cardsPage -= 1">
+            {{ t('member.assetsPage.prevPage') }}
+          </button>
+          <button type="button" class="u-btn-secondary" :disabled="cardsPage >= cardPages" @click="cardsPage += 1">
+            {{ t('member.assetsPage.nextPage') }}
+          </button>
+        </div>
+      </nav>
     </section>
 
     <section class="ui-card assets-section" aria-labelledby="assets-tools-title">
@@ -172,7 +194,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="item in entitlements" :key="item.tool_id">
+            <tr v-for="item in pagedEntitlements" :key="item.tool_id">
               <td><span class="assets-name">{{ entitlementToolName(item) }}</span></td>
               <td>
                 <span class="u-tag">{{ entitlementSource(item) }}</span>
@@ -198,6 +220,17 @@
           </tbody>
         </table>
       </div>
+      <nav v-if="entitlementPages > 1" class="u-mm-pager" :aria-label="t('member.assetsPage.pagerAria')">
+        <span class="u-mm-pager-info">{{ entitlementsPage }} / {{ entitlementPages }}</span>
+        <div class="u-mm-pager-btns">
+          <button type="button" class="u-btn-secondary" :disabled="entitlementsPage <= 1" @click="entitlementsPage -= 1">
+            {{ t('member.assetsPage.prevPage') }}
+          </button>
+          <button type="button" class="u-btn-secondary" :disabled="entitlementsPage >= entitlementPages" @click="entitlementsPage += 1">
+            {{ t('member.assetsPage.nextPage') }}
+          </button>
+        </div>
+      </nav>
     </section>
   </div>
 </template>
@@ -218,7 +251,7 @@
  * 「形态未知」（商品已删除，goods_type 为 null）都不计入 —— 宁可漏，
  * 也不要把实物商品说成「已到账」。
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { storeToRefs } from 'pinia'
 import { useUserStore } from '@/stores/user'
@@ -244,8 +277,8 @@ const DIGITAL_TYPES = ['digital', 'account', 'service']
 
 const breadcrumbItems = computed(() => [
   { label: NAV_MENU[0]?.label || 'Home', to: '/home' },
-  { label: t('pages.profile.title'), to: '/user/profile' },
-  { label: t('pages.assets.title') },
+  { label: PAGES.profile.title, to: '/user/profile' },
+  { label: PAGES.assets.title },
 ])
 
 const orders = ref([])
@@ -265,6 +298,8 @@ const entitlementsError = ref('')
 const digitalItems = computed(() => {
   const rows = []
   for (const order of orders.value) {
+    // 已取消/已退款订单不进入「我的资产」；否则取消后的数字商品仍显示为已到账
+    if (order.status === 'cancelled' || order.status === 'refunded') continue
     for (const item of order.items || []) {
       if (!DIGITAL_TYPES.includes(item.goods_type)) continue
       rows.push({
@@ -282,6 +317,23 @@ const digitalItems = computed(() => {
 })
 
 const totalCount = computed(() => digitalItems.value.length + cards.value.length + entitlements.value.length)
+
+const PAGE_SIZE = 8
+const digitalPage = ref(1)
+const cardsPage = ref(1)
+const entitlementsPage = ref(1)
+const pageCount = (list) => Math.max(1, Math.ceil(list.length / PAGE_SIZE))
+const pageSlice = (list, page) => list.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+const digitalPages = computed(() => pageCount(digitalItems.value))
+const cardPages = computed(() => pageCount(cards.value))
+const entitlementPages = computed(() => pageCount(entitlements.value))
+const pagedDigitalItems = computed(() => pageSlice(digitalItems.value, digitalPage.value))
+const pagedCards = computed(() => pageSlice(cards.value, cardsPage.value))
+const pagedEntitlements = computed(() => pageSlice(entitlements.value, entitlementsPage.value))
+
+watch(digitalPages, (pages) => { if (digitalPage.value > pages) digitalPage.value = pages })
+watch(cardPages, (pages) => { if (cardsPage.value > pages) cardsPage.value = pages })
+watch(entitlementPages, (pages) => { if (entitlementsPage.value > pages) entitlementsPage.value = pages })
 
 const formatAmount = (value) => {
   const num = Number(value)

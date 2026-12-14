@@ -777,6 +777,108 @@ watch(
     padding: calc(var(--section-gap) * 0.4 * var(--mobile-section-scale))
       var(--container-padding);
   }
+
+  /* 移动端工作台：只留标题，筛选条吸顶 + 两排横向滚动筛选。 */
+  .workspace-eyebrow,
+  .workspace-desc {
+    display: none;
+  }
+
+  .workspace-head {
+    margin-bottom: calc(var(--space-unit) * 1.5);
+  }
+
+  .workspace-title {
+    font-size: calc(var(--fs-h1) * 0.52);
+    line-height: 1.15;
+  }
+
+  .workspace-rail {
+    position: sticky;
+    top: var(--navbar-height);
+    z-index: 15;
+    align-self: start;
+    margin-inline: calc(var(--container-padding) * -1);
+    padding: calc(var(--space-unit) * 1) var(--container-padding)
+      calc(var(--space-unit) * 1.25);
+    gap: calc(var(--space-unit) * 0.75);
+    background: var(--bg-page);
+    border-bottom: var(--stroke-width) solid var(--ec-border-subtle);
+  }
+
+  .rail-group {
+    gap: calc(var(--space-unit) * 0.5);
+  }
+
+  /* 分类放第一排，使用方式放第二排 */
+  .rail-group:nth-of-type(1) {
+    order: 2;
+  }
+
+  .rail-group:nth-of-type(2) {
+    order: 1;
+  }
+
+  .rail-label {
+    font-size: 11px;
+    line-height: 1.2;
+  }
+
+  .rail-list {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: calc(var(--space-unit) * 0.75);
+    padding-bottom: 1px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .rail-list::-webkit-scrollbar {
+    display: none;
+  }
+
+  .rail-item {
+    flex: 0 0 auto;
+    width: auto;
+    min-height: 36px;
+    padding: 0 calc(var(--space-unit) * 1.5);
+    border: var(--stroke-width) solid var(--ec-border-subtle);
+    border-radius: var(--radius-pill);
+    background: var(--bg-surface);
+    white-space: nowrap;
+  }
+
+  .rail-item--active {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--text-on-accent);
+  }
+
+  .rail-item--active::before {
+    content: none;
+  }
+
+  .rail-item--active .rail-count {
+    color: inherit;
+  }
+
+  .rail-favorites {
+    display: none;
+  }
+
+  .workspace-toolbar {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .toolbar-note {
+    display: none;
+  }
+
+  .tools-grid {
+    gap: calc(var(--space-unit) * 1.5);
+  }
 }
 
 /* ── 575：单列 + 容器装订线收一档 ─────────────────────────────── */

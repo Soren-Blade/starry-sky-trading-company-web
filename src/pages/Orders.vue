@@ -43,7 +43,7 @@
       <span>{{ TRADE.ordersLoading }}</span>
     </div>
 
-    <p v-else-if="error" class="page-note page-note--error" role="alert">{{ error }}</p>
+    <p v-else-if="error && !orders.length" class="page-note page-note--error" role="alert">{{ error }}</p>
 
     <div v-else-if="!orders.length" class="page-empty">
       <p class="page-empty-title">{{ TRADE.ordersEmpty }}</p>
@@ -54,6 +54,11 @@
     </div>
 
     <template v-else>
+      <p v-if="error" class="page-note page-note--error orders-inline-error" role="alert">{{ error }}</p>
+      <p v-if="refreshing" class="orders-refreshing" role="status">
+        <span class="u-spinner u-spinner--sm" aria-hidden="true"></span>
+        {{ TRADE.ordersLoading }}
+      </p>
       <AppAlert variant="info" class="orders-notice" :body="paymentNotice" />
 
       <!-- 订单管「交易过程」，资产管「买到了什么」；两者分工不同所以都在，
@@ -64,46 +69,46 @@
         {{ TRADE.ordersAssetsAfter }}
       </p>
 
-      <ul class="orders-list">
+      <ul class="orders-list" :class="{ 'orders-list--busy': refreshing }">
         <li v-for="order in orders" :key="order.order_no" class="page-panel order-card">
           <header class="order-head">
-            <div class="order-head-main">
-              <p class="order-no">
-                <span class="order-no-label">{{ TRADE.orderNo }}</span>
-                <span class="order-no-value">{{ order.order_no }}</span>
-              </p>
-              <p class="order-time">{{ toDate(order.created_at) }}</p>
-            </div>
+            <p class="order-no">
+              <span class="order-no-label">{{ TRADE.orderNo }}</span>
+              <span class="order-no-value">{{ order.order_no }}</span>
+            </p>
             <span class="u-tag" :class="statusTagClass(order.status)">
               {{ order.status_text || orderStatusLabel(order.status) }}
             </span>
+            <p class="order-time">{{ toDate(order.created_at) }}</p>
           </header>
 
-          <!-- 商品缩略：最多 4 件，多出的用 +N 表达，避免长订单撑高卡片 -->
-          <ul class="order-thumbs">
-            <li v-for="item in order.items.slice(0, 4)" :key="item.product_title" class="order-thumb">
-              <SmartImage
-                v-if="item.product_image"
-                :src="item.product_image"
-                :alt="item.product_title"
-                fallback-icon="shopping-bag"
-                fallback-class="order-thumb-placeholder"
-              />
-              <span v-else class="order-thumb-placeholder" aria-hidden="true">
-                <AppIcon name="shopping-bag" />
-              </span>
-              <span class="order-thumb-qty" aria-hidden="true">×{{ item.quantity }}</span>
-            </li>
-            <li v-if="order.items.length > 4" class="order-thumb order-thumb--more">
-              +{{ order.items.length - 4 }}
-            </li>
-          </ul>
+          <div class="order-row">
+            <div class="order-product">
+              <!-- 商品缩略：最多 4 件，多出的用 +N 表达，避免长订单撑高卡片 -->
+              <ul class="order-thumbs">
+                <li v-for="item in order.items.slice(0, 4)" :key="item.product_title" class="order-thumb">
+                  <SmartImage
+                    v-if="item.product_image"
+                    :src="item.product_image"
+                    :alt="item.product_title"
+                    fallback-icon="shopping-bag"
+                    fallback-class="order-thumb-placeholder"
+                  />
+                  <span v-else class="order-thumb-placeholder" aria-hidden="true">
+                    <AppIcon name="shopping-bag" />
+                  </span>
+                  <span class="order-thumb-qty" aria-hidden="true">×{{ item.quantity }}</span>
+                </li>
+                <li v-if="order.items.length > 4" class="order-thumb order-thumb--more">
+                  +{{ order.items.length - 4 }}
+                </li>
+              </ul>
+              <p class="order-summary-text">
+                {{ order.items.map((item) => item.product_title).join('、') || '—' }}
+              </p>
+            </div>
 
-          <p class="order-summary-text">
-            {{ order.items.map((item) => item.product_title).join('、') || '—' }}
-          </p>
-
-          <footer class="order-foot">
+            <div class="order-side">
             <p class="order-amount">
               <span class="order-amount-label">{{ TRADE.orderAmount }}</span>
               <span class="order-amount-value">{{ formatPrice(order.total_amount) }}</span>
@@ -156,7 +161,8 @@
                 <span>{{ busy.has(order.order_no) ? TRADE.orderProcessing : TRADE.orderComplete }}</span>
               </button>
             </div>
-          </footer>
+            </div>
+          </div>
         </li>
       </ul>
 
@@ -171,7 +177,7 @@
           <button
             type="button"
             class="u-btn-secondary"
-            :disabled="!pagination.has_prev || loading"
+            :disabled="!pagination.has_prev || loading || refreshing"
             @click="goPage(pagination.page - 1)"
           >
             {{ TRADE.ordersPrev }}
@@ -179,7 +185,7 @@
           <button
             type="button"
             class="u-btn-secondary"
-            :disabled="!pagination.has_next || loading"
+            :disabled="!pagination.has_next || loading || refreshing"
             @click="goPage(pagination.page + 1)"
           >
             {{ TRADE.ordersNext }}
@@ -236,6 +242,7 @@ const breadcrumbItems = [
 
 const orders = ref([])
 const loading = ref(true)
+const refreshing = ref(false)
 const error = ref('')
 const status = ref('all')
 /** 搜索框里正在输入的内容（不直接触发请求，防抖后再落到 keyword） */
@@ -283,7 +290,9 @@ const markBusy = (orderNo, on) => {
 }
 
 const fetchOrders = async (page = 1) => {
-  loading.value = true
+  // 首次进入才整块显示加载态；筛选/翻页/刷新时保留旧列表，避免页面反复闪白
+  if (!orders.value.length) loading.value = true
+  refreshing.value = true
   error.value = ''
   try {
     const params = { page, limit: pagination.value.limit }
@@ -293,7 +302,6 @@ const fetchOrders = async (page = 1) => {
     const result = await api.getOrders(params)
     if (!result?.success) {
       error.value = result?.message || '加载订单失败'
-      orders.value = []
       return
     }
     orders.value = result.data?.orders || []
@@ -304,9 +312,10 @@ const fetchOrders = async (page = 1) => {
     payEnabled.value = result.data?.pay_enabled === true
   } catch (err) {
     error.value = err?.message || '加载订单失败'
-    orders.value = []
+    // 切筛选失败时不要清空已有列表：用户至少还能看到刚才那份订单
   } finally {
     loading.value = false
+    refreshing.value = false
   }
 }
 
@@ -489,6 +498,28 @@ const handleGatewayReturn = async () => {
   margin-bottom: calc(var(--space-unit) * 2);
 }
 
+.orders-inline-error {
+  margin-bottom: calc(var(--space-unit) * 1.5);
+}
+
+.orders-refreshing {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--space-unit) * 0.75);
+  margin: 0 0 calc(var(--space-unit) * 1.5);
+  font-size: var(--fs-label);
+  color: var(--text-muted);
+}
+
+.orders-list--busy {
+  opacity: 0.65;
+  transition: opacity var(--transition-interactive);
+}
+
+.order-card {
+  padding: calc(var(--space-unit) * 1.75) calc(var(--space-unit) * 2.25);
+}
+
 /* 指路条：与提示条同宽、同左对齐，字号比正文小一档 */
 .orders-assets-link {
   margin: 0 0 calc(var(--space-unit) * 2);
@@ -504,7 +535,7 @@ const handleGatewayReturn = async () => {
 .orders-list {
   display: flex;
   flex-direction: column;
-  gap: calc(var(--space-unit) * 2.5);
+  gap: calc(var(--space-unit) * 1.5);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -512,10 +543,11 @@ const handleGatewayReturn = async () => {
 
 .order-head {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: calc(var(--space-unit) * 2);
-  padding-bottom: calc(var(--space-unit) * 1.5);
+  align-items: center;
+  flex-wrap: wrap;
+  gap: calc(var(--space-unit) * 0.75) calc(var(--space-unit) * 1.5);
+  padding-bottom: calc(var(--space-unit) * 1.25);
+  margin-bottom: calc(var(--space-unit) * 1.25);
   border-bottom: var(--stroke-width) solid var(--divider);
 }
 
@@ -539,16 +571,33 @@ const handleGatewayReturn = async () => {
 }
 
 .order-time {
-  margin: calc(var(--space-unit) * 0.5) 0 0;
+  margin: 0;
   font-size: var(--fs-label);
   color: var(--text-muted);
 }
 
+.order-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: calc(var(--space-unit) * 1.5);
+}
+
+.order-product {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--space-unit) * 1.75);
+  flex: 1 1 360px;
+  min-width: 0;
+}
+
 .order-thumbs {
   display: flex;
-  flex-wrap: wrap;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
   gap: calc(var(--space-unit));
-  margin: calc(var(--space-unit) * 1.5) 0;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
@@ -557,8 +606,8 @@ const handleGatewayReturn = async () => {
   position: relative;
   display: grid;
   place-items: center;
-  width: calc(var(--space-unit) * 7);
-  height: calc(var(--space-unit) * 7);
+  width: calc(var(--space-unit) * 4.5);
+  height: calc(var(--space-unit) * 4.5);
   overflow: hidden;
   background: var(--bg-surface-2);
   border: var(--stroke-width) solid var(--border);
@@ -596,26 +645,26 @@ const handleGatewayReturn = async () => {
 }
 
 .order-summary-text {
+  flex: 1;
+  min-width: 0;
   margin: 0;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-body);
+  font-weight: var(--fw-heading);
+  color: var(--text-primary);
   line-height: var(--leading-body);
-  color: var(--text-secondary);
   overflow: hidden;
   display: -webkit-box;
-  line-clamp: 2;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
 }
 
-.order-foot {
+.order-side {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   flex-wrap: wrap;
-  gap: calc(var(--space-unit) * 2);
-  margin-top: calc(var(--space-unit) * 2);
-  padding-top: calc(var(--space-unit) * 2);
-  border-top: var(--stroke-width) solid var(--divider);
+  gap: calc(var(--space-unit) * 1.25);
+  margin-left: auto;
 }
 
 .order-amount {
@@ -639,7 +688,15 @@ const handleGatewayReturn = async () => {
 }
 
 .order-actions {
-  margin-left: auto;
+  margin-left: 0;
+  gap: calc(var(--space-unit) * 0.75);
+}
+
+.order-actions .u-btn-primary,
+.order-actions .u-btn-secondary {
+  min-height: calc(var(--space-unit) * 4);
+  padding-inline: calc(var(--space-unit) * 1.5);
+  font-size: var(--fs-label);
 }
 
 .orders-empty-actions {
@@ -653,9 +710,22 @@ const handleGatewayReturn = async () => {
     margin-bottom: calc(var(--section-gap) * var(--mobile-section-scale));
   }
 
-  .order-foot {
-    flex-direction: column;
-    align-items: flex-start;
+  .order-card {
+    padding: calc(var(--space-unit) * 1.5);
+  }
+
+  .order-product {
+    flex-basis: 100%;
+  }
+
+  .order-thumb {
+    width: calc(var(--space-unit) * 4);
+    height: calc(var(--space-unit) * 4);
+  }
+
+  .order-side {
+    width: 100%;
+    justify-content: space-between;
   }
 
   .order-actions {

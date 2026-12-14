@@ -20,6 +20,7 @@ import QRCode from 'qrcode'
 import AppIcon from '@/components/AppIcon.vue'
 import paymentApi from '@/api/ask/payment.js'
 import { formatUtils } from '@/utils/index.js'
+import { feePercent } from '@/utils/payFee.js'
 
 const props = defineProps({
   orderNo: { type: String, required: true },
@@ -45,7 +46,8 @@ const PAY_TYPE_LABELS = {
   wxpay: { label: '微信支付' },
 }
 
-const payType = ref(props.payMethods[0] || 'alipay')
+// 只有一个通道时直接选中；多个通道时先保持未选择，避免替用户默认扣款方式。
+const payType = ref(Array.isArray(props.payMethods) && props.payMethods.length === 1 ? props.payMethods[0] : '')
 const creating = ref(false)
 /** 自动创建前先查是否有可恢复的 pending 支付单，避免重复建单；期间保留二维码占位 */
 const checking = ref(props.autoStart)
@@ -67,20 +69,6 @@ const ua = typeof navigator === 'undefined' ? '' : String(navigator.userAgent ||
 const isWechat = /MicroMessenger/i.test(ua)
 const isMobile = /Mobile|Android|iPhone|iPad|iPod/i.test(ua)
 
-/** 金额展示用服务端的 fen，不自己从订单算（口径只有服务端一处） */
-const amountText = computed(() => {
-  const raw = props.amountYuan
-  if (raw !== '' && raw !== null && raw !== undefined) {
-    const numeric = Number(raw)
-    if (Number.isFinite(numeric)) return numeric.toFixed(2)
-  }
-  return formatUtils.formatPrice(props.amountFen / 100, { prefix: '', decimals: 2 })
-})
-
-/** 手续费与实付：客户在收银台看到的是 total（含手续费），我们页面必须同样显示 */
-const feeText = computed(() =>
-  formatUtils.formatPrice(feeInfo.value.feeFen / 100, { prefix: '', decimals: 2 })
-)
 /**
  * 实付金额：拿到服务端的 total 就用它，**还没拿到（首屏）或手续费为 0（例如 ¥0.01 单，
  * 9% 进位后为 0）时回落成订单金额**。不回落的话首屏会闪一下「¥0.00」，
@@ -95,23 +83,24 @@ const resolvedTotalFen = computed(() => {
 const totalText = computed(() =>
   formatUtils.formatPrice(resolvedTotalFen.value / 100, { prefix: '', decimals: 2 })
 )
-const feeRateText = computed(() => {
-  const rate = Number(feeInfo.value.rate) || 0
-  return `${Math.round(rate * 1000) / 10}%`
-})
-/** 只要费率大于 0 就展示手续费行：¥0.01 的单 9% 四舍五入为 ¥0.00，隐藏行会让用户以为没有手续费 */
-const hasFee = computed(() => (Number(feeInfo.value.rate) || 0) > 0 || feeInfo.value.feeFen > 0)
-
+/** 0.01 元订单手续费四舍五入为 0，但费率行仍要说明，不能按金额隐藏 */
+const hasFee = computed(() => (Number(feeInfo.value.rate) || 0) > 0)
+const feeRateText = computed(() => feePercent(feeInfo.value.rate))
 const methods = computed(() =>
   (props.payMethods || []).map((value) => ({
     value,
     label: (PAY_TYPE_LABELS[value] || { label: value }).label,
   }))
 )
+const payTypeText = computed(() => {
+  const current = methods.value.find((item) => item.value === payType.value)
+  return current ? current.label : '支付宝'
+})
 /** 付款前的提示文案：自动支付台不再引导用户再点一次，失败时只给恢复出口 */
 const prepayHint = computed(() => {
-  if (!props.autoStart) return '选择支付方式后生成支付单（30 分钟内有效）。'
+  if (!payType.value) return '请选择支付方式'
   if (errorText.value) return '二维码生成失败，请点击下方重试。'
+  if (!props.autoStart) return '选择支付方式后生成支付单（30 分钟内有效）。'
   return '正在准备支付二维码…'
 })
 
@@ -217,6 +206,10 @@ const choosePayType = (value) => {
 
 const handlePay = async () => {
   if (creating.value) return
+  if (!payType.value) {
+    errorText.value = '请选择支付方式'
+    return
+  }
   creating.value = true
   errorText.value = ''
   try {
@@ -261,6 +254,7 @@ const bootstrap = async () => {
     checking.value = false
   }
   if (!props.autoStart || paid.value || payload.value || creating.value) return
+  if (!payType.value) return
   await handlePay()
 }
 
@@ -305,38 +299,28 @@ onBeforeUnmount(() => {
     </p>
 
     <template v-else>
-      <dl class="pay-panel-fee">
-        <div class="pay-panel-fee-row">
-          <dt>商品金额</dt>
-          <dd>¥{{ amountText }}</dd>
-        </div>
-        <div v-if="hasFee" class="pay-panel-fee-row">
-          <dt>支付手续费（{{ feeRateText }}）</dt>
-          <dd>+ ¥{{ feeText }}</dd>
-        </div>
-        <div class="pay-panel-fee-row pay-panel-fee-row--total">
-          <dt>实付合计</dt>
-          <dd>¥{{ totalText }}</dd>
-        </div>
-      </dl>
-      <p v-if="hasFee" class="pay-panel-tip pay-panel-tip--fee">
-        手续费由支付通道收取，收银台显示的金额即「实付合计」。
-      </p>
-
       <div v-if="methods.length > 1" class="pay-panel-methods">
-        <button
-          v-for="item in methods"
-          :key="item.value"
-          type="button"
-          class="pay-panel-method"
-          :class="{ 'pay-panel-method--active': payType === item.value }"
-          :disabled="creating || checking"
-          :aria-pressed="payType === item.value"
-          @click="choosePayType(item.value)"
-        >
-          {{ item.label }}
-        </button>
+        <p class="pay-panel-methods-title">选择支付方式（单选）</p>
+        <p v-if="!payType" class="pay-panel-method-hint" role="status">请选择支付方式</p>
+        <div class="pay-panel-method-list" role="radiogroup" aria-label="选择支付方式（单选）">
+          <button
+            v-for="item in methods"
+            :key="item.value"
+            type="button"
+            class="pay-panel-method"
+            :class="{ 'pay-panel-method--active': payType === item.value }"
+            :disabled="creating || checking"
+            role="radio"
+            :aria-checked="payType === item.value"
+            @click="choosePayType(item.value)"
+          >
+            {{ item.label }}
+          </button>
+        </div>
       </div>
+      <p v-else-if="methods.length === 1" class="pay-panel-method-single">
+        当前仅支持{{ methods[0].label }}，已自动选择
+      </p>
 
       <div
         v-if="autoStart && !payload && (checking || creating) && !errorText"
@@ -351,38 +335,35 @@ onBeforeUnmount(() => {
       </div>
 
       <div v-else-if="!payload" class="pay-panel-body">
-        <p class="pay-panel-tip">{{ prepayHint }}</p>
-        <p v-if="methods.length === 1" class="pay-panel-tip">
-          当前仅支持{{ methods[0].label }}支付。
-        </p>
+        <p v-if="payType" class="pay-panel-tip">{{ prepayHint }}</p>
         <p v-if="isWechat" class="pay-panel-warn">
           微信里无法直接打开支付宝收银台，请复制链接到浏览器打开。
         </p>
-        <button type="button" class="u-btn-primary pay-panel-pay" :disabled="creating" @click="handlePay">
+        <button type="button" class="u-btn-primary pay-panel-pay" :disabled="creating || !payType" @click="handlePay">
           {{ creating ? '正在创建支付单…' : autoStart ? '重新生成二维码' : '立即支付' }}
         </button>
         <p v-if="errorText" class="pay-panel-error" role="alert">{{ errorText }}</p>
       </div>
 
       <div v-else class="pay-panel-body pay-panel-body--qr">
+        <p v-if="qrDataUrl" class="pay-panel-scan-tip">请使用{{ payTypeText }}扫码完成支付</p>
         <div v-if="qrDataUrl" class="pay-panel-qr">
           <img :src="qrDataUrl" alt="支付二维码" width="220" height="220" />
-          <p class="pay-panel-tip">
-            用{{ payType === 'wxpay' ? '微信' : '支付宝' }}扫一扫完成支付（实付 ¥{{ totalText }}）
-          </p>
         </div>
-        <p v-else class="pay-panel-tip">支付单已创建，请点击下方按钮打开收银台。</p>
         <div class="pay-panel-actions">
           <button v-if="payload.pay_url" type="button" class="u-btn-primary" @click="openPayUrl">
             打开收银台
           </button>
           <button v-if="payload.urlscheme" type="button" class="u-btn-secondary" @click="openUrlScheme">
-            打开 App 支付
+           打开 App 支付
           </button>
         </div>
-        <p class="pay-panel-polling">
-          <AppIcon name="refresh-cw" :size="14" />
-          正在等待支付结果，付款成功后本页会自动更新。
+        <p v-if="qrDataUrl" class="pay-panel-wait" role="status">
+          <span class="u-spinner u-spinner--sm" aria-hidden="true"></span>
+          正在等待支付结果，付款成功后本页会自动更新
+        </p>
+        <p v-if="hasFee" class="pay-panel-fee-note">
+          已含支付通道手续费（{{ feeRateText }}%），金额与收银台一致
         </p>
       </div>
     </template>
@@ -422,48 +403,12 @@ onBeforeUnmount(() => {
   gap: calc(var(--space-unit) * 2);
 }
 
-.pay-panel-fee {
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: calc(var(--space-unit) * 1);
-  padding: calc(var(--space-unit) * 1.5) calc(var(--space-unit) * 2);
-  border-radius: var(--radius-input);
-  background: var(--bg-soft);
-}
-
-.pay-panel-fee-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: calc(var(--space-unit) * 2);
-  font-size: var(--fs-sm);
-  color: var(--text-secondary);
-}
-
-.pay-panel-fee-row dt,
-.pay-panel-fee-row dd {
-  margin: 0;
-}
-
-.pay-panel-fee-row--total {
-  padding-top: calc(var(--space-unit) * 1);
-  border-top: 1px solid var(--border);
-  color: var(--text-primary);
-  font-weight: 600;
-}
-
-.pay-panel-fee-row--total dd {
-  color: var(--accent);
-}
-
-.pay-panel-tip--fee {
-  font-size: var(--fs-label);
-}
-
 .pay-panel-body--qr {
   align-items: center;
   text-align: center;
+  padding: calc(var(--space-unit) * 2) 0;
+  border: 0;
+  background: transparent;
 }
 
 .pay-panel-body--loading {
@@ -484,7 +429,6 @@ onBeforeUnmount(() => {
 }
 
 .pay-panel-tip,
-.pay-panel-polling,
 .pay-panel-warn,
 .pay-panel-error {
   margin: 0;
@@ -509,10 +453,45 @@ onBeforeUnmount(() => {
   gap: calc(var(--space-unit) * 1.5);
 }
 
+.pay-panel-method-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--space-unit) * 1.5);
+}
+
+.pay-panel-methods-title {
+  flex: 1 0 100%;
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.pay-panel-method-hint {
+  flex: 1 0 100%;
+  margin: 0;
+  font-size: var(--fs-label);
+  color: var(--text-muted);
+}
+
+.pay-panel-method-single {
+  margin: 0;
+  padding: calc(var(--space-unit) * 1) calc(var(--space-unit) * 1.5);
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-input);
+  align-self: flex-start;
+}
+
 .pay-panel-method {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--space-unit) * 0.75);
   padding: calc(var(--space-unit) * 1) calc(var(--space-unit) * 2);
   border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-input);
   background: var(--bg-elevated);
   color: var(--text-secondary);
   font-size: var(--fs-sm);
@@ -520,10 +499,23 @@ onBeforeUnmount(() => {
   transition: var(--transition-interactive);
 }
 
+.pay-panel-method::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+
 .pay-panel-method--active {
   border-color: var(--accent);
   color: var(--accent);
   background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.pay-panel-method--active::before {
+  background: var(--accent);
+  box-shadow: inset 0 0 0 2px var(--bg-surface);
 }
 
 .pay-panel-method:disabled {
@@ -535,11 +527,19 @@ onBeforeUnmount(() => {
   align-self: flex-start;
 }
 
+.pay-panel-qr {
+  display: grid;
+  place-items: center;
+  margin: 0 auto;
+  padding: calc(var(--space-unit) * 1.5);
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: 0 12px 32px color-mix(in srgb, var(--text-primary) 12%, transparent);
+}
+
 .pay-panel-qr img {
   display: block;
-  border-radius: var(--radius-input);
-  background: none;
-  padding: calc(var(--space-unit) * 1);
 }
 
 .pay-panel-actions {
@@ -547,6 +547,31 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   gap: calc(var(--space-unit) * 1.5);
   justify-content: center;
+}
+
+.pay-panel-scan-tip,
+.pay-panel-wait {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--space-unit) * 0.75);
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.pay-panel-wait {
+  color: var(--text-muted);
+}
+
+.pay-panel-fee-note {
+  margin: 0;
+  max-width: 28em;
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  color: var(--text-muted);
+  text-align: center;
 }
 
 .pay-panel-done {

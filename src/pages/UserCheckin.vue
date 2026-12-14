@@ -1642,14 +1642,25 @@ onMounted(() => {
     gap: calc(var(--space-unit) * 2.5);
   }
 
+  /* 月切换与筛选收在一行：筛选器吃掉剩余宽度，不再被强制换到第二行 */
   .checkin-cal-filter {
-    width: 100%;
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    max-width: calc(var(--space-unit) * 30);
   }
 
-  /* 窄屏把月切换与筛选各占一行，避免挤成两个半截控件 */
   .checkin-cal-tools {
+    flex-wrap: nowrap;
     width: 100%;
     justify-content: space-between;
+    gap: calc(var(--space-unit) * 1.25);
+  }
+
+  .checkin-cal-main {
+    width: 100%;
+    max-width: calc(var(--space-unit) * 70);
+    margin-inline: auto;
   }
 
   .checkin-section-head {
@@ -1664,7 +1675,10 @@ onMounted(() => {
 
   .checkin-weekdays,
   .checkin-grid {
-    grid-template-columns: repeat(7, minmax(0, calc(var(--space-unit) * 5.5)));
+    width: 100%;
+    max-width: calc(var(--space-unit) * 70);
+    margin-inline: auto;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
   }
 
   /*

@@ -155,24 +155,22 @@
             </ol>
 
             <dl class="od-sum">
-              <template v-if="hasVisibleSettlement">
-                <div v-for="row in visibleSettlement" :key="row.key" class="od-sum__row" :class="{ 'od-sum__row--total': row.kind === 'total' }">
-                  <dt>{{ row.label }}</dt>
-                  <dd>
-                    <span v-if="row.kind === 'total'" class="od-sum__total">
-                      {{ settlementTotal.prefix }}{{ settlementTotal.integer }}<small v-if="settlementTotal.decimals">.{{ settlementTotal.decimals }}</small>
-                    </span>
-                    <span v-else-if="row.kind === 'discount'" class="od-sum__discount">− {{ formatPrice(row.amount) }}</span>
-                    <span v-else>{{ formatPrice(row.amount) }}</span>
-                  </dd>
-                </div>
-              </template>
-              <div v-else class="od-sum__row od-sum__row--total">
-                <dt>{{ TRADE.orderAmount }}</dt>
+              <div
+                v-for="row in visibleSettlement"
+                :key="row.key"
+                class="od-sum__row"
+                :class="{
+                  'od-sum__row--total': row.kind === 'total',
+                  'od-sum__row--muted': row.kind === 'discount' && Number(row.amount) <= 0,
+                }"
+              >
+                <dt>{{ row.label }}</dt>
                 <dd>
-                  <span class="od-sum__total">
+                  <span v-if="row.kind === 'total'" class="od-sum__total">
                     {{ settlementTotal.prefix }}{{ settlementTotal.integer }}<small v-if="settlementTotal.decimals">.{{ settlementTotal.decimals }}</small>
                   </span>
+                  <span v-else-if="row.kind === 'discount'" class="od-sum__discount">− {{ formatPrice(row.amount) }}</span>
+                  <span v-else>{{ formatPrice(row.amount) }}</span>
                 </dd>
               </div>
             </dl>
@@ -368,7 +366,8 @@ import { copyText } from '@/utils/clipboard.js'
 import { maskCode } from '@/utils/mask.js'
 import { settlementRows } from '@/utils/checkout.js'
 import { formatUtils } from '@/utils/index.js'
-import { PAGES, PRODUCT_GRID, TRADE, CARD_PRODUCT, NAV_MENU } from '@/constants/index.js'
+import { PAGES, PRODUCT_GRID, PRODUCT_ATLAS, TRADE, CARD_PRODUCT, NAV_MENU } from '@/constants/index.js'
+import { fillCopy } from '@/utils/productAtlas.js'
 import { translate } from '@/i18n/index.js'
 import {
   orderStatusLabel,
@@ -485,14 +484,32 @@ const formatPrice = (value) => formatUtils.formatPrice(value, currency.value)
  * 保持原来那一行「订单金额」更干净。
  */
 const settlement = computed(() => settlementRows(order.value, { totalLabel: TRADE.orderTotalLabel }))
-/** 只显示真实发生的优惠；0 元折扣行不占版面（确认单同一规则）。 */
-const visibleSettlement = computed(() =>
-  settlement.value.filter((row) => row.kind !== 'discount' || Number(row.amount) > 0),
-)
-const hasVisibleSettlement = computed(() => visibleSettlement.value.length > 2)
-const settlementTotal = computed(() =>
-  formatUtils.splitPrice(order.value?.payable_amount ?? order.value?.total_amount, currency.value)
-)
+/**
+ * 订单结算必须走同一条账：
+ * 商品原价 − 优惠 = 折后应付，再加支付手续费 = 应付合计。
+ */
+const visibleSettlement = computed(() => {
+  const rows = settlement.value.filter((row) => row.kind !== 'total')
+  if (payEnabled.value) {
+    rows.push({
+      key: 'pay_fee',
+      label: fillCopy(PRODUCT_ATLAS.checkoutFee, { percent: Math.round(payFeeRate.value * 100) }),
+      amount: payFeeFen.value / 100,
+      kind: 'fee',
+    })
+  }
+  rows.push({
+    key: 'pay_total',
+    label: payEnabled.value ? PRODUCT_ATLAS.checkoutDue : TRADE.orderAmount,
+    amount: (payEnabled.value && payTotalFen.value > 0 ? payTotalFen.value : amountFen.value) / 100,
+    kind: 'total',
+  })
+  return rows
+})
+const settlementTotal = computed(() => {
+  const fen = payEnabled.value && payTotalFen.value > 0 ? payTotalFen.value : amountFen.value
+  return formatUtils.splitPrice(fen / 100, currency.value)
+})
 /** 头部金额：待付款显示含手续费的应付，已付/完成显示含手续费实付；线下结算回落商品金额。 */
 const heroTotal = computed(() => {
   const includeFee = payEnabled.value && payTotalFen.value > 0

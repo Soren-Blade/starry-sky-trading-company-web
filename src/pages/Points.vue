@@ -132,6 +132,10 @@
             </button>
           </nav>
 
+          <p class="history-balance">
+            {{ t('member.pointsPage.currentBalance', { value: formatPointsValue(pointsStore.points) }) }}
+          </p>
+
           <div v-if="pointsStore.loadingHistory && !pointsStore.history.length" class="ui-card history-skeleton">
             <span v-for="n in 3" :key="n" class="u-skeleton history-skeleton-line"></span>
           </div>
@@ -663,6 +667,20 @@ onMounted(async () => {
 .history-filter-btn.is-active {
   color: var(--accent);
   border-color: var(--accent);
+}
+
+.history-balance {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 calc(var(--space-unit) * 2);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  border: var(--stroke-width) solid var(--border);
+  border-radius: var(--radius-card);
 }
 
 /* 流水：空态 / 骨架 / 错误 */

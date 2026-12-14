@@ -39,11 +39,6 @@
         />
 
         <div class="atlas-dossier">
-          <div class="atlas-file">
-            <span class="atlas-file__eyebrow">{{ PRODUCT_ATLAS.eyebrow }}</span>
-            <span class="atlas-file__no">{{ PRODUCT_ATLAS.noLabel }} {{ archiveNumber }}</span>
-          </div>
-
           <h1 class="atlas-title">{{ title }}</h1>
           <p v-if="subtitle" class="atlas-subtitle">{{ subtitle }}</p>
 
@@ -61,8 +56,6 @@
               <span v-if="savedAmount > 0" class="atlas-save">{{ saveLabel }}</span>
             </div>
           </div>
-
-          <ProductReadouts :product="product" class="atlas-readouts" />
 
           <p v-if="deliveryNote" class="atlas-delivery">
             <span class="atlas-delivery__label">{{ PRODUCT_ATLAS.deliveryLabel }}</span>
@@ -196,7 +189,7 @@
             <p class="atlas-eyebrow">{{ PRODUCT_ATLAS.descriptionEyebrow }}</p>
             <h2 id="atlas-note-title" class="atlas-section-title">{{ PRODUCT_ATLAS.descriptionTitle }}</h2>
           </header>
-          <p class="atlas-note__text">{{ product.description }}</p>
+          <p class="atlas-note__text">{{ archiveLead }}</p>
         </section>
 
         <ProductSpecSheet
@@ -205,6 +198,27 @@
           :title="PRODUCT_ATLAS.specsTitle"
           :empty-text="PRODUCT_ATLAS.emptySpecs"
         />
+
+        <section v-if="hasDetailContent" class="atlas-detail" aria-labelledby="atlas-detail-title">
+          <header class="atlas-detail__head">
+            <h2 id="atlas-detail-title" class="atlas-section-title">{{ PRODUCT_ATLAS.detailTitle }}</h2>
+          </header>
+          <div class="atlas-detail__body">
+            <template v-if="product.description && product.description !== archiveLead">
+              <h3 class="atlas-detail__heading">{{ PRODUCT_ATLAS.detailDescTitle }}</h3>
+              <p class="atlas-detail__text">{{ product.description }}</p>
+            </template>
+            <template v-if="detailRows.length">
+              <h3 class="atlas-detail__heading">{{ PRODUCT_ATLAS.detailSpecTitle }}</h3>
+              <dl class="atlas-detail__specs">
+                <div v-for="row in detailRows" :key="row.key" class="atlas-detail__spec">
+                  <dt>{{ row.label }}</dt>
+                  <dd>{{ row.value }}</dd>
+                </div>
+              </dl>
+            </template>
+          </div>
+        </section>
       </div>
 
       <PurchaseFlow
@@ -264,7 +278,6 @@ import AppIcon from '@/components/AppIcon.vue'
 import ProductCard from '@/components/ProductCard.vue'
 import PageBreadcrumb from '@/components/PageBreadcrumb.vue'
 import ProductPlate from '@/components/product-atlas/ProductPlate.vue'
-import ProductReadouts from '@/components/product-atlas/ProductReadouts.vue'
 import ProductSpecSheet from '@/components/product-atlas/ProductSpecSheet.vue'
 import PurchaseFlow from '@/components/product-atlas/PurchaseFlow.vue'
 import OrderReviewPanel from '@/components/product-atlas/OrderReviewPanel.vue'
@@ -374,22 +387,56 @@ const breadcrumbItems = computed(() => {
   return items
 })
 
-const specRows = computed(() =>
+const specLabels = {
+  code: PRODUCT_ATLAS.specCode,
+  category: PRODUCT_ATLAS.specCategory,
+  type: PRODUCT_ATLAS.specType,
+  stock: PRODUCT_ATLAS.specStock,
+  weight: PRODUCT_ATLAS.specWeight,
+  dimensions: PRODUCT_ATLAS.specDimensions,
+  listed: PRODUCT_ATLAS.specListed,
+}
+
+const allSpecRows = computed(() =>
   buildSpecRows(product.value, {
-    labels: {
-      code: PRODUCT_ATLAS.specCode,
-      category: PRODUCT_ATLAS.specCategory,
-      type: PRODUCT_ATLAS.specType,
-      stock: PRODUCT_ATLAS.specStock,
-      weight: PRODUCT_ATLAS.specWeight,
-      dimensions: PRODUCT_ATLAS.specDimensions,
-      listed: PRODUCT_ATLAS.specListed,
-    },
+    labels: specLabels,
     categoryName: category.value?.category_name || '',
     goodsTypeLabel: GOODS_TYPE.labels?.[product.value?.goods_type] || '',
     stockUnit: PRODUCT_ATLAS.stockUnit,
   })
 )
+
+/** 顶部参数区只保留 6 项，固定 2*2（其中一行两列），移动端也保持 2 列 */
+const specRows = computed(() => {
+  const rows = allSpecRows.value
+  const pick = (key) => rows.find((row) => row.key === key)
+  const stock = Number(product.value?.stock_quantity)
+  const listed = pick('listed')
+  const delivery = product.value?.is_card_product
+    ? PRODUCT_ATLAS.deliveryCard
+    : PRODUCT_ATLAS.deliveryPhysical
+  return [
+    pick('code') || { key: 'code', label: PRODUCT_ATLAS.specCode, value: archiveNumber.value || '—' },
+    pick('category') || { key: 'category', label: PRODUCT_ATLAS.specCategory, value: category.value?.category_name || '—' },
+    pick('type') || { key: 'type', label: PRODUCT_ATLAS.specType, value: '—' },
+    pick('stock') || { key: 'stock', label: PRODUCT_ATLAS.specStock, value: Number.isFinite(stock) ? `${Math.trunc(stock)}` : '—' },
+    listed || { key: 'listed', label: PRODUCT_ATLAS.specListed, value: '—' },
+    { key: 'delivery', label: PRODUCT_ATLAS.deliveryLabel, value: delivery },
+  ]
+})
+
+const detailRows = computed(() => allSpecRows.value.filter((row) => !['code', 'category', 'type', 'stock', 'listed'].includes(row.key)))
+
+const archiveLead = computed(() => {
+  const text = String(product.value?.description || '').trim()
+  if (subtitle.value) return subtitle.value
+  return text.length > 90 ? `${text.slice(0, 90)}…` : text
+})
+
+const hasDetailContent = computed(() => {
+  const text = String(product.value?.description || '').trim()
+  return (text && text !== String(archiveLead.value || '').trim()) || detailRows.value.length > 0
+})
 
 const trustItems = computed(() => PRODUCT_ATLAS.trust || [])
 
@@ -557,6 +604,7 @@ watch(() => route.params.id, (id) => {
  */
 
 .atlas-page {
+  padding-top: 24px;
   padding-bottom: 72px;
 }
 
@@ -565,7 +613,7 @@ watch(() => route.params.id, (id) => {
   grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
   align-items: start;
   gap: clamp(32px, 5vw, 72px);
-  margin-top: 22px;
+  margin-top: 14px;
 }
 
 .atlas-dossier {
@@ -992,9 +1040,67 @@ watch(() => route.params.id, (id) => {
 
 .atlas-doc {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
-  gap: clamp(36px, 6vw, 88px);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 26px;
   margin-top: clamp(44px, 6vw, 72px);
+}
+
+.atlas-detail {
+  border-top: 1px solid var(--ec-border-subtle);
+}
+
+.atlas-detail__head {
+  padding: 24px 0 14px;
+  border-bottom: 1px solid var(--ec-border-subtle);
+}
+
+.atlas-detail__body {
+  padding: 6px 0 8px;
+}
+
+.atlas-detail__heading {
+  margin: 16px 0 8px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ec-text-tertiary);
+}
+
+.atlas-detail__text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.9;
+  color: var(--ec-text-secondary);
+  white-space: pre-line;
+}
+
+.atlas-detail__specs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 24px;
+  margin: 0;
+}
+
+.atlas-detail__spec {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--ec-border-subtle);
+}
+
+.atlas-detail__spec dt {
+  font-size: 12px;
+  color: var(--ec-text-tertiary);
+}
+
+.atlas-detail__spec dd {
+  margin: 0;
+  font-size: 13px;
+  text-align: right;
+  color: var(--ec-text-primary);
 }
 
 .atlas-note {
@@ -1176,11 +1282,6 @@ watch(() => route.params.id, (id) => {
   .atlas-top__plate {
     max-width: none;
   }
-  .atlas-doc {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 36px;
-  }
-
   .atlas-related__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1191,6 +1292,21 @@ watch(() => route.params.id, (id) => {
 
   .atlas-skeleton__plate {
     max-width: 420px;
+  }
+}
+
+@media (min-width: 576px) and (max-width: 768px) {
+  .atlas-top__plate {
+    max-width: 460px;
+    margin-inline: auto;
+  }
+
+  .atlas-title {
+    font-size: 34px;
+  }
+
+  .atlas-detail__specs {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

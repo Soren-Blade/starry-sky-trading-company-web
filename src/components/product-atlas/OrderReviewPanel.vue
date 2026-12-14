@@ -125,7 +125,7 @@
                       :placeholder="pointsBalance === 0 ? '暂无可用积分' : '0'"
                       :disabled="submitting || quoting || maxUsablePoints <= 0"
                       @input="onPointsInput"
-                      @blur="refreshQuote"
+                      @blur="onPointsBlur"
                     />
                     <button
                       v-if="pointsInput !== ''"
@@ -165,27 +165,27 @@
                   <dd>{{ formatPrice(originalAmount) }}</dd>
                 </div>
                 <div
-                  v-if="memberDiscount > 0"
                   class="atlas-review__sum-row atlas-review__sum-row--discount"
+                  :class="{ 'is-empty': memberDiscount <= 0 }"
                 >
                   <dt>{{ copy.checkoutMemberDiscount }}</dt>
                   <dd>- {{ formatPrice(memberDiscount) }}</dd>
                 </div>
                 <div
-                  v-if="couponDiscount > 0"
                   class="atlas-review__sum-row atlas-review__sum-row--discount"
+                  :class="{ 'is-empty': couponDiscount <= 0 }"
                 >
                   <dt>{{ copy.checkoutCouponDiscount }}</dt>
                   <dd>- {{ formatPrice(couponDiscount) }}</dd>
                 </div>
                 <div
-                  v-if="pointsDiscount > 0"
                   class="atlas-review__sum-row atlas-review__sum-row--discount"
+                  :class="{ 'is-empty': pointsDiscount <= 0 }"
                 >
                   <dt>{{ copy.checkoutPointsDiscount }}（{{ pointsUsed }} 积分）</dt>
                   <dd>- {{ formatPrice(pointsDiscount) }}</dd>
                 </div>
-                <div v-if="discountTotal > 0" class="atlas-review__sum-row atlas-review__sum-row--discount-total">
+                <div class="atlas-review__sum-row atlas-review__sum-row--discount-total" :class="{ 'is-empty': discountTotal <= 0 }">
                   <dt>{{ copy.checkoutDiscountTotal }}</dt>
                   <dd>- {{ formatPrice(discountTotal) }}</dd>
                 </div>
@@ -280,6 +280,7 @@ const coupons = ref([])
 const couponCode = ref('')
 const pointsInput = ref('0')
 const pointsBalance = ref(null)
+const pointsHintOverride = ref('')
 const quote = ref(null)
 const quoting = ref(false)
 const quoteError = ref('')
@@ -316,13 +317,14 @@ const discountTotal = computed(() =>
 const maxPoints = computed(() => {
   const cap = Number(quote.value?.limits?.max_points_discount)
   if (!Number.isFinite(cap) || cap <= 0) return 0
-  const step = Number(quote.value?.limits?.points_step) || 100
-  return Math.floor((cap * 100) / step) * step
+  const capPoints = Math.floor(cap * 100)
+  return capPoints >= 100 ? capPoints : 0
 })
 /** 真正可用的积分：还要受账户余额约束；余额读取失败时交给服务端收口。 */
 const maxUsablePoints = computed(() => {
   if (!Number.isFinite(Number(pointsBalance.value))) return maxPoints.value
-  return Math.min(maxPoints.value, Math.max(0, Number(pointsBalance.value)))
+  const balance = Math.floor(Math.max(0, Number(pointsBalance.value)))
+  return Math.min(maxPoints.value, balance >= 100 ? balance : 0)
 })
 const maxPointsAmount = computed(() => {
   const cap = Number(quote.value?.limits?.max_points_discount)
@@ -330,6 +332,7 @@ const maxPointsAmount = computed(() => {
 })
 const pointsHint = computed(() => {
   if (pointsBalance.value === 0) return '当前积分 0，暂不可抵扣'
+  if (pointsHintOverride.value) return pointsHintOverride.value
   const usableAmount = Math.min(maxPointsAmount.value, maxUsablePoints.value / 100)
   return fillCopy(copy.value.checkoutPointsHint, {
     amount: usableAmount.toFixed(2),
@@ -444,11 +447,28 @@ function onPointsInput() {
   pointsInput.value = digits
   quoteError.value = ''
   if (quoteTimer) clearTimeout(quoteTimer)
+  const count = Number(digits || 0)
+  // 1–99 积分不是合法档位：先不请求试算，失焦时自动对齐到 100。
+  if (count > 0 && count < 100) {
+    pointsHintOverride.value = '100 以下积分必须是 100 的整数倍，输入完成会按 100 积分对齐'
+    return
+  }
+  pointsHintOverride.value = ''
   quoteTimer = setTimeout(refreshQuote, 450)
+}
+
+function onPointsBlur() {
+  const count = Number(String(pointsInput.value || '').replace(/\D/g, '') || 0)
+  if (count > 0 && count < 100) {
+    pointsInput.value = maxUsablePoints.value >= 100 ? '100' : '0'
+  }
+  pointsHintOverride.value = ''
+  refreshQuote()
 }
 
 function clearPoints() {
   pointsInput.value = ''
+  pointsHintOverride.value = ''
   quoteError.value = ''
   refreshQuote()
 }
@@ -456,6 +476,7 @@ function clearPoints() {
 function useAllPoints() {
   if (maxUsablePoints.value <= 0) return
   pointsInput.value = String(maxUsablePoints.value)
+  pointsHintOverride.value = ''
   quoteError.value = ''
   refreshQuote()
 }
@@ -947,6 +968,10 @@ function submit() {
 
 .atlas-review__sum-row--discount dd {
   color: var(--ec-success-text);
+}
+
+.atlas-review__sum-row.is-empty dd {
+  color: var(--ec-text-tertiary);
 }
 
 .atlas-review__sum-row--discount-total {

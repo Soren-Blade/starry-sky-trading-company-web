@@ -1138,9 +1138,10 @@ watch(
 }
 
 .section-container {
-  max-width: var(--container-max);
-  margin: 0 auto;
-  padding: 0 var(--container-padding);
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
 }
 
 /* ── 未登录提示 ─────────────────────────────────────────────── */
@@ -1148,8 +1149,8 @@ watch(
 /* 面板档令牌：内边距 --card-padding-lg、圆角 --radius-panel、
    描边 --border、阴影 --shadow-card */
 .notice-card {
-  max-width: calc(var(--container-narrow) / 2);
-  margin: 0 auto;
+  max-width: none;
+  margin: 0;
   padding: var(--card-padding-lg);
   text-align: center;
   background: var(--bg-surface);
@@ -1452,7 +1453,7 @@ watch(
  * 它们存在的唯一原因就是「库的风格不是本站的风格」。
  */
 .list-panel .u-table-wrap {
-  padding: calc(var(--space-unit) * 2);
+  padding: 0;
 }
 
 /* 列宽由内容自适应（见模板里去掉行内 min-width 的注释）。

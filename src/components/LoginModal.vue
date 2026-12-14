@@ -648,7 +648,38 @@ const switchTab = (tab) => {
 }
 
 /* ── 响应式 ─────────────────────────────────────────────── */
+@media (min-width: 575px) and (max-width: 991px) {
+  .login-dialog {
+    width: min(640px, calc(100vw - 32px));
+    max-width: min(640px, calc(100vw - 32px));
+    max-height: calc(100dvh - 32px);
+    padding: var(--ec-space-4);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .modal-tabs {
+    margin-bottom: calc(var(--space-unit) * 2);
+  }
+
+  .form {
+    gap: var(--ec-space-3);
+  }
+
+  .divider {
+    margin: calc(var(--space-unit) * 1.25) 0;
+  }
+}
+
 @media (max-width: 767px) {
+  .login-dialog {
+    width: calc(100vw - 24px);
+    max-width: calc(100vw - 24px);
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
   .form-options {
     flex-direction: column;
     align-items: flex-start;

@@ -139,8 +139,8 @@
   --label-transform: none;
 
   /* ── A9. 圆角 ─────────────────────────────────────────────── */
-  --radius-card: var(--ec-radius-lg);
-  --radius-panel: var(--ec-radius-xl);
+  --radius-card: var(--ec-radius-xs);
+  --radius-panel: var(--ec-radius-xs);
   --radius-input: var(--ec-radius-md);
   --radius-input-tall: var(--ec-radius-lg);
   --radius-media: var(--ec-radius-md);
