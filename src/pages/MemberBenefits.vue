@@ -97,7 +97,12 @@
         </div>
 
         <!-- 手机：同样的数据降级成卡片（§11 的 .u-mm-matrix-cards + .u-mm-matrix-card） -->
-        <ul class="u-mm-matrix-cards">
+        <ul
+          class="u-mm-matrix-cards"
+          tabindex="0"
+          :aria-label="t('member.benefitsPage.matrixTitle')"
+          @wheel="onMatrixWheel"
+        >
           <li
             v-for="level in matrixLevels"
             :key="level.level"
@@ -359,6 +364,15 @@ function requiredLabel(level) {
 
 function levelLabel(level) {
   return memberLevelLabel(level.level) || level.name || level.level
+}
+
+/** 手机端权益卡片横向滑动：鼠标/触控板竖向滚轮也转成横向滚动 */
+function onMatrixWheel(event) {
+  const el = event.currentTarget
+  if (!el || el.scrollWidth <= el.clientWidth) return
+  if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return
+  event.preventDefault()
+  el.scrollLeft += event.deltaY
 }
 
 onMounted(() => {

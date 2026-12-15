@@ -725,9 +725,38 @@
 /* 已核销：做成票根存根，不整卡降透明度（整卡发灰会像"不可用"，
  * 用户回来找的是"那张券去哪了"，金额和订单号仍要可读）。 */
 .u-mm-coupon.is-used {
+  position: relative;
   background: var(--bg-soft);
-  border-style: dashed;
+  background-image: radial-gradient(circle, var(--divider) 1px, transparent 1.4px);
+  background-size: 12px 12px;
+  border-style: solid;
   border-color: var(--divider);
+  border-radius: 4px;
+  box-shadow: none;
+  overflow: visible;
+}
+
+/* 票根打孔：左右各半个圆，参考复古纸质票根；不用背景图，随主题变色 */
+.u-mm-coupon.is-used::before,
+.u-mm-coupon.is-used::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  width: 14px;
+  height: 14px;
+  background: var(--bg-page);
+  border: var(--stroke-width) solid var(--border);
+  border-radius: 50%;
+  transform: translateY(-50%);
+}
+
+.u-mm-coupon.is-used::before {
+  left: -8px;
+}
+
+.u-mm-coupon.is-used::after {
+  right: -8px;
 }
 
 .u-mm-coupon.is-used .u-mm-coupon-amount {
@@ -740,6 +769,20 @@
   text-decoration: line-through;
   text-decoration-color: var(--divider);
   text-decoration-thickness: 1px;
+}
+
+/* 已使用状态：把「已使用」做成斜盖章，而不是普通胶囊标签 */
+.u-mm-coupon.is-used .coupon-status-tag {
+  align-self: center;
+  padding: 1px 8px;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-label);
+  letter-spacing: 0.12em;
+  transform: rotate(-5deg);
 }
 
 .u-mm-coupon.is-used .u-mm-coupon-scope {
@@ -1012,6 +1055,7 @@
 }
 
 .u-mm-task-bar-fill {
+  display: block;
   height: 100%;
   background: var(--accent);
   border-radius: var(--progress-radius);
@@ -1032,8 +1076,18 @@
   flex-shrink: 0;
 }
 
-/* 已完成：整条降对比度，动作位换成状态标签 */
+/* 已完成：保留主体可读性，只弱化图标与不可再点的动作位。
+   整条 opacity 会让进度条与文字一起发灰，视觉上像「禁用」，而不是「已领」。 */
 .u-mm-task--done {
+  opacity: 1;
+}
+
+.u-mm-task--done .u-mm-task-icon {
+  color: var(--text-muted);
+  background: var(--bg-soft);
+}
+
+.u-mm-task--done .u-mm-task-action {
   opacity: var(--state-disabled-opacity);
 }
 
@@ -1574,13 +1628,20 @@
     padding: calc(var(--space-unit) * 0.5) var(--space-unit) calc(var(--space-unit) * 1.5);
     overflow-x: auto;
     scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: thin;
+  }
+
+  .u-mm-matrix-cards:focus-visible {
+    outline: var(--stroke-width) solid var(--accent);
+    outline-offset: var(--focus-ring-offset);
   }
 
   .u-mm-matrix-card {
     flex: 0 0 min(80vw, calc(var(--space-unit) * 36));
     scroll-snap-align: start;
+    scroll-snap-stop: always;
   }
 
   /* 通知列表：手机上只保留「类型标签 + 标题 + 时间」一行，正文与操作进抽屉 */

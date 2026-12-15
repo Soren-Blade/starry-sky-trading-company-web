@@ -841,9 +841,10 @@ watch(
     box-shadow: 0 0 0 2px var(--bg-page);
   }
 
+  /* 选中项的计数徽标保持高对比：深色/白色小牌，不跟着强调底一起消失 */
   .rail-item--active .rail-count {
-    color: var(--bg-surface);
-    background: var(--text-primary);
+    color: var(--accent);
+    background: var(--bg-surface);
     font-weight: var(--fw-label);
   }
 

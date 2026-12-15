@@ -711,11 +711,9 @@ const handleGatewayReturn = async () => {
     flex-wrap: nowrap;
   }
 
+  /* 按钮尺寸与 >992px 保持同一套：窄平板不再单独压小 padding / 高度 */
   .order-actions .u-btn-primary,
   .order-actions .u-btn-secondary {
-    min-height: calc(var(--space-unit) * 3.25);
-    padding-inline: calc(var(--space-unit) * 0.75);
-    font-size: var(--fs-label);
     white-space: nowrap;
   }
 }
@@ -739,14 +737,29 @@ const handleGatewayReturn = async () => {
     height: calc(var(--space-unit) * 4);
   }
 
+  /* 手机：金额在左、操作按钮在右，保持同一行；不再把按钮挤到下一行。
+     价格标签在极窄屏下隐藏，只留金额，避免按钮被挤成换行。 */
   .order-side {
     width: 100%;
+    flex-wrap: nowrap;
     justify-content: space-between;
+    gap: calc(var(--space-unit) * 0.5);
+    margin-left: 0;
+  }
+
+  .order-amount {
+    flex: none;
+    gap: calc(var(--space-unit) * 0.5);
+  }
+
+  .order-amount-label {
+    display: none;
   }
 
   .order-actions {
-    width: 100%;
+    width: auto;
     margin-left: 0;
+    flex-wrap: nowrap;
   }
 
   /* global.css 在 <=767 把 .page-actions 改成整列；订单卡例外：三个操作
@@ -759,8 +772,8 @@ const handleGatewayReturn = async () => {
   }
 
   .order-actions > * {
-    flex: 1 1 0;
-    min-width: 0;
+    flex: 0 0 auto;
+    min-width: auto;
     justify-content: center;
     padding-inline: calc(var(--space-unit) * 0.5);
     font-size: var(--fs-label);

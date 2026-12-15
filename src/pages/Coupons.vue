@@ -74,7 +74,7 @@
               <div class="coupon-title-row">
                 <span class="u-mm-coupon-name">{{ item.name || t('member.couponsPage.unknownCoupon') }}</span>
                 <!-- 状态一律用服务端给的（派生状态），前端不拿时间自己判 -->
-                <span class="u-tag" :class="statusTagClass(item.status)">
+                <span class="u-tag coupon-status-tag" :class="statusTagClass(item.status)">
                   {{ item.status_text }}
                 </span>
               </div>

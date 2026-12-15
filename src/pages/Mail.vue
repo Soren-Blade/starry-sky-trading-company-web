@@ -53,14 +53,17 @@
       <!-- ── 站内通知 ─────────────────────────────────────────── -->
       <section v-if="tab === 'messages'" class="u-tabs-content mail-panel">
         <div class="mail-panel-head">
-          <p class="mail-panel-count">
+          <p v-if="mailStore.loadingMessages && !mailStore.hasMessages" class="mail-panel-count">
+            {{ t('mail.loading') }}
+          </p>
+          <p v-else class="mail-panel-count">
             {{ t('mail.count', { count: mailStore.total }) }}
             <span v-if="mailStore.hasUnread">{{ t('mail.countUnread', { count: mailStore.unreadCount }) }}</span>
           </p>
           <button
             type="button"
             class="u-btn-secondary mail-action"
-            :disabled="!mailStore.hasUnread || mailStore.marking"
+            :disabled="!mailStore.hasUnread || mailStore.marking || mailStore.loadingMessages"
             @click="markAll"
           >
             {{ mailStore.marking ? t('mail.marking') : t('mail.markAll') }}
@@ -71,10 +74,17 @@
           {{ mailStore.messagesError }}
         </p>
 
-        <div v-if="mailStore.loadingMessages" class="mail-skeleton" role="status" :aria-label="t('mail.loading')">
-          <span class="u-skeleton u-skeleton--card"></span>
-          <span class="u-skeleton u-skeleton--card"></span>
-          <span class="u-skeleton u-skeleton--card"></span>
+        <div
+          v-if="mailStore.loadingMessages && !mailStore.hasMessages"
+          class="mail-skeleton"
+          role="status"
+          :aria-label="t('mail.loading')"
+        >
+          <div v-for="n in 4" :key="n" class="mail-skeleton-row">
+            <span class="u-skeleton mail-skeleton-tag"></span>
+            <span class="u-skeleton mail-skeleton-line"></span>
+            <span class="u-skeleton mail-skeleton-time"></span>
+          </div>
         </div>
 
         <div v-else-if="!mailStore.hasMessages" class="u-empty">
@@ -83,7 +93,12 @@
           <p class="u-empty-desc">{{ t('mail.emptyDesc') }}</p>
         </div>
 
-        <ul v-else class="u-mm-mail-list">
+        <ul
+          v-else
+          class="u-mm-mail-list"
+          :class="{ 'is-loading': mailStore.loadingMessages }"
+          :aria-busy="mailStore.loadingMessages ? 'true' : 'false'"
+        >
           <li
             v-for="item in mailStore.list"
             :key="item.id"
@@ -155,12 +170,24 @@
           {{ mailStore.preferencesError }}
         </p>
 
-        <div v-if="mailStore.loadingPreferences" class="mail-skeleton" role="status" :aria-label="t('mail.loading')">
-          <span class="u-skeleton u-skeleton--card"></span>
-          <span class="u-skeleton u-skeleton--card"></span>
+        <div
+          v-if="mailStore.loadingPreferences && !preferenceItems.length"
+          class="mail-skeleton"
+          role="status"
+          :aria-label="t('mail.loading')"
+        >
+          <div v-for="n in 4" :key="n" class="mail-skeleton-row mail-skeleton-row--pref">
+            <span class="u-skeleton mail-skeleton-tag"></span>
+            <span class="u-skeleton mail-skeleton-line"></span>
+          </div>
         </div>
 
-        <ul v-else class="u-mm-pref-list">
+        <ul
+          v-else
+          class="u-mm-pref-list"
+          :class="{ 'is-loading': mailStore.loadingPreferences }"
+          :aria-busy="mailStore.loadingPreferences ? 'true' : 'false'"
+        >
           <li
             v-for="item in preferenceItems"
             :key="item.key"
@@ -221,9 +248,16 @@
 
         <p v-if="mailStore.logError" class="mail-error" role="alert">{{ mailStore.logError }}</p>
 
-        <div v-if="mailStore.loadingLog" class="mail-skeleton" role="status" :aria-label="t('mail.loading')">
-          <span class="u-skeleton u-skeleton--card"></span>
-          <span class="u-skeleton u-skeleton--card"></span>
+        <div
+          v-if="mailStore.loadingLog && !mailStore.log.length"
+          class="mail-skeleton"
+          role="status"
+          :aria-label="t('mail.loading')"
+        >
+          <div v-for="n in 3" :key="n" class="mail-skeleton-row mail-skeleton-row--log">
+            <span class="u-skeleton mail-skeleton-line"></span>
+            <span class="u-skeleton mail-skeleton-time"></span>
+          </div>
         </div>
 
         <div v-else-if="!mailStore.log.length" class="u-empty">
@@ -232,7 +266,12 @@
           <p class="u-empty-desc">{{ t('mail.logEmptyDesc') }}</p>
         </div>
 
-        <table v-else class="mail-log">
+        <table
+          v-else
+          class="mail-log"
+          :class="{ 'is-loading': mailStore.loadingLog }"
+          :aria-busy="mailStore.loadingLog ? 'true' : 'false'"
+        >
           <caption class="mail-log-caption">{{ t('mail.logCaption', { count: mailStore.logTotal }) }}</caption>
           <thead>
             <tr>
@@ -601,6 +640,52 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: calc(var(--space-unit) * 1.5);
+}
+
+/* 骨架屏按真实行高排，而不是整张卡片：首屏加载完高度不跳 */
+.mail-skeleton-row {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 68px;
+  align-items: center;
+  gap: calc(var(--space-unit) * 0.75);
+  min-height: calc(var(--space-unit) * 5.5);
+  padding: calc(var(--space-unit) * 1.25) calc(var(--space-unit) * 1.5);
+  border: var(--stroke-width) solid var(--border);
+  border-radius: var(--radius-card);
+}
+
+.mail-skeleton-row--pref {
+  grid-template-columns: 1fr 44px;
+  min-height: calc(var(--space-unit) * 7.5);
+}
+
+.mail-skeleton-row--log {
+  grid-template-columns: minmax(0, 1fr) 64px;
+  min-height: calc(var(--space-unit) * 5);
+}
+
+.mail-skeleton-tag {
+  height: calc(var(--space-unit) * 1.5);
+  border-radius: var(--radius-pill);
+}
+
+.mail-skeleton-line {
+  height: calc(var(--space-unit) * 1.75);
+  border-radius: var(--radius-media);
+}
+
+.mail-skeleton-time {
+  height: calc(var(--space-unit) * 1.25);
+  border-radius: var(--radius-media);
+}
+
+/* 翻页/刷新保留上一屏内容，只做轻量占位，不再整块替换成骨架 */
+.u-mm-mail-list.is-loading,
+.u-mm-pref-list.is-loading,
+.mail-log.is-loading {
+  opacity: 0.45;
+  pointer-events: none;
+  transition: opacity var(--transition-surface);
 }
 
 /* ── 通知列表 ────────────────────────────────────────────── */

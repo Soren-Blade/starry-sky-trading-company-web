@@ -123,12 +123,25 @@
 
         <section v-else-if="tab === 'history'" class="u-tabs-content points-panel" :aria-label="t('member.pointsPage.historyAria')">
           <!-- 类型筛选：选项来自 constants，与后端 type 取值一一对应 -->
-          <nav class="history-filter" :aria-label="t('member.pointsPage.filterAria')">
+          <nav
+            ref="filterNav"
+            class="history-filter"
+            :aria-label="t('member.pointsPage.filterAria')"
+          >
+            <span
+              class="history-filter-pill"
+              aria-hidden="true"
+              :style="{
+                width: `${filterPill.width}px`,
+                transform: `translateX(${filterPill.left}px)`,
+              }"
+            ></span>
             <button
-              v-for="option in POINTS_LEDGER_TYPES"
+              v-for="(option, index) in POINTS_LEDGER_TYPES"
               :key="option.value"
               type="button"
               class="history-filter-btn"
+              :ref="(el) => setFilterButton(el, index)"
               :class="{ 'is-active': pointsStore.historyType === option.value }"
               :aria-pressed="pointsStore.historyType === option.value"
               @click="switchType(option.value)"
@@ -225,7 +238,12 @@
           </div>
 
           <ul v-else class="u-mm-mall-list">
-            <li v-for="item in pointsStore.mallItems" :key="item.item_id" class="u-mm-mall">
+            <li
+              v-for="item in pointsStore.mallItems"
+              :key="item.item_id"
+              class="u-mm-mall"
+              :class="{ 'u-mm-mall--ticket': item.kind === 'coupon' }"
+            >
               <div class="u-mm-mall-main">
                 <p class="u-mm-mall-head">
                   <AppIcon :name="item.icon" class="u-mm-mall-icon" aria-hidden="true" />
@@ -303,10 +321,12 @@
                   <span class="u-mm-task-bar">
                     <span
                       class="u-mm-task-bar-fill"
-                      :style="{ width: progressPercent(task) + '%' }"
+                      :style="{ width: (task.claimed ? 100 : progressPercent(task)) + '%' }"
                     ></span>
                   </span>
-                  <span class="task-progress-text">{{ task.progress }} / {{ task.target }}</span>
+                  <span class="task-progress-text">
+                    {{ task.claimed ? t('member.pointsPage.task.claimed') : `${task.progress} / ${task.target}` }}
+                  </span>
                   <span class="u-mm-task-reward">{{ t('member.pointsPage.taskReward', { points: task.reward_points }) }}</span>
                 </p>
               </div>
@@ -344,7 +364,7 @@
  *   4. **类型中文用服务端给的 `type_text`**，前端只在筛选按钮里用本地常量，
  *      两处说法来自同一份定义。
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -373,6 +393,24 @@ const userStore = useUserStore()
 const route = useRoute()
 const router = useRouter()
 
+/* 流水筛选的滑动指示块：参考 rubber-segment 的弹性滑块。
+   只做位置/宽度测量，不复制一份选中状态；真正的选中仍由 store 决定。 */
+const filterNav = ref(null)
+const filterButtons = []
+const filterPill = ref({ left: 0, width: 0 })
+function setFilterButton(el, index) {
+  if (!el) return
+  filterButtons[index] = el
+}
+
+function syncFilterPill() {
+  if (!filterNav.value) return
+  const index = POINTS_LEDGER_TYPES.findIndex((option) => option.value === pointsStore.historyType)
+  const el = filterButtons[index]
+  if (!el) return
+  filterPill.value = { left: el.offsetLeft, width: el.offsetWidth }
+}
+
 /** 分段与 URL 同形：`/points?tab=history` 可以直接分享，浏览器后退也能回到上一段 */
 const TABS = [
   { value: 'overview', label: '概览', labelKey: 'Overview' },
@@ -389,6 +427,34 @@ function normalizeTab(value) {
 }
 
 const tab = ref(normalizeTab(route.query.tab))
+
+watch([tab, () => pointsStore.historyType], () => nextTick(syncFilterPill))
+watch(() => pointsStore.history.length, () => nextTick(syncFilterPill))
+
+/** 首次进入可能还在字体/布局落位，ResizeObserver 保证滑块宽度一旦可测就同步 */
+let filterObserver
+watch(
+  filterNav,
+  (el) => {
+    filterObserver?.disconnect()
+    filterObserver = undefined
+    if (el && typeof ResizeObserver !== 'undefined') {
+      filterObserver = new ResizeObserver(() => syncFilterPill())
+      filterObserver.observe(el)
+    }
+    nextTick(syncFilterPill)
+  },
+  { immediate: true },
+)
+
+onMounted(() => {
+  window.addEventListener('resize', syncFilterPill)
+  nextTick(syncFilterPill)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', syncFilterPill)
+  filterObserver?.disconnect()
+})
 
 /** 「本年度获得/消耗」来自明细接口的 summary；还没拉过明细时显示 0 而不是空白 */
 const summaryEarned = computed(() => pointsStore.summary?.earned ?? 0)
@@ -738,6 +804,7 @@ onMounted(async () => {
 
 /* 流水：类型筛选 */
 .history-filter {
+  position: relative;
   display: flex;
   flex-wrap: nowrap;
   gap: 2px;
@@ -747,7 +814,24 @@ onMounted(async () => {
   border: var(--stroke-width) solid var(--divider);
   border-radius: var(--radius-media);
 }
+.history-filter-pill {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 0;
+  z-index: 0;
+  width: 0;
+  background: var(--accent);
+  border-radius: var(--radius-media);
+  transform: translateX(0);
+  transition:
+    transform 0.34s cubic-bezier(0.34, 1.56, 0.64, 1),
+    width 0.34s cubic-bezier(0.34, 1.56, 0.64, 1);
+  pointer-events: none;
+}
 .history-filter-btn {
+  position: relative;
+  z-index: 1;
   flex: 0 0 auto;
   padding: calc(var(--space-unit) * 0.75) calc(var(--space-unit) * 1.25);
   font-size: var(--fs-label);
@@ -763,7 +847,7 @@ onMounted(async () => {
 }
 .history-filter-btn.is-active {
   color: var(--text-on-accent);
-  background: var(--accent);
+  background: transparent;
 }
 
 .history-balance {
@@ -805,9 +889,8 @@ onMounted(async () => {
    ui-kit-member.css §18 的 .u-mm-mall（575px 单列走 §26），这里只留分片未覆盖的一处：
    「会员专属」是业务标签，分片里没有对应的标签件。 */
 .mall-tag {
-  position: absolute;
-  top: calc(var(--space-unit) * 1);
-  right: calc(var(--space-unit) * 1.25);
+  flex-shrink: 0;
+  margin-left: auto;
   padding: 0 calc(var(--space-unit) * 0.75);
   font-size: var(--fs-label);
   line-height: 1.6;
@@ -817,6 +900,68 @@ onMounted(async () => {
   background: var(--accent-soft);
   border: var(--stroke-width) solid transparent;
   border-radius: var(--radius-pill);
+}
+
+/* 券类兑换 = 票根：左内容 / 右撕口按钮，中间虚线，上下打孔 */
+.u-mm-mall--ticket {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) calc(var(--space-unit) * 9);
+  align-items: stretch;
+  column-gap: 0;
+  padding: 0;
+  border-radius: 6px;
+  overflow: visible;
+}
+.u-mm-mall--ticket::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  width: auto;
+  height: 3px;
+  background: linear-gradient(90deg, var(--accent), transparent);
+  border-radius: 6px 6px 0 0;
+  opacity: 1;
+}
+.u-mm-mall--ticket .u-mm-mall-main {
+  gap: calc(var(--space-unit) * 0.75);
+  padding: calc(var(--space-unit) * 2) calc(var(--space-unit) * 1.75) calc(var(--space-unit) * 1.75);
+}
+.u-mm-mall--ticket > button {
+  position: relative;
+  align-self: stretch;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  padding: calc(var(--space-unit) * 1) calc(var(--space-unit) * 0.5);
+  border: 0;
+  border-left: var(--stroke-width) dashed var(--divider);
+  border-radius: 0 6px 6px 0;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--fs-label);
+  line-height: 1.35;
+  white-space: normal;
+}
+.u-mm-mall--ticket > button::before,
+.u-mm-mall--ticket > button::after {
+  content: '';
+  position: absolute;
+  left: -7px;
+  width: 12px;
+  height: 12px;
+  background: var(--bg-page);
+  border: var(--stroke-width) solid var(--border);
+  border-radius: 50%;
+}
+.u-mm-mall--ticket > button::before {
+  top: -7px;
+}
+.u-mm-mall--ticket > button::after {
+  bottom: -7px;
+}
+.u-mm-mall--ticket > button:disabled {
+  color: var(--text-muted);
+  background: var(--bg-soft);
 }
 
 /* 任务：条目本体（图标 / 名称 / 周期 / 说明 / 进度条 / 奖励 / 按钮）见
@@ -840,6 +985,9 @@ onMounted(async () => {
    不给宽度时它在 flex 行里会被压成 0，进度就彻底看不见了。 */
 .task-progress-row .u-mm-task-bar {
   width: calc(var(--space-unit) * 12);
+}
+.task-progress-row .u-mm-task-bar-fill {
+  display: block;
 }
 .task-progress-text {
   color: var(--text-muted);
