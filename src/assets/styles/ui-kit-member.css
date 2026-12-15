@@ -259,9 +259,14 @@
 }
 
 .u-mm-asset {
-  display: flex;
-  flex-direction: column;
-  gap: calc(var(--space-unit) * 0.75);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'label link'
+    'value value'
+    'hint hint';
+  align-items: center;
+  gap: calc(var(--space-unit) * 1) calc(var(--space-unit) * 1.25);
   padding: var(--card-padding);
   min-width: 0;
   background: var(--bg-surface);
@@ -287,6 +292,7 @@
 }
 
 .u-mm-asset-label {
+  grid-area: label;
   font-size: var(--fs-label);
   font-weight: var(--fw-label);
   letter-spacing: var(--tracking-label);
@@ -295,6 +301,7 @@
 }
 
 .u-mm-asset-value {
+  grid-area: value;
   display: flex;
   align-items: baseline;
   gap: calc(var(--space-unit) * 0.5);
@@ -302,7 +309,7 @@
   font-size: var(--fs-h1);
   font-weight: var(--fw-price);
   font-variant-numeric: tabular-nums;
-  line-height: 1.1;
+  line-height: 1.05;
   color: var(--text-primary);
 }
 
@@ -315,6 +322,7 @@
 }
 
 .u-mm-asset-hint {
+  grid-area: hint;
   font-size: var(--fs-label);
   line-height: var(--leading-body);
   color: var(--text-muted);

@@ -819,17 +819,17 @@ watch(orderNo, (value) => {
 .od-hero__body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(260px, 360px);
-  align-items: end;
-  gap: 48px;
-  margin-top: 30px;
+  align-items: start;
+  gap: 32px;
+  margin-top: 26px;
 }
 
 .od-hero__title {
   margin: 10px 0 0;
-  font-size: clamp(40px, 5.2vw, 72px);
+  font-size: clamp(34px, 4vw, 52px);
   font-weight: 500;
-  line-height: 0.95;
-  letter-spacing: -0.035em;
+  line-height: 1;
+  letter-spacing: -0.02em;
   color: var(--ec-text-primary);
 }
 
@@ -884,7 +884,7 @@ watch(orderNo, (value) => {
 }
 
 .od-hero__amount {
-  padding-left: 32px;
+  padding-left: 28px;
   border-left: 1px solid var(--ec-border-default);
 }
 
@@ -1077,8 +1077,9 @@ a.od-item__title:hover {
 }
 
 .od-sum {
-  max-width: 420px;
-  margin: 18px 0 0 auto;
+  margin: 22px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--ec-border-default);
 }
 
 .od-sum__row {

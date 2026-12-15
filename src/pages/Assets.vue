@@ -54,7 +54,7 @@
           <tbody>
             <tr v-for="item in pagedDigitalItems" :key="`${item.order_no}-${item.product_id ?? item.product_title}`">
               <td>
-                <span class="assets-name">{{ item.product_title }}</span>
+                <span class="assets-name" :title="item.product_title">{{ item.product_title }}</span>
               </td>
               <td>
                 <span class="u-tag u-tag--muted">{{ goodsTypeLabel(item.goods_type) }}</span>
@@ -78,17 +78,14 @@
           </tbody>
         </table>
       </div>
-      <nav v-if="digitalPages > 1" class="u-mm-pager" :aria-label="t('member.assetsPage.pagerAria')">
-        <span class="u-mm-pager-info">{{ digitalPage }} / {{ digitalPages }}</span>
-        <div class="u-mm-pager-btns">
-          <button type="button" class="u-btn-secondary" :disabled="digitalPage <= 1" @click="digitalPage -= 1">
-            {{ t('member.assetsPage.prevPage') }}
-          </button>
-          <button type="button" class="u-btn-secondary" :disabled="digitalPage >= digitalPages" @click="digitalPage += 1">
-            {{ t('member.assetsPage.nextPage') }}
-          </button>
-        </div>
-      </nav>
+      <PagerBar
+        v-if="digitalPages > 1"
+        :page="digitalPage"
+        :total-pages="digitalPages"
+        :disabled="ordersLoading"
+        :aria-label="t('member.assetsPage.pagerAria')"
+        @change="(page) => (digitalPage = page)"
+      />
     </section>
 
     <section class="ui-card assets-section" aria-labelledby="assets-cards-title">
@@ -114,7 +111,7 @@
           </thead>
           <tbody>
             <tr v-for="card in pagedCards" :key="card.id">
-              <td><span class="assets-name">{{ card.card_name || '—' }}</span></td>
+              <td><span class="assets-name" :title="card.card_name || undefined">{{ card.card_name || '—' }}</span></td>
               <!--
                 卡号：默认脱敏（截图/录屏不外泄），右侧一键复制**完整**卡号 ——
                 用户拿到卡密的目的就是去工具页激活，只给 `TEST****CF87` 等于让他自己拼。
@@ -147,17 +144,14 @@
           </tbody>
         </table>
       </div>
-      <nav v-if="cardPages > 1" class="u-mm-pager" :aria-label="t('member.assetsPage.pagerAria')">
-        <span class="u-mm-pager-info">{{ cardsPage }} / {{ cardPages }}</span>
-        <div class="u-mm-pager-btns">
-          <button type="button" class="u-btn-secondary" :disabled="cardsPage <= 1" @click="cardsPage -= 1">
-            {{ t('member.assetsPage.prevPage') }}
-          </button>
-          <button type="button" class="u-btn-secondary" :disabled="cardsPage >= cardPages" @click="cardsPage += 1">
-            {{ t('member.assetsPage.nextPage') }}
-          </button>
-        </div>
-      </nav>
+      <PagerBar
+        v-if="cardPages > 1"
+        :page="cardsPage"
+        :total-pages="cardPages"
+        :disabled="cardsLoading"
+        :aria-label="t('member.assetsPage.pagerAria')"
+        @change="(page) => (cardsPage = page)"
+      />
     </section>
 
     <section class="ui-card assets-section" aria-labelledby="assets-tools-title">
@@ -195,7 +189,7 @@
           </thead>
           <tbody>
             <tr v-for="item in pagedEntitlements" :key="item.tool_id">
-              <td><span class="assets-name">{{ entitlementToolName(item) }}</span></td>
+              <td><span class="assets-name" :title="entitlementToolName(item)">{{ entitlementToolName(item) }}</span></td>
               <td>
                 <span class="u-tag">{{ entitlementSource(item) }}</span>
               </td>
@@ -220,17 +214,14 @@
           </tbody>
         </table>
       </div>
-      <nav v-if="entitlementPages > 1" class="u-mm-pager" :aria-label="t('member.assetsPage.pagerAria')">
-        <span class="u-mm-pager-info">{{ entitlementsPage }} / {{ entitlementPages }}</span>
-        <div class="u-mm-pager-btns">
-          <button type="button" class="u-btn-secondary" :disabled="entitlementsPage <= 1" @click="entitlementsPage -= 1">
-            {{ t('member.assetsPage.prevPage') }}
-          </button>
-          <button type="button" class="u-btn-secondary" :disabled="entitlementsPage >= entitlementPages" @click="entitlementsPage += 1">
-            {{ t('member.assetsPage.nextPage') }}
-          </button>
-        </div>
-      </nav>
+      <PagerBar
+        v-if="entitlementPages > 1"
+        :page="entitlementsPage"
+        :total-pages="entitlementPages"
+        :disabled="entitlementsLoading"
+        :aria-label="t('member.assetsPage.pagerAria')"
+        @change="(page) => (entitlementsPage = page)"
+      />
     </section>
   </div>
 </template>
@@ -257,6 +248,7 @@ import { storeToRefs } from 'pinia'
 import { useUserStore } from '@/stores/user'
 import { useKamiStore } from '@/stores/kami'
 import PageBreadcrumb from '@/components/PageBreadcrumb.vue'
+import PagerBar from '@/components/PagerBar.vue'
 import MaskedValue from '@/components/MaskedValue.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import api from '@/api/index'
@@ -457,6 +449,12 @@ onMounted(() => {
 }
 
 .assets-name {
+  display: inline-block;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
   font-weight: 500;
 }
 

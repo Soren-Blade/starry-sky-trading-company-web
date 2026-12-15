@@ -183,8 +183,9 @@ test('月切换走 fetchCalendar({ month })，签完回到当月', () => {
   assert.match(PAGE, /currentMonth\.value = ''\n\s*selectedDate\.value = ''\n\s*await pointsStore\.fetchCalendar\(\)/)
 })
 
-test('次级行只在 ≥768px 显示，窄屏只留日期与角标', () => {
-  assert.match(PAGE, /\.checkin-cell-sub \{\n\s*display: none;/)
+test('次级行在窄屏同样显示（农历 / 节气 / 节假日）', () => {
+  assert.match(PAGE, /\.checkin-cell-sub \{\n\s*display: block;/)
+  assert.doesNotMatch(PAGE, /\.checkin-cell-sub \{\n\s*display: none;/)
 })
 
 test('顶栏入口改名「签到日历」并换日历图标', () => {

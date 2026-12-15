@@ -91,27 +91,14 @@
         </ul>
 
         <!-- 分页：只有一页时不渲染控件（避免出现点不动的按钮） -->
-        <div v-if="couponStore.totalPages > 1" class="u-mm-pager" :aria-label="t('member.couponsPage.pagerAria')">
-          <span class="u-mm-pager-info">{{ couponStore.page }} / {{ couponStore.totalPages }}</span>
-          <div class="u-mm-pager-btns">
-            <button
-              type="button"
-              class="u-btn-secondary"
-              :disabled="!couponStore.hasPrev"
-              @click="goPage(couponStore.page - 1)"
-            >
-              {{ t('member.couponsPage.prev') }}
-            </button>
-            <button
-              type="button"
-              class="u-btn-secondary"
-              :disabled="!couponStore.hasNext"
-              @click="goPage(couponStore.page + 1)"
-            >
-              {{ t('member.couponsPage.next') }}
-            </button>
-          </div>
-        </div>
+        <PagerBar
+          v-if="couponStore.totalPages > 1"
+          :page="couponStore.page"
+          :total-pages="couponStore.totalPages"
+          :disabled="couponStore.loading"
+          :aria-label="t('member.couponsPage.pagerAria')"
+          @change="goPage"
+        />
       </template>
     </template>
   </div>
@@ -134,6 +121,7 @@ import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import AppIcon from '@/components/AppIcon.vue'
+import PagerBar from '@/components/PagerBar.vue'
 import { useCouponStore } from '@/stores/coupon.js'
 import { useUserStore } from '@/stores/user.js'
 import { COUPON_STATUSES } from '@/constants/member.js'

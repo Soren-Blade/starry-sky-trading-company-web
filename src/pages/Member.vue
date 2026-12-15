@@ -556,7 +556,9 @@ onMounted(() => {
 /* ② 资产概览：卡面见 §7 的 .u-mm-asset-*；这里只留分片没建模的「查看明细」链接，
    它是页面自己的动作，不属于资产卡契约。待办提醒原来也在这里，现已独立成 §19 的行。 */
 .member-asset-link {
-  margin-top: auto;
+  grid-area: link;
+  justify-self: end;
+  align-self: start;
   font-size: var(--fs-label);
   color: var(--accent);
 }

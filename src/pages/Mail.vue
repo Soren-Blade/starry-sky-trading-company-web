@@ -121,29 +121,14 @@
           </li>
         </ul>
 
-        <nav v-if="mailStore.totalPages > 1" class="u-mm-pager" :aria-label="t('mail.messagesPagerAria')">
-          <span class="u-mm-pager-info">
-            {{ t('mail.pageOf', { page: mailStore.page, total: mailStore.totalPages }) }}
-          </span>
-          <div class="u-mm-pager-btns">
-            <button
-              type="button"
-              class="u-btn-secondary"
-              :disabled="!mailStore.hasPrev || mailStore.loadingMessages"
-              @click="goMessagesPage(mailStore.page - 1)"
-            >
-              {{ t('mail.prev') }}
-            </button>
-            <button
-              type="button"
-              class="u-btn-secondary"
-              :disabled="!mailStore.hasNext || mailStore.loadingMessages"
-              @click="goMessagesPage(mailStore.page + 1)"
-            >
-              {{ t('mail.next') }}
-            </button>
-          </div>
-        </nav>
+        <PagerBar
+          v-if="mailStore.totalPages > 1"
+          :page="mailStore.page"
+          :total-pages="mailStore.totalPages"
+          :disabled="mailStore.loadingMessages"
+          :aria-label="t('mail.messagesPagerAria')"
+          @change="goMessagesPage"
+        />
       </section>
 
       <!-- ── 通知偏好 ─────────────────────────────────────────── -->
@@ -274,29 +259,14 @@
           </tbody>
         </table>
 
-        <nav v-if="mailStore.logTotalPages > 1" class="u-mm-pager" :aria-label="t('mail.logPagerAria')">
-          <span class="u-mm-pager-info">
-            {{ t('mail.pageOf', { page: mailStore.logPage, total: mailStore.logTotalPages }) }}
-          </span>
-          <div class="u-mm-pager-btns">
-            <button
-              type="button"
-              class="u-btn-secondary"
-              :disabled="!mailStore.hasLogPrev || mailStore.loadingLog"
-              @click="goLogPage(mailStore.logPage - 1)"
-            >
-              {{ t('mail.prev') }}
-            </button>
-            <button
-              type="button"
-              class="u-btn-secondary"
-              :disabled="!mailStore.hasLogNext || mailStore.loadingLog"
-              @click="goLogPage(mailStore.logPage + 1)"
-            >
-              {{ t('mail.next') }}
-            </button>
-          </div>
-        </nav>
+        <PagerBar
+          v-if="mailStore.logTotalPages > 1"
+          :page="mailStore.logPage"
+          :total-pages="mailStore.logTotalPages"
+          :disabled="mailStore.loadingLog"
+          :aria-label="t('mail.logPagerAria')"
+          @change="goLogPage"
+        />
       </section>
     </template>
   </div>
@@ -307,6 +277,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import AppIcon from '@/components/AppIcon.vue'
+import PagerBar from '@/components/PagerBar.vue'
 import { useMailStore } from '@/stores/mail'
 import { useUserStore } from '@/stores/user'
 import { getLocale } from '@/i18n/index.js'

@@ -163,29 +163,15 @@
           </ul>
 
           <!-- 分页：只有一页时不渲染控件（避免出现点不动的按钮） -->
-          <nav v-if="memberStore.growthTotalPages > 1" class="u-mm-pager" :aria-label="t('member.growthPage.pagerAria')">
-            <span class="u-mm-pager-info">
-              {{ t('member.growthPage.pagerInfo', { page: memberStore.growthPage, total: memberStore.growthTotalPages, count: memberStore.growthTotal }) }}
-            </span>
-            <div class="u-mm-pager-btns">
-              <button
-                type="button"
-                class="u-btn-secondary"
-                :disabled="!memberStore.growthHasPrev"
-                @click="goPage(memberStore.growthPage - 1)"
-              >
-                {{ t('member.growthPage.prev') }}
-              </button>
-              <button
-                type="button"
-                class="u-btn-secondary"
-                :disabled="!memberStore.growthHasNext"
-                @click="goPage(memberStore.growthPage + 1)"
-              >
-                {{ t('member.growthPage.next') }}
-              </button>
-            </div>
-          </nav>
+          <PagerBar
+            v-if="memberStore.growthTotalPages > 1"
+            :page="memberStore.growthPage"
+            :total-pages="memberStore.growthTotalPages"
+            :total="memberStore.growthTotal"
+            :disabled="memberStore.loadingGrowth"
+            :aria-label="t('member.growthPage.pagerAria')"
+            @change="goPage"
+          />
         </template>
       </section>
     </template>
@@ -222,6 +208,7 @@ import { useI18n } from 'vue-i18n'
 import AppIcon from '@/components/AppIcon.vue'
 import MemberLevelLadder from '@/components/MemberLevelLadder.vue'
 import PageBreadcrumb from '@/components/PageBreadcrumb.vue'
+import PagerBar from '@/components/PagerBar.vue'
 import { NAV_MENU } from '@/constants/content.js'
 import {
   MEMBER_BENEFIT_MAP,

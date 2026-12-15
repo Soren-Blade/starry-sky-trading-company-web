@@ -140,27 +140,14 @@
 
           <!-- 只有一页时不渲染控件（避免出现点不动的按钮）。
                版式走共享的 .u-mm-pager，与邮件/优惠券/积分/订单等页一致。 -->
-          <div v-if="inviteStore.totalPages > 1" class="u-mm-pager" :aria-label="t('member.invitePage.pagerAria')">
-            <span class="u-mm-pager-info">{{ inviteStore.page }} / {{ inviteStore.totalPages }}</span>
-            <div class="u-mm-pager-btns">
-              <button
-                type="button"
-                class="u-btn-secondary"
-                :disabled="!inviteStore.hasPrev"
-                @click="goPage(inviteStore.page - 1)"
-              >
-                {{ t('member.invitePage.prev') }}
-              </button>
-              <button
-                type="button"
-                class="u-btn-secondary"
-                :disabled="!inviteStore.hasNext"
-                @click="goPage(inviteStore.page + 1)"
-              >
-                {{ t('member.invitePage.next') }}
-              </button>
-            </div>
-          </div>
+          <PagerBar
+            v-if="inviteStore.totalPages > 1"
+            :page="inviteStore.page"
+            :total-pages="inviteStore.totalPages"
+            :disabled="inviteStore.loadingRecords"
+            :aria-label="t('member.invitePage.pagerAria')"
+            @change="goPage"
+          />
         </template>
       </section>
     </template>
@@ -185,6 +172,7 @@ import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import AppIcon from '@/components/AppIcon.vue'
+import PagerBar from '@/components/PagerBar.vue'
 import { notify } from '@/hooks/useToast/index.js'
 import { useInviteStore } from '@/stores/invite.js'
 import { useUserStore } from '@/stores/user.js'

@@ -265,8 +265,9 @@
             好处：列宽/内边距/字体/描边/悬停全部走 --table-* 令牌，
             不再需要上百行 :deep() 去压掉库自带的白底与主题蓝。
           -->
-          <div class="u-table-wrap">
-            <table class="u-table kami-table">
+          <div class="kami-table-shell">
+            <div class="u-table-wrap">
+              <table class="u-table kami-table">
               <thead>
                 <tr>
                   <!-- 3.7.0：不再给 th 写 min-width。列宽由内容决定、剩余空间按比例分配，
@@ -357,12 +358,13 @@
                   <td :colspan="tableColumns.length">{{ t('kami.empty') }}</td>
                 </tr>
               </tbody>
-            </table>
-          </div>
+              </table>
+            </div>
 
-          <!-- 加载态：盖在表格上方（表格本身保留表头，视觉上不跳） -->
-          <div v-if="loading" class="u-loading-block" role="status" aria-live="polite">
-            <span class="u-spinner" aria-hidden="true"></span>
+            <!-- 加载态：盖在表格中央（表格本身保留表头，视觉上不跳） -->
+            <div v-if="loading" class="u-loading-block kami-loading-overlay" role="status" aria-live="polite">
+              <span class="u-spinner" aria-hidden="true"></span>
+            </div>
           </div>
 
           <!--
@@ -1428,6 +1430,24 @@ watch(
   width: auto;
 }
 
+.status-select :deep(.u-select-panel) {
+  right: 0;
+  left: auto;
+}
+
+.kami-table-shell {
+  position: relative;
+  min-height: 220px;
+}
+
+.kami-loading-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  padding: 0;
+  background: color-mix(in srgb, var(--bg-surface) 82%, transparent);
+}
+
 /* 错误横幅夹在工具条与表格之间：横向贴满，只在上下留出与表格的间距 */
 .error-banner {
   margin: calc(var(--space-unit) * 1.5) calc(var(--space-unit) * 2) 0;
@@ -1767,11 +1787,22 @@ watch(
   }
 }
 
-/* ≤575：工具条的两个控件各占一行，避免窄屏被挤成半宽 */
+/* ≤575：刷新与筛选保持同一行，筛选吃掉剩余宽度 */
 @media (max-width: 575px) {
   .toolbar-right {
-    flex-direction: column;
-    align-items: stretch;
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .toolbar-right .refresh-btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .status-select {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: auto;
   }
 }
 </style>

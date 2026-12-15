@@ -180,29 +180,13 @@
             </ul>
 
             <!-- 分页：只有一页时不渲染控件（避免出现点不动的按钮） -->
-            <div v-if="pointsStore.totalPages > 1" class="u-mm-pager">
-              <span class="u-mm-pager-info">
-                {{ t('member.pointsPage.pagerInfo', { page: pointsStore.page, total: pointsStore.totalPages, count: pointsStore.total }) }}
-              </span>
-              <div class="u-mm-pager-btns">
-                <button
-                  type="button"
-                  class="u-btn-secondary"
-                  :disabled="!pointsStore.hasPrev"
-                  @click="goPage(pointsStore.page - 1)"
-                >
-                  {{ t('member.pointsPage.prev') }}
-                </button>
-                <button
-                  type="button"
-                  class="u-btn-secondary"
-                  :disabled="!pointsStore.hasNext"
-                  @click="goPage(pointsStore.page + 1)"
-                >
-                  {{ t('member.pointsPage.next') }}
-                </button>
-              </div>
-            </div>
+            <PagerBar
+              v-if="pointsStore.totalPages > 1"
+              :page="pointsStore.page"
+              :total-pages="pointsStore.totalPages"
+              :disabled="pointsStore.loadingHistory"
+              @change="goPage"
+            />
           </template>
         </section>
 
@@ -360,6 +344,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
 import AppIcon from '@/components/AppIcon.vue'
+import PagerBar from '@/components/PagerBar.vue'
 import { usePointsStore } from '@/stores/points.js'
 import { useTaskStore } from '@/stores/task.js'
 import { useToastStore } from '@/stores/toast.js'

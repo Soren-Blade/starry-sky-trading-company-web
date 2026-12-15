@@ -166,32 +166,15 @@
         </li>
       </ul>
 
-      <!-- 分页：只有一页时不渲染，避免出现一个孤零零的「1」。
-           版式统一走共享的 .u-mm-pager（左信息 / 右按钮 + 顶部分隔线），
-           与邮件、优惠券、积分等页的分页同一套观感。 -->
-      <nav v-if="pagination.total_pages > 1" class="u-mm-pager" :aria-label="TRADE.ordersPaginationAria">
-        <span class="u-mm-pager-info">
-          {{ pagination.page }} / {{ pagination.total_pages }}
-        </span>
-        <div class="u-mm-pager-btns">
-          <button
-            type="button"
-            class="u-btn-secondary"
-            :disabled="!pagination.has_prev || loading || refreshing"
-            @click="goPage(pagination.page - 1)"
-          >
-            {{ TRADE.ordersPrev }}
-          </button>
-          <button
-            type="button"
-            class="u-btn-secondary"
-            :disabled="!pagination.has_next || loading || refreshing"
-            @click="goPage(pagination.page + 1)"
-          >
-            {{ TRADE.ordersNext }}
-          </button>
-        </div>
-      </nav>
+      <!-- 分页：只有一页时不渲染；首末页与跳页由共享组件统一提供 -->
+      <PagerBar
+        v-if="pagination.total_pages > 1"
+        :page="pagination.page"
+        :total-pages="pagination.total_pages"
+        :disabled="loading || refreshing"
+        :aria-label="TRADE.ordersPaginationAria"
+        @change="goPage"
+      />
     </template>
   </div>
 </template>
@@ -213,6 +196,7 @@ import payment from '@/api/ask/payment'
 import AppIcon from '@/components/AppIcon.vue'
 import SmartImage from '@/components/SmartImage.vue'
 import PageBreadcrumb from '@/components/PageBreadcrumb.vue'
+import PagerBar from '@/components/PagerBar.vue'
 import AppAlert from '@/components/AppAlert.vue'
 import SearchBar from '@/components/SearchBar.vue'
 import { notify } from '@/hooks/useToast/index.js'

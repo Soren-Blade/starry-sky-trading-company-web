@@ -342,33 +342,14 @@
               </li>
             </ul>
 
-            <nav
+            <PagerBar
               v-if="supportStore.threadsTotalPages > 1"
-              class="u-mm-pager"
+              :page="supportStore.threadsPage"
+              :total-pages="supportStore.threadsTotalPages"
+              :disabled="supportStore.loadingThreads"
               :aria-label="SUPPORT.paginationAria"
-            >
-              <span class="u-mm-pager-info">
-                {{ translate('support.pageOf', SUPPORT.pageOf, { page: supportStore.threadsPage, total: supportStore.threadsTotalPages }) }}
-              </span>
-              <div class="u-mm-pager-btns">
-                <button
-                  type="button"
-                  class="u-btn-secondary"
-                  :disabled="!supportStore.threadsHasPrev"
-                  @click="goThreadsPage(supportStore.threadsPage - 1)"
-                >
-                  {{ SUPPORT.prevPage }}
-                </button>
-                <button
-                  type="button"
-                  class="u-btn-secondary"
-                  :disabled="!supportStore.threadsHasNext"
-                  @click="goThreadsPage(supportStore.threadsPage + 1)"
-                >
-                  {{ SUPPORT.nextPage }}
-                </button>
-              </div>
-            </nav>
+              @change="goThreadsPage"
+            />
           </template>
         </template>
       </template>
@@ -381,6 +362,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import AppIcon from '@/components/AppIcon.vue'
+import PagerBar from '@/components/PagerBar.vue'
 import SelectField from '@/components/SelectField.vue'
 
 import { SUPPORT } from '@/constants/content.js'
@@ -395,7 +377,7 @@ import {
   supportStatusTag,
   supportTabLabel,
 } from '@/constants/support.js'
-import { translate, SUPPORTED_LOCALES } from '@/i18n/index.js'
+import { SUPPORTED_LOCALES } from '@/i18n/index.js'
 import { toDateTime } from '@/hooks/useSimpleTimeFormatter/index.js'
 import { useSupportStore } from '@/stores/support.js'
 import { useUserStore } from '@/stores/user.js'

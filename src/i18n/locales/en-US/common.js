@@ -494,6 +494,18 @@ export default {
     retry: 'Retry',
     back: 'Back',
     viewAll: 'View all',
+    pagination: {
+      info: '{page} / {total}',
+      infoCount: '{page} / {total} ({count} total)',
+      first: 'First',
+      prev: 'Previous',
+      next: 'Next',
+      last: 'Last',
+      jumpLabel: 'Go to',
+      jumpSuffix: 'page',
+      jumpGo: 'Go',
+      jumpAria: 'Go to a page, {total} pages in total',
+    },
   },
   a11y: {
     skipToContent: 'Skip to main content',

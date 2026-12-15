@@ -54,6 +54,18 @@ export default {
     retry: '重试',
     back: '返回',
     viewAll: '查看全部',
+    pagination: {
+      info: '第 {page} / {total} 页',
+      infoCount: '第 {page} / {total} 页（共 {count} 条）',
+      first: '首页',
+      prev: '上一页',
+      next: '下一页',
+      last: '末页',
+      jumpLabel: '跳至',
+      jumpSuffix: '页',
+      jumpGo: '跳转',
+      jumpAria: '跳转到指定页，共 {total} 页',
+    },
   },
   a11y: {
     skipToContent: '跳到主要内容',

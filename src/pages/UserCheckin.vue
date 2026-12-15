@@ -1681,17 +1681,15 @@ onMounted(() => {
     grid-template-columns: repeat(7, minmax(0, 1fr));
   }
 
-  /*
-   * 窄屏格子只有 44px 宽，第二行（农历/节气）会被压成两个字一行 ——
-   * 宁可只留日期数字，也不要在手机上塞一条读不全的副标题。
-   * 副数据在右栏详情里仍然完整（选中日那里会写「农历 八月廿八 · 寒露」）。
-   */
+  /* 窄屏保留第二行：农历 / 节气 / 节假日是日历的核心信息，压小字号并单行省略 */
   .checkin-cell-sub {
-    display: none;
+    display: block;
+    font-size: 9px;
+    letter-spacing: -0.02em;
   }
 
   .checkin-cell {
-    min-height: calc(var(--space-unit) * 6.5);
+    min-height: calc(var(--space-unit) * 7);
   }
 }
 </style>

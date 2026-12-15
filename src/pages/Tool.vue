@@ -9,6 +9,29 @@
 
     <!-- 工作台两栏：左侧竖排筛选轨 + 右侧工具区 -->
     <div class="workspace-body">
+      <div class="workspace-side">
+        <div class="workspace-toolbar">
+          <!-- 搜索框：图标定位与输入区让位来自共享类 .u-search / .u-search-icon -->
+          <div class="u-search toolbar-search">
+            <label class="visually-hidden" for="tool-search">{{ TOOL_PAGE.searchPlaceholder }}</label>
+            <span class="u-search-icon" aria-hidden="true"><AppIcon name="search" /></span>
+            <input
+              id="tool-search"
+              v-model="searchQuery"
+              type="search"
+              :placeholder="TOOL_PAGE.searchPlaceholder"
+              class="u-input"
+            />
+          </div>
+          <!-- 工具条右侧：显示当前筛选结果数，避免留一个无意义的占位符 -->
+          <p class="toolbar-note">
+            <template v-if="showFavorites">
+              {{ TOOL_PAGE.favorites }} · {{ filteredTools.length }}
+            </template>
+            <template v-else>{{ translate('toolPage.totalLabel', '共 {count} 个工具', { count: filteredTools.length }) }}</template>
+          </p>
+        </div>
+
       <aside class="workspace-rail" :aria-label="TOOL_PAGE.filtersAria">
         <!--
           使用方式：与「分类」是**两根轴** —— 分类说的是主题（视频/开发/图片/其他），
@@ -25,7 +48,7 @@
               class="rail-item"
               :class="{ 'rail-item--active': activeCategory === entry.key }"
               :aria-pressed="activeCategory === entry.key"
-              @click="toolStore.setActiveCategory(entry.key)"
+              @click="showFavorites = false; toolStore.setActiveCategory(entry.key)"
             >
               <span class="rail-icon" aria-hidden="true">
                 <AppIcon :name="entry.icon" />
@@ -51,7 +74,7 @@
               class="rail-item"
               :class="{ 'rail-item--active': activeCategory === category.class }"
               :aria-pressed="activeCategory === category.class"
-              @click="toolStore.setActiveCategory(category.class)"
+              @click="showFavorites = false; toolStore.setActiveCategory(category.class)"
             >
               <span class="rail-icon" aria-hidden="true"><AppIcon :name="category.icon" /></span>
               <span class="rail-name">{{ category.class_name }}</span>
@@ -73,30 +96,9 @@
           <span class="rail-name">{{ TOOL_PAGE.favorites }}</span>
         </button>
       </aside>
+      </div>
 
       <section class="workspace-main">
-        <div class="workspace-toolbar">
-          <!-- 搜索框：图标定位与输入区让位来自共享类 .u-search / .u-search-icon -->
-          <div class="u-search toolbar-search">
-            <label class="visually-hidden" for="tool-search">{{ TOOL_PAGE.searchPlaceholder }}</label>
-            <span class="u-search-icon" aria-hidden="true"><AppIcon name="search" /></span>
-            <input
-              id="tool-search"
-              v-model="searchQuery"
-              type="search"
-              :placeholder="TOOL_PAGE.searchPlaceholder"
-              class="u-input"
-            />
-          </div>
-          <!-- 工具条右侧：显示当前筛选结果数，避免留一个无意义的占位符 -->
-          <p class="toolbar-note">
-            <template v-if="showFavorites">
-              {{ TOOL_PAGE.favorites }} · {{ filteredTools.length }}
-            </template>
-            <template v-else>{{ translate('toolPage.totalLabel', '共 {count} 个工具', { count: filteredTools.length }) }}</template>
-          </p>
-        </div>
-
         <div class="tools-grid">
           <ToolCard
             v-for="(tool, index) in filteredTools"
@@ -398,12 +400,21 @@ watch(
    * 于是文字被截断、计数贴到边缘。240px 是「四字名 + 两位数计数」刚好不挤的宽度。 */
   grid-template-columns: calc(var(--space-unit) * 30) minmax(0, 1fr);
   align-items: start;
-  gap: var(--section-gap);
+  column-gap: var(--section-gap);
+  row-gap: calc(var(--space-unit) * 2.5);
+}
+
+/* 桌面端把筛选栏与工具条拆成两列，DOM 上它们并排放在 side 里只是为了让移动端
+   能把「搜索 + 筛选条」包进同一个吸顶容器 */
+.workspace-side {
+  display: contents;
 }
 
 /* ── 左轨 ─────────────────────────────────────────────────────── */
 
 .workspace-rail {
+  grid-column: 1;
+  grid-row: 1 / span 2;
   /* 顶栏是 position: sticky，因此吸顶位置必须在顶栏高度之下留出空隙 */
   position: sticky;
   top: calc(var(--navbar-height) + var(--space-unit) * 2);
@@ -582,11 +593,14 @@ watch(
 .workspace-main {
   display: flex;
   flex-direction: column;
-  gap: calc(var(--space-unit) * 2.5);
+  grid-column: 2;
+  grid-row: 2;
   min-width: 0;
 }
 
 .workspace-toolbar {
+  grid-column: 2;
+  grid-row: 1;
   display: flex;
   align-items: center;
   gap: calc(var(--space-unit) * 2);
@@ -656,7 +670,7 @@ watch(
 
 @media (max-width: 1199px) {
   .workspace-body {
-    gap: calc(var(--section-gap) * 0.75);
+    column-gap: calc(var(--section-gap) * 0.75);
   }
 }
 
@@ -665,7 +679,21 @@ watch(
 @media (max-width: 991px) {
   .workspace-body {
     grid-template-columns: minmax(0, 1fr);
+    row-gap: calc(var(--section-gap) * 0.5);
+  }
+
+  .workspace-side {
+    display: flex;
+    flex-direction: column;
     gap: calc(var(--section-gap) * 0.5);
+    min-width: 0;
+  }
+
+  .workspace-rail,
+  .workspace-toolbar,
+  .workspace-main {
+    grid-column: auto;
+    grid-row: auto;
   }
 
   /* 分类**换行**而不是横向隐藏滚动。
@@ -732,7 +760,7 @@ watch(
   }
 
   .workspace-body {
-    gap: calc(var(--section-gap) * var(--mobile-section-scale));
+    row-gap: calc(var(--section-gap) * var(--mobile-section-scale));
   }
 
   /* 单栏后的横向面板内边距按 ×0.8 收。
@@ -778,7 +806,7 @@ watch(
       var(--container-padding);
   }
 
-  /* 移动端工作台：只留标题，筛选条吸顶 + 两排横向滚动筛选。 */
+  /* 移动端工作台：只留标题；搜索与筛选合成一条吸顶栏。 */
   .workspace-eyebrow,
   .workspace-desc {
     display: none;
@@ -793,58 +821,68 @@ watch(
     line-height: 1.15;
   }
 
-  .workspace-rail {
+  .workspace-side {
     position: sticky;
     top: var(--navbar-height);
     z-index: 15;
-    align-self: start;
     margin-inline: calc(var(--container-padding) * -1);
     padding: calc(var(--space-unit) * 1) var(--container-padding)
       calc(var(--space-unit) * 1.25);
-    gap: calc(var(--space-unit) * 0.75);
+    gap: calc(var(--space-unit) * 1);
     background: var(--bg-page);
     border-bottom: var(--stroke-width) solid var(--ec-border-subtle);
   }
 
-  .rail-group {
-    gap: calc(var(--space-unit) * 0.5);
+  .workspace-toolbar {
+    padding: 0;
+    border: 0;
+    background: transparent;
   }
 
-  /* 分类放第一排，使用方式放第二排 */
-  .rail-group:nth-of-type(1) {
-    order: 2;
-  }
-
-  .rail-group:nth-of-type(2) {
-    order: 1;
-  }
-
-  .rail-label {
-    font-size: 11px;
-    line-height: 1.2;
-  }
-
-  .rail-list {
+  .workspace-rail {
+    position: static;
+    flex-direction: row;
+    align-items: center;
     flex-wrap: nowrap;
-    overflow-x: auto;
     gap: calc(var(--space-unit) * 0.75);
-    padding-bottom: 1px;
+    margin: 0;
+    padding: 0;
+    overflow-x: auto;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
   }
 
-  .rail-list::-webkit-scrollbar {
+  .workspace-rail::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* 两组筛选与收藏摊平成同一条单选胶囊带 */
+  .rail-group,
+  .rail-list {
+    display: contents;
+  }
+
+  .rail-label {
+    display: none;
+  }
+
+  .rail-icon {
     display: none;
   }
 
   .rail-item {
     flex: 0 0 auto;
     width: auto;
-    min-height: 36px;
+    min-height: 34px;
+    gap: calc(var(--space-unit) * 0.75);
     padding: 0 calc(var(--space-unit) * 1.5);
     border: var(--stroke-width) solid var(--ec-border-subtle);
     border-radius: var(--radius-pill);
     background: var(--bg-surface);
+    font-size: var(--fs-label);
     white-space: nowrap;
   }
 
@@ -859,17 +897,27 @@ watch(
   }
 
   .rail-item--active .rail-count {
-    color: inherit;
+    color: var(--text-on-accent);
+    background: color-mix(in srgb, var(--text-on-accent) 18%, transparent);
   }
 
   .rail-favorites {
-    display: none;
+    display: inline-flex;
+    flex: 0 0 auto;
+    width: auto;
+    min-height: 34px;
+    gap: calc(var(--space-unit) * 0.75);
+    padding: 0 calc(var(--space-unit) * 1.5);
+    border-radius: var(--radius-pill);
+    font-size: var(--fs-label);
+    white-space: nowrap;
   }
 
-  .workspace-toolbar {
-    padding: 0;
-    border: 0;
-    background: transparent;
+  .rail-count {
+    min-width: calc(var(--space-unit) * 2);
+    padding: 0 calc(var(--space-unit) * 0.5);
+    font-size: 10px;
+    line-height: 1.5;
   }
 
   .toolbar-note {
