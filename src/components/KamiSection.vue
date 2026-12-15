@@ -371,44 +371,16 @@
             分页：与 tableColumns 的页长契约一致（pagination.limit）。
             前端分页不可靠 —— 数据是后端按页给的，因此这里只发请求，不做本地切片。
             只有一页时不渲染，避免出现一个孤零零的「1」。
-            与 antd 版本的差异：不再提供 showQuickJumper（输入页码跳转），只能逐页点击。
           -->
-          <nav v-if="pagination.total_pages > 1" class="kami-pager" :aria-label="t('kami.pagerAria')">
-            <button
-              type="button"
-              class="u-icon-btn"
-              :disabled="!pagination.has_prev || loading"
-              :aria-label="t('kami.prevPage')"
-              @click="handlePaginationChange(pagination.page - 1)"
-            >
-              <AppIcon name="chevron-left" />
-            </button>
-
-            <button
-              v-for="pageNo in pagerItems"
-              :key="pageNo"
-              type="button"
-              class="u-icon-btn kami-pager-item"
-              :class="{ 'kami-pager-item--active': pageNo === pagination.page }"
-              :aria-current="pageNo === pagination.page ? 'page' : undefined"
-              :aria-label="t('kami.pageAria', { page: pageNo })"
-              @click="handlePaginationChange(pageNo)"
-            >
-              {{ pageNo }}
-            </button>
-
-            <button
-              type="button"
-              class="u-icon-btn"
-              :disabled="!pagination.has_next || loading"
-              :aria-label="t('kami.nextPage')"
-              @click="handlePaginationChange(pagination.page + 1)"
-            >
-              <AppIcon name="chevron-right" />
-            </button>
-
-            <span class="kami-pager-total">{{ t('kami.total', { count: pagination.total }) }}</span>
-          </nav>
+          <PagerBar
+            v-if="pagination.total_pages > 1"
+            :page="pagination.page"
+            :total-pages="pagination.total_pages"
+            :total="pagination.total"
+            :disabled="loading"
+            :aria-label="t('kami.pagerAria')"
+            @change="handlePaginationChange"
+          />
 
           <!--
             已激活工具挪到「我的资产」（2.3.0）：卡密页只负责「激活 / 查卡」，
@@ -582,6 +554,7 @@ import { CREDENTIAL_TYPES, detectCredentialType, normalizeCardNo } from '@/utils
 import { useKamiActivation } from '@/hooks/useKamiActivation'
 import SelectField from '@/components/SelectField.vue'
 import AppIcon from '@/components/AppIcon.vue'
+import PagerBar from '@/components/PagerBar.vue'
 import MaskedValue from '@/components/MaskedValue.vue'
 import {
   KAMI_TABLE_COLUMNS,
@@ -668,26 +641,6 @@ const reload = async (page = 1) => {
 }
 
 const handlePaginationChange = (page) => reload(page)
-
-/**
- * 页码窗口：最多显示 7 个页码，当前页居中。
- *
- * 只做**展示用的窗口裁剪**，不改数据、不改请求 —— 页长与总数仍以后端
- * 返回的 `pagination` 为准（它是唯一事实来源）。窗口在页数 ≤7 时直接就
- * 返回全部页码，等于不做任何处理。
- */
-const pagerItems = computed(() => {
-  const totalPages = pagination.value.total_pages || 0
-  const current = pagination.value.page || 1
-  const WINDOW = 7
-  if (totalPages <= WINDOW) return Array.from({ length: totalPages }, (_, i) => i + 1)
-
-  let start = Math.max(1, current - Math.floor(WINDOW / 2))
-  const end = Math.min(totalPages, start + WINDOW - 1)
-  // 贴近末页时整体前移，保证窗口始终是满的（否则尾部会只剩两三个）
-  start = Math.max(1, end - WINDOW + 1)
-  return Array.from({ length: end - start + 1 }, (_, i) => start + i)
-})
 
 /** 激活输入框：表格「去激活」把光标送到左栏，而不是跳转/切页签 */
 const activateInput = ref(null)
@@ -1546,64 +1499,7 @@ watch(
   padding: calc(var(--space-unit) * 2) 0;
 }
 
-/* ── 分页 ─────────────────────────────────────────────────────
- * 尺寸 / 圆角 / 间距 / 字号四项全部来自 `--pager-*` 令牌，
- * 与项目里其它分页（如订单页）同源，因此明暗两套主题下自动成立。
- * 页码按钮复用 `.u-icon-btn` 的盒子（正方形、居中），
- * 当前页用一组 `--pager-active-*` 令牌（neo 是黑底硬阴影、mono 是描边绿字）。
- */
-.kami-pager {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: var(--pager-gap);
-  margin-top: calc(var(--space-unit) * 2);
-  padding: 0 calc(var(--space-unit) * 2) calc(var(--space-unit) * 2);
-  color: var(--text-secondary);
-}
-
-.kami-pager .u-icon-btn {
-  width: var(--pager-size);
-  height: var(--pager-size);
-  font-size: var(--pager-font-size);
-  color: var(--text-secondary);
-  background: var(--bg-surface-2);
-  border: var(--stroke-width) solid var(--stroke-color);
-  border-radius: var(--pager-radius);
-}
-
-.kami-pager .u-icon-btn:hover:not(:disabled) {
-  color: var(--accent);
-  border-color: var(--accent);
-}
-
-.kami-pager-item--active {
-  background: var(--pager-active-bg);
-  border-color: var(--pager-active-border);
-  box-shadow: var(--pager-active-shadow);
-  color: var(--pager-active-color);
-}
-
-/* 当前页的配色压过 .u-icon-btn 的悬停反馈：它已经是「你在这里」的标记，
-   再随鼠标变色会让人以为又点了一次 */
-.kami-pager .u-icon-btn.kami-pager-item--active,
-.kami-pager .u-icon-btn.kami-pager-item--active:hover:not(:disabled) {
-  color: var(--pager-active-color);
-  border-color: var(--pager-active-border);
-}
-
-.kami-pager .u-icon-btn:disabled {
-  color: var(--disabled-text);
-  background: var(--disabled-bg);
-  border-color: var(--stroke-color);
-}
-
-.kami-pager-total {
-  margin-left: calc(var(--space-unit) * 1.5);
-  font-size: var(--fs-label);
-  color: var(--text-muted);
-}
+/* 分页已统一交给共享 PagerBar（内部仍是 .u-mm-pager 结构）。 */
 
 /* 操作列里的「去激活」：链接式按钮，配色走强调色（与 .link-btn 同规范） */
 .kami-action-link {
@@ -1781,10 +1677,6 @@ watch(
     font-size: calc(var(--fs-sm) * var(--mobile-body-scale));
   }
 
-  .kami-pager {
-    padding: 0 calc(var(--space-unit) * 2 * var(--mobile-padding-scale))
-      calc(var(--space-unit) * 2 * var(--mobile-padding-scale));
-  }
 }
 
 /* ≤575：刷新与筛选保持同一行，筛选吃掉剩余宽度 */

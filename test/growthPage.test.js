@@ -198,9 +198,9 @@ test('分页：多于 1 页时才渲染控件', async () => {
   assert.match(paged, /1 \/ 3/)
   assert.match(paged, /共 45 条/)
   // 分页壳走共享分片 §4：信息在左、按钮在右
-  assert.match(paged, /class="u-mm-pager"/)
+  assert.match(paged, /class="u-mm-pager(?: pager-bar)?"/)
   assert.match(paged, /class="u-mm-pager-info"/)
-  assert.match(paged, /class="u-mm-pager-btns"/)
+  assert.match(paged, /class="u-mm-pager-btns(?: pager-bar__controls)?"/)
 
   const single = await renderGrowth()
   assert.doesNotMatch(single, /上一页/)

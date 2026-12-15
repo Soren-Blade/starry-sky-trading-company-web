@@ -32,7 +32,8 @@
           </p>
         </div>
 
-      <aside class="workspace-rail" :aria-label="TOOL_PAGE.filtersAria">
+      <div class="workspace-railbar">
+        <aside class="workspace-rail" :aria-label="TOOL_PAGE.filtersAria">
         <!--
           使用方式：与「分类」是**两根轴** —— 分类说的是主题（视频/开发/图片/其他），
           这里说的是要不要卡密。轨是单选的，因此两者不会叠加，
@@ -76,7 +77,7 @@
               :aria-pressed="activeCategory === category.class"
               @click="showFavorites = false; toolStore.setActiveCategory(category.class)"
             >
-              <span class="rail-icon" aria-hidden="true"><AppIcon :name="category.icon" /></span>
+              <span class="rail-icon" aria-hidden="true"><AppIcon :name="railIcon(category.icon)" /></span>
               <span class="rail-name">{{ category.class_name }}</span>
               <span v-if="Number.isFinite(Number(category.count))" class="rail-count">
                 {{ category.count }}
@@ -85,7 +86,8 @@
           </div>
         </div>
 
-        <!-- 已收藏开关：形态走 .u-btn-secondary，选中态的强调底用 [aria-pressed] 表达 -->
+        </aside>
+        <!-- 已收藏开关：与 rail 同一行（左 rail / 右收藏），选中态用 [aria-pressed] 表达 -->
         <button
           type="button"
           class="u-btn-secondary rail-favorites"
@@ -95,7 +97,7 @@
           <span class="rail-icon" aria-hidden="true"><AppIcon name="heart" :filled="showFavorites" /></span>
           <span class="rail-name">{{ TOOL_PAGE.favorites }}</span>
         </button>
-      </aside>
+      </div>
       </div>
 
       <section class="workspace-main">
@@ -148,6 +150,7 @@ import { notify } from '@/hooks/useToast/index.js'
 import { AUTH, PAGES, TOOL_PAGE } from '@/constants/index.js'
 import { translate } from '@/i18n/index.js'
 import { toolTagsOf } from '@/constants/toolTags.js'
+import { emojiToIconName, isIconName } from '@/utils/iconSet.js'
 
 const toolStore = useToolStore()
 const favoriteStore = useFavoriteStore()
@@ -167,6 +170,14 @@ const hasIdentity = computed(() => Boolean(userStore.userId))
 
 const searchQuery = ref('')
 const showFavorites = ref(false)
+
+/** 后端分类图标可能是 SVG 名，也可能回落到 emoji；AppIcon 只认前者，这里统一兜底 */
+const railIcon = (value, fallback = 'wrench') => {
+  const raw = String(value || '').trim()
+  if (!raw) return fallback
+  if (isIconName(raw)) return raw
+  return emojiToIconName(raw) || fallback
+}
 
 /**
  * 左轨的分类列表。
@@ -412,7 +423,8 @@ watch(
 
 /* ── 左轨 ─────────────────────────────────────────────────────── */
 
-.workspace-rail {
+/* 面板承载 rail + 收藏两个兄弟节点：桌面竖排，≤991 横排（rail 在左、收藏在右） */
+.workspace-railbar {
   grid-column: 1;
   grid-row: 1 / span 2;
   /* 顶栏是 position: sticky，因此吸顶位置必须在顶栏高度之下留出空隙 */
@@ -420,13 +432,20 @@ watch(
   top: calc(var(--navbar-height) + var(--space-unit) * 2);
   display: flex;
   flex-direction: column;
-  gap: calc(var(--space-unit) * 3);
+  gap: calc(var(--space-unit) * 2.5);
   padding: calc(var(--space-unit) * 2.5);
   /* 样式用与 .ui-card 同一族令牌，但它是面板而非卡片：不套 .ui-card，
      以免继承悬停位移与图片区规则 */
   background: var(--bg-surface);
   border: var(--stroke-width) solid var(--border);
   border-radius: var(--radius-panel);
+}
+
+.workspace-rail {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--space-unit) * 3);
+  min-width: 0;
 }
 
 .rail-group {
@@ -674,67 +693,177 @@ watch(
   }
 }
 
-/* ── 991：两栏变单栏，左轨变成一块横向面板 ─────────────────────── */
+/* ── 991：切换为移动端工作台（单栏 + 吸顶搜索/筛选带） ─────────── */
 
 @media (max-width: 991px) {
   .workspace-body {
+    display: grid;
     grid-template-columns: minmax(0, 1fr);
-    row-gap: calc(var(--section-gap) * 0.5);
+    row-gap: calc(var(--space-unit) * 1.5);
+  }
+
+  .workspace-eyebrow,
+  .workspace-desc {
+    display: none;
+  }
+
+  .workspace-head {
+    margin-bottom: calc(var(--space-unit) * 1.5);
+  }
+
+  .workspace-title {
+    font-size: calc(var(--fs-h1) * 0.52);
+    line-height: 1.15;
   }
 
   .workspace-side {
+    position: sticky;
+    top: var(--navbar-height);
+    z-index: 15;
     display: flex;
     flex-direction: column;
-    gap: calc(var(--section-gap) * 0.5);
-    min-width: 0;
-  }
-
-  .workspace-rail,
-  .workspace-toolbar,
-  .workspace-main {
     grid-column: auto;
     grid-row: auto;
+    gap: calc(var(--space-unit) * 1);
+    min-width: 0;
+    margin-inline: calc(var(--container-padding) * -1);
+    padding: calc(var(--space-unit) * 1) var(--container-padding)
+      calc(var(--space-unit) * 1.25);
+    background: var(--bg-page);
+    border-bottom: var(--stroke-width) solid var(--ec-border-subtle);
   }
 
-  /* 分类**换行**而不是横向隐藏滚动。
-   *
-   * 原来 768–991 这一档是 overflow-x: auto 且滚动条隐藏：最后一个分类会被
-   * 从中间裁断，而用户看不出还能滑。≤767 当初正是为此改成换行的
-   * （见下方 767 档的说明），这里把同一个判断提到整个单栏区间 ——
-   * 顺带删掉了与 767 档重复的那几条规则。 */
+  .workspace-toolbar {
+    grid-column: auto;
+    grid-row: auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .workspace-railbar {
+    position: static;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: nowrap;
+    grid-column: auto;
+    grid-row: auto;
+    gap: calc(var(--space-unit) * 1);
+    min-width: 0;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+  }
+
   .workspace-rail {
     position: static;
-    flex-direction: column;
-    align-items: stretch;
-    gap: calc(var(--space-unit) * 2);
-  }
-
-  .rail-group {
-    width: 100%;
-  }
-
-  .rail-list {
+    flex: 1 1 auto;
     flex-direction: row;
-    flex-wrap: wrap;
-    row-gap: calc(var(--space-unit) * 0.75);
-    max-height: none;
-    overflow: visible;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: calc(var(--space-unit) * 0.75);
+    min-width: 0;
+    margin: 0;
+    padding: 8px 8px 4px;
+    overflow-x: auto;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .workspace-rail::-webkit-scrollbar {
+    display: none;
+  }
+
+  .rail-group,
+  .rail-list {
+    display: contents;
+  }
+
+  .rail-label {
+    display: none;
+  }
+
+  .rail-icon {
+    display: none;
   }
 
   .rail-item {
+    flex: 0 0 auto;
     width: auto;
-    padding: 0 calc(var(--space-unit) * 1.25);
+    min-height: 32px;
+    gap: calc(var(--space-unit) * 0.75);
+    padding: 0 calc(var(--space-unit) * 1.5);
+    border: var(--stroke-width) solid var(--ec-border-subtle);
+    border-radius: var(--radius-pill);
+    background: var(--bg-surface);
+    font-size: var(--fs-label);
     white-space: nowrap;
   }
 
-  /* 横排没有左侧竖条的位置，改由底色与文字色表达选中 */
-  .rail-item::before {
+  .rail-item--active {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--text-on-accent);
+  }
+
+  .rail-item--active::before {
     content: none;
   }
 
-  /* 换行后「已收藏」独占一行，不再挤压分类 */
+  /* 计数改为条目右上角徽标，不再挤占胶囊内的文字宽度 */
+  .rail-count {
+    position: absolute;
+    top: -6px;
+    right: -4px;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    font-size: 9px;
+    line-height: 1;
+    border-radius: var(--radius-pill);
+    color: var(--text-on-accent);
+    background: var(--accent);
+    box-shadow: 0 0 0 2px var(--bg-page);
+  }
+
+  .rail-item--active .rail-count {
+    color: var(--accent);
+    background: var(--bg-surface);
+  }
+
   .rail-favorites {
-    width: 100%;
+    display: inline-flex;
+    flex: 0 0 auto;
+    width: auto;
+    min-height: 32px;
+    gap: calc(var(--space-unit) * 0.75);
+    padding: 0 calc(var(--space-unit) * 1.5);
+    border-radius: var(--radius-pill);
+    font-size: var(--fs-label);
+    white-space: nowrap;
+  }
+
+  .toolbar-note {
+    display: none;
+  }
+
+  .workspace-main {
+    grid-column: auto;
+    grid-row: auto;
+    min-width: 0;
+  }
+
+  .tools-grid {
+    gap: calc(var(--space-unit) * 1.5);
   }
 }
 
@@ -763,28 +892,6 @@ watch(
     row-gap: calc(var(--section-gap) * var(--mobile-section-scale));
   }
 
-  /* 单栏后的横向面板内边距按 ×0.8 收。
-   * 方向与分类换行已在 991 档统一处理，这里只做移动端的尺寸缩放。 */
-  .workspace-rail {
-    padding: calc(var(--space-unit) * 2.5 * var(--mobile-padding-scale));
-    gap: calc(var(--space-unit) * 2 * var(--mobile-padding-scale));
-  }
-
-  .rail-item {
-    /* min-height 而不是 height：桌面的固定行高在触屏上会让 44px 的触控目标
-       反而被字号撑破；这里只给下限，条目自己按内容长高。 */
-    min-height: calc(var(--dropdown-item-height) * var(--mobile-control-scale) * 1.2);
-    padding: 0 calc(var(--space-unit) * 1.25 * var(--mobile-padding-scale));
-  }
-
-  .workspace-toolbar {
-    flex-direction: column;
-    align-items: stretch;
-    gap: calc(var(--space-unit) * 1.5);
-    padding: calc(var(--space-unit) * 2 * var(--mobile-padding-scale))
-      calc(var(--space-unit) * 2.5 * var(--mobile-padding-scale));
-  }
-
   .toolbar-search {
     max-width: none;
   }
@@ -806,127 +913,6 @@ watch(
       var(--container-padding);
   }
 
-  /* 移动端工作台：只留标题；搜索与筛选合成一条吸顶栏。 */
-  .workspace-eyebrow,
-  .workspace-desc {
-    display: none;
-  }
-
-  .workspace-head {
-    margin-bottom: calc(var(--space-unit) * 1.5);
-  }
-
-  .workspace-title {
-    font-size: calc(var(--fs-h1) * 0.52);
-    line-height: 1.15;
-  }
-
-  .workspace-side {
-    position: sticky;
-    top: var(--navbar-height);
-    z-index: 15;
-    margin-inline: calc(var(--container-padding) * -1);
-    padding: calc(var(--space-unit) * 1) var(--container-padding)
-      calc(var(--space-unit) * 1.25);
-    gap: calc(var(--space-unit) * 1);
-    background: var(--bg-page);
-    border-bottom: var(--stroke-width) solid var(--ec-border-subtle);
-  }
-
-  .workspace-toolbar {
-    padding: 0;
-    border: 0;
-    background: transparent;
-  }
-
-  .workspace-rail {
-    position: static;
-    flex-direction: row;
-    align-items: center;
-    flex-wrap: nowrap;
-    gap: calc(var(--space-unit) * 0.75);
-    margin: 0;
-    padding: 0;
-    overflow-x: auto;
-    background: transparent;
-    border: 0;
-    border-radius: 0;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .workspace-rail::-webkit-scrollbar {
-    display: none;
-  }
-
-  /* 两组筛选与收藏摊平成同一条单选胶囊带 */
-  .rail-group,
-  .rail-list {
-    display: contents;
-  }
-
-  .rail-label {
-    display: none;
-  }
-
-  .rail-icon {
-    display: none;
-  }
-
-  .rail-item {
-    flex: 0 0 auto;
-    width: auto;
-    min-height: 34px;
-    gap: calc(var(--space-unit) * 0.75);
-    padding: 0 calc(var(--space-unit) * 1.5);
-    border: var(--stroke-width) solid var(--ec-border-subtle);
-    border-radius: var(--radius-pill);
-    background: var(--bg-surface);
-    font-size: var(--fs-label);
-    white-space: nowrap;
-  }
-
-  .rail-item--active {
-    border-color: var(--accent);
-    background: var(--accent);
-    color: var(--text-on-accent);
-  }
-
-  .rail-item--active::before {
-    content: none;
-  }
-
-  .rail-item--active .rail-count {
-    color: var(--text-on-accent);
-    background: color-mix(in srgb, var(--text-on-accent) 18%, transparent);
-  }
-
-  .rail-favorites {
-    display: inline-flex;
-    flex: 0 0 auto;
-    width: auto;
-    min-height: 34px;
-    gap: calc(var(--space-unit) * 0.75);
-    padding: 0 calc(var(--space-unit) * 1.5);
-    border-radius: var(--radius-pill);
-    font-size: var(--fs-label);
-    white-space: nowrap;
-  }
-
-  .rail-count {
-    min-width: calc(var(--space-unit) * 2);
-    padding: 0 calc(var(--space-unit) * 0.5);
-    font-size: 10px;
-    line-height: 1.5;
-  }
-
-  .toolbar-note {
-    display: none;
-  }
-
-  .tools-grid {
-    gap: calc(var(--space-unit) * 1.5);
-  }
 }
 
 /* ── 575：单列 + 容器装订线收一档 ─────────────────────────────── */

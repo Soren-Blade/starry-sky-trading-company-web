@@ -817,11 +817,15 @@ watch(orderNo, (value) => {
 }
 
 .od-hero__body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(260px, 360px);
-  align-items: start;
-  gap: 32px;
-  margin-top: 26px;
+  display: flex;
+  align-items: flex-end;
+  gap: clamp(24px, 4vw, 56px);
+  margin-top: 22px;
+}
+
+.od-hero__identity {
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 .od-hero__title {
@@ -884,8 +888,11 @@ watch(orderNo, (value) => {
 }
 
 .od-hero__amount {
-  padding-left: 28px;
-  border-left: 1px solid var(--ec-border-default);
+  flex: 0 1 320px;
+  min-width: 220px;
+  margin-left: auto;
+  padding-left: 0;
+  border-left: 0;
 }
 
 .od-price {
@@ -1524,11 +1531,15 @@ a.od-item__title:hover {
 
 @media (max-width: 767px) {
   .od-hero__body {
-    grid-template-columns: minmax(0, 1fr);
+    flex-direction: column;
+    align-items: stretch;
     gap: 24px;
   }
 
   .od-hero__amount {
+    flex: none;
+    max-width: none;
+    margin-left: 0;
     padding-top: 24px;
     padding-left: 0;
     border-top: 1px solid var(--ec-border-default);

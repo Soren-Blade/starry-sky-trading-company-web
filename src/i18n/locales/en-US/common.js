@@ -504,6 +504,7 @@ export default {
       jumpLabel: 'Go to',
       jumpSuffix: 'page',
       jumpGo: 'Go',
+      pageAria: 'Page {page}',
       jumpAria: 'Go to a page, {total} pages in total',
     },
   },

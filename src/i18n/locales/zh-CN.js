@@ -64,6 +64,7 @@ export default {
       jumpLabel: '跳至',
       jumpSuffix: '页',
       jumpGo: '跳转',
+      pageAria: '第 {page} 页',
       jumpAria: '跳转到指定页，共 {total} 页',
     },
   },
