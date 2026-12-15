@@ -93,16 +93,15 @@
             <div class="u-mm-mail-head">
               <span class="u-tag" :class="levelTag(item.level)">{{ levelLabel(item.level) }}</span>
               <span class="u-mm-mail-type">{{ typeLabel(item.type) }}</span>
+              <button type="button" class="u-mm-mail-open" @click="openDetail(item)">
+                <span v-if="!item.is_read" class="u-mm-mail-dot" aria-hidden="true"></span>
+                <span class="u-mm-mail-title">{{ item.title }}</span>
+                <span v-if="item.body" class="u-mm-mail-body">{{ item.body }}</span>
+              </button>
               <time class="u-mm-mail-time" :datetime="item.created_at || ''">
                 {{ formatTime(item.created_at) }}
               </time>
             </div>
-
-            <p class="u-mm-mail-title">
-              <span v-if="!item.is_read" class="u-mm-mail-dot" aria-hidden="true"></span>
-              {{ item.title }}
-            </p>
-            <p v-if="item.body" class="u-mm-mail-body">{{ item.body }}</p>
 
             <div class="u-mm-mail-foot">
               <router-link v-if="item.link" class="u-mm-mail-link" :to="item.link">
@@ -269,15 +268,65 @@
         />
       </section>
     </template>
+
+    <Teleport to="body">
+      <div v-if="detailItem" class="ec-overlay" @click.self="closeDetail">
+        <aside
+          ref="detailRef"
+          class="ec-drawer mail-detail"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="mail-detail-title"
+        >
+          <div class="ec-drawer__head">
+            <p class="mail-detail-eyebrow">{{ t('mail.detailEyebrow') }}</p>
+            <button
+              type="button"
+              class="ec-icon-btn mail-detail-close"
+              :aria-label="t('mail.detailClose')"
+              @click="closeDetail"
+            >
+              <AppIcon name="x" />
+            </button>
+          </div>
+          <div class="ec-drawer__body mail-detail-body">
+            <div class="mail-detail-meta">
+              <span class="u-tag" :class="levelTag(detailItem.level)">{{ levelLabel(detailItem.level) }}</span>
+              <span class="u-mm-mail-type">{{ typeLabel(detailItem.type) }}</span>
+              <time class="u-mm-mail-time" :datetime="detailItem.created_at || ''">
+                {{ formatTime(detailItem.created_at) }}
+              </time>
+            </div>
+            <h2 id="mail-detail-title" class="mail-detail-title">{{ detailItem.title }}</h2>
+            <p v-if="detailItem.body" class="mail-detail-text">{{ detailItem.body }}</p>
+            <p v-else class="mail-detail-text mail-detail-text--muted">{{ t('mail.detailEmpty') }}</p>
+          </div>
+          <div class="ec-drawer__foot mail-detail-foot">
+            <router-link
+              v-if="detailItem.link"
+              class="u-btn-primary"
+              :to="detailItem.link"
+              @click="closeDetail"
+            >
+              {{ t('mail.viewDetail') }}
+            </router-link>
+            <button type="button" class="u-btn-secondary" @click="closeDetail">
+              {{ t('mail.detailClose') }}
+            </button>
+          </div>
+        </aside>
+      </div>
+    </Teleport>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import AppIcon from '@/components/AppIcon.vue'
 import PagerBar from '@/components/PagerBar.vue'
+import { useModalA11y } from '@/hooks/useModalA11y'
 import { useMailStore } from '@/stores/mail'
 import { useUserStore } from '@/stores/user'
 import { getLocale } from '@/i18n/index.js'
@@ -298,6 +347,17 @@ const mailStore = useMailStore()
 const userStore = useUserStore()
 
 const tab = ref('messages')
+
+/** 通知详情抽屉：点标题/正文打开，未读通知在打开时顺手标为已读 */
+const detailId = ref(null)
+const detailItem = computed(
+  () => mailStore.list.find((item) => item.id === detailId.value) || null
+)
+const { modalRef: detailRef, activate, deactivate } = useModalA11y({
+  close: closeDetail,
+  auto: false,
+  initialFocus: '.mail-detail-close',
+})
 
 /** 页签是否已经拉过一次数据：懒加载，避免进页面就打三个请求 */
 const loadedTabs = reactive({ preferences: false, log: false })
@@ -407,6 +467,18 @@ async function markAll() {
 
 async function markOne(id) {
   await mailStore.markRead([id])
+}
+
+async function openDetail(item) {
+  detailId.value = item.id
+  await nextTick()
+  activate()
+  if (!item.is_read) await markOne(item.id)
+}
+
+function closeDetail() {
+  deactivate()
+  detailId.value = null
 }
 
 async function savePreferences() {
@@ -534,6 +606,20 @@ onMounted(() => {
 /* ── 通知列表 ────────────────────────────────────────────── */
 /* 列表与条目见 ui-kit-member.css §20 的 .u-mm-mail-*；
    这里只剩「标为已读」这个页面自己的动作（分片只定义了链接样式） */
+.u-mm-mail-open {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: calc(var(--space-unit) * 0.5);
+  min-width: 0;
+  padding: 0;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+
 .mail-item-mark {
   padding: 0;
   font-size: var(--fs-sm);
@@ -605,5 +691,66 @@ onMounted(() => {
 
 .mail-guest {
   margin-top: calc(var(--space-unit) * 3);
+}
+
+/* ── 通知详情抽屉 ────────────────────────────────────────── */
+.mail-detail {
+  display: flex;
+  flex-direction: column;
+}
+
+.mail-detail-eyebrow {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-label);
+  letter-spacing: var(--tracking-label);
+  text-transform: var(--label-transform);
+  color: var(--accent);
+}
+
+.mail-detail-body {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--space-unit) * 2);
+  flex: 1;
+  overflow-y: auto;
+}
+
+.mail-detail-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--space-unit) * 1);
+}
+
+.mail-detail-meta .u-mm-mail-time {
+  margin-left: auto;
+}
+
+.mail-detail-title {
+  margin: 0;
+  font-size: var(--ec-h2-size);
+  line-height: var(--leading-title);
+  color: var(--text-primary);
+}
+
+.mail-detail-text {
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: var(--leading-body);
+  color: var(--text-secondary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.mail-detail-text--muted {
+  color: var(--text-muted);
+}
+
+.mail-detail-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: calc(var(--space-unit) * 1.25);
 }
 </style>

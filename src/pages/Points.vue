@@ -53,54 +53,59 @@
         </div>
 
         <section v-if="tab === 'overview'" class="u-tabs-content points-panel" :aria-label="t('member.pointsPage.overviewAria')">
-          <!-- ① 余额大字。0 分时不显示「0 积分」，而是给获取路径 ——
-               「暂无数据 ≠ 加载中」，也不该是「你有 0 元」这种没有信息量的陈述。
-               有余额走分片的余额块（§15），没余额走四态容器（§2）——
-               两者是不同语义，不再共用一套本地样式。 -->
-          <section v-if="pointsStore.points > 0" class="ui-card u-mm-balance">
-            <p class="u-mm-balance-num">
-              {{ pointsStore.points }}
-              <span class="u-mm-balance-unit">{{ t('member.pointsPage.pointsUnit') }}</span>
-            </p>
-            <p class="u-mm-balance-desc">{{ t('member.pointsPage.balanceDesc', { value: formatPointsValue(pointsStore.points) }) }}</p>
-          </section>
-          <section v-else class="ui-card u-mm-state">
-            <p class="u-mm-state-title">{{ t('member.pointsPage.emptyTitle') }}</p>
-            <p class="u-mm-state-desc">{{ t('member.pointsPage.emptyDesc') }}</p>
-            <div class="u-mm-state-actions">
-              <button v-if="checkinAvailable" type="button" class="u-btn-primary" @click="goCheckin">
-                {{ t('member.pointsPage.goCheckin') }}
-              </button>
-              <router-link v-else :to="{ name: 'Home' }" class="u-btn-secondary">{{ t('member.pointsPage.goShop') }}</router-link>
+          <!-- ① 积分存折：余额、折算价值、倍率与本年度进出放在同一张「对账单」里。
+               0 分仍不写「0 积分」，而是在同一块里给获取路径。 -->
+          <section class="ui-card points-hero" :class="{ 'points-hero--empty': pointsStore.points <= 0 }">
+            <div class="points-hero__main">
+              <p class="points-hero__label">{{ t('member.pointsPage.pointsUnit') }}</p>
+              <div v-if="pointsStore.points > 0" class="u-mm-balance points-hero__balance">
+                <p class="u-mm-balance-num">
+                  {{ pointsStore.points }}
+                  <span class="u-mm-balance-unit">{{ t('member.pointsPage.pointsUnit') }}</span>
+                </p>
+                <p class="u-mm-balance-desc">{{ t('member.pointsPage.balanceDesc', { value: formatPointsValue(pointsStore.points) }) }}</p>
+              </div>
+              <template v-else>
+                <p class="points-hero__empty-title">{{ t('member.pointsPage.emptyTitle') }}</p>
+                <p class="points-hero__empty-desc">{{ t('member.pointsPage.emptyDesc') }}</p>
+                <div class="points-hero__actions">
+                  <button v-if="checkinAvailable" type="button" class="u-btn-primary" @click="goCheckin">
+                    {{ t('member.pointsPage.goCheckin') }}
+                  </button>
+                  <router-link v-else :to="{ name: 'Home' }" class="u-btn-secondary">{{ t('member.pointsPage.goShop') }}</router-link>
+                  <button type="button" class="u-btn-secondary" @click="switchTab('tasks')">
+                    {{ t('member.pointsPage.tabTasks') }}
+                  </button>
+                </div>
+              </template>
             </div>
+            <aside class="points-hero__aside">
+              <p class="points-hero__mult">×{{ pointsStore.multiplier }}</p>
+              <p class="points-hero__mult-label">
+                {{ pointsStore.isMember ? t('member.pointsPage.memberBonus') : t('member.pointsPage.memberHint') }}
+              </p>
+              <dl class="points-hero__stats">
+                <div>
+                  <dt>{{ t('member.pointsPage.statsEarned') }}</dt>
+                  <dd>{{ summaryEarned }}</dd>
+                </div>
+                <div>
+                  <dt>{{ t('member.pointsPage.statsSpent') }}</dt>
+                  <dd>{{ summarySpent }}</dd>
+                </div>
+              </dl>
+            </aside>
           </section>
 
           <!-- ② 即将过期：没有将过期的批次时**整块不渲染**（键可能不存在） -->
-          <section v-if="pointsStore.expireSoon" class="ui-card points-expiring">
+          <section v-if="pointsStore.expireSoon" class="points-expiring">
             <AppIcon name="clock" />
             <span>
               {{ t('member.pointsPage.expiring', { points: pointsStore.expireSoon.points, date: formatDate(pointsStore.expireSoon.expire_at) }) }}
             </span>
           </section>
 
-          <!-- ③ 构成与倍率 -->
-          <section class="points-stats">
-            <div class="ui-card points-stat">
-              <span class="points-stat-label">{{ t('member.pointsPage.statsEarned') }}</span>
-              <span class="points-stat-value">{{ summaryEarned }}</span>
-            </div>
-            <div class="ui-card points-stat">
-              <span class="points-stat-label">{{ t('member.pointsPage.statsSpent') }}</span>
-              <span class="points-stat-value">{{ summarySpent }}</span>
-            </div>
-            <div class="ui-card points-stat">
-              <span class="points-stat-label">{{ t('member.pointsPage.statsMultiplier') }}</span>
-              <span class="points-stat-value">×{{ pointsStore.multiplier }}</span>
-              <span class="points-stat-hint">{{ pointsStore.isMember ? t('member.pointsPage.memberBonus') : t('member.pointsPage.memberHint') }}</span>
-            </div>
-          </section>
-
-          <!-- ④ 快捷入口：只渲染已存在的路由，未落地的为禁用态（不死链） -->
+          <!-- ③ 快捷入口：只渲染已存在的路由，未落地的为禁用态（不死链） -->
           <nav class="points-shortcuts">
             <template v-for="entry in shortcuts" :key="entry.name">
               <router-link v-if="entry.available" :to="{ name: entry.name }" class="ui-card points-shortcut">
@@ -565,62 +570,163 @@ onMounted(async () => {
   height: calc(var(--space-unit) * 6);
 }
 
-/* 余额：有余额的块见 ui-kit-member.css §15 的 .u-mm-balance，
-   0 分时的空态见 §2 的 .u-mm-state —— 两者不再共用一套本地样式 */
+.points-hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: calc(var(--space-unit) * 3);
+  padding: calc(var(--space-unit) * 3);
+  overflow: hidden;
+  background:
+    radial-gradient(120% 130% at 100% 0%, var(--accent-soft), transparent 58%),
+    var(--bg-surface);
+  border-radius: var(--radius-card);
+}
+
+.points-hero__main {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--space-unit) * 0.75);
+  min-width: 0;
+}
+
+.points-hero__label {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-label);
+  letter-spacing: 0.14em;
+  color: var(--accent);
+}
+
+.points-hero__balance {
+  gap: calc(var(--space-unit) * 0.5);
+}
+
+.points-hero__balance .u-mm-balance-num {
+  font-size: clamp(calc(var(--space-unit) * 6), 8vw, calc(var(--space-unit) * 9));
+  line-height: 0.95;
+}
+
+.points-hero__empty-title {
+  margin: calc(var(--space-unit) * 0.5) 0 0;
+  font-size: var(--fs-h3);
+  font-weight: var(--fw-heading);
+  color: var(--text-primary);
+}
+
+.points-hero__empty-desc {
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: var(--leading-body);
+  color: var(--text-muted);
+}
+
+.points-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--space-unit) * 1);
+  margin-top: calc(var(--space-unit) * 1);
+}
+
+.points-hero__aside {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: calc(var(--space-unit) * 1);
+  min-width: calc(var(--space-unit) * 22);
+  padding-left: calc(var(--space-unit) * 3);
+  border-left: var(--stroke-width) dashed var(--divider);
+  text-align: right;
+}
+
+.points-hero__mult {
+  margin: 0;
+  font-family: var(--font-price);
+  font-size: var(--fs-h2);
+  font-weight: var(--fw-price);
+  line-height: 1;
+  color: var(--accent);
+}
+
+.points-hero__mult-label {
+  margin: 0;
+  font-size: var(--fs-label);
+  line-height: var(--leading-body);
+  color: var(--text-muted);
+}
+
+.points-hero__stats {
+  display: flex;
+  gap: calc(var(--space-unit) * 2.5);
+  margin: calc(var(--space-unit) * 0.5) 0 0;
+}
+
+.points-hero__stats div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: calc(var(--space-unit) * 0.25);
+}
+
+.points-hero__stats dt {
+  font-size: var(--fs-label);
+  color: var(--text-muted);
+}
+
+.points-hero__stats dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-body);
+  font-weight: var(--fw-heading);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
 
 /* 即将过期 */
 .points-expiring {
   display: flex;
   align-items: center;
   gap: calc(var(--space-unit) * 1.5);
-  padding: calc(var(--space-unit) * 2);
+  margin: 0;
+  padding: calc(var(--space-unit) * 1.25) calc(var(--space-unit) * 2);
+  font-size: var(--fs-label);
+  line-height: var(--leading-body);
   color: var(--warning);
-}
-
-/* 构成 */
-.points-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: calc(var(--space-unit) * 2);
-}
-.points-stat {
-  display: flex;
-  flex-direction: column;
-  gap: calc(var(--space-unit) * 0.5);
-  padding: calc(var(--space-unit) * 2);
-}
-.points-stat-label {
-  font-size: var(--fs-label);
-  color: var(--text-muted);
-}
-.points-stat-value {
-  font-family: var(--font-mono);
-  font-size: var(--fs-h3);
-}
-.points-stat-hint {
-  font-size: var(--fs-label);
-  color: var(--accent);
+  background: var(--warning-bg);
+  border: var(--stroke-width) dashed var(--warning);
+  border-radius: var(--radius-media);
 }
 
 /* 快捷入口 */
 .points-shortcuts {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: calc(var(--space-unit) * 2);
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: calc(var(--space-unit) * 1);
 }
 .points-shortcut {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
+  justify-content: flex-start;
   gap: var(--space-unit);
-  padding: calc(var(--space-unit) * 2);
+  min-height: calc(var(--space-unit) * 5.5);
+  padding: calc(var(--space-unit) * 1) calc(var(--space-unit) * 1.5);
+  font-size: var(--fs-label);
   color: inherit;
   text-decoration: none;
-  transition: color var(--transition-interactive), border-color var(--transition-interactive);
+  transition: color var(--transition-interactive), border-color var(--transition-interactive),
+    background-color var(--transition-interactive);
+}
+.points-shortcut :deep(svg) {
+  flex-shrink: 0;
+  width: calc(var(--space-unit) * 2);
+  height: calc(var(--space-unit) * 2);
 }
 .points-shortcut:hover {
   color: var(--accent);
   border-color: var(--accent);
+  background: var(--accent-soft);
 }
 .points-shortcut.is-disabled {
   opacity: 0.6;
@@ -633,15 +739,21 @@ onMounted(async () => {
 /* 流水：类型筛选 */
 .history-filter {
   display: flex;
-  flex-wrap: wrap;
-  gap: calc(var(--space-unit) * 0.5);
+  flex-wrap: nowrap;
+  gap: 2px;
+  padding: 4px;
+  overflow-x: auto;
+  background: var(--bg-soft);
+  border: var(--stroke-width) solid var(--divider);
+  border-radius: var(--radius-media);
 }
 .history-filter-btn {
-  padding: calc(var(--space-unit) * 0.5) calc(var(--space-unit) * 1.25);
+  flex: 0 0 auto;
+  padding: calc(var(--space-unit) * 0.75) calc(var(--space-unit) * 1.25);
   font-size: var(--fs-label);
   color: var(--text-muted);
   background: none;
-  border: var(--stroke-width) solid var(--border);
+  border: 0;
   border-radius: var(--radius-media);
   cursor: pointer;
   transition: color var(--transition-interactive), border-color var(--transition-interactive);
@@ -650,8 +762,8 @@ onMounted(async () => {
   color: var(--text-primary);
 }
 .history-filter-btn.is-active {
-  color: var(--accent);
-  border-color: var(--accent);
+  color: var(--text-on-accent);
+  background: var(--accent);
 }
 
 .history-balance {
@@ -660,11 +772,12 @@ onMounted(async () => {
   min-height: 44px;
   margin: 0;
   padding: 0 calc(var(--space-unit) * 2);
-  font-size: var(--fs-body);
+  font-family: var(--font-mono);
+  font-size: var(--fs-label);
   font-weight: 600;
   color: var(--text-primary);
-  background: var(--bg-surface);
-  border: var(--stroke-width) solid var(--border);
+  background: var(--bg-soft);
+  border: var(--stroke-width) dashed var(--divider);
   border-radius: var(--radius-card);
 }
 
@@ -692,12 +805,18 @@ onMounted(async () => {
    ui-kit-member.css §18 的 .u-mm-mall（575px 单列走 §26），这里只留分片未覆盖的一处：
    「会员专属」是业务标签，分片里没有对应的标签件。 */
 .mall-tag {
-  padding: 0 calc(var(--space-unit) * 0.5);
+  position: absolute;
+  top: calc(var(--space-unit) * 1);
+  right: calc(var(--space-unit) * 1.25);
+  padding: 0 calc(var(--space-unit) * 0.75);
   font-size: var(--fs-label);
+  line-height: 1.6;
   font-weight: var(--fw-body);
   color: var(--accent);
-  border: var(--stroke-width) solid var(--accent);
-  border-radius: var(--radius-media);
+  white-space: nowrap;
+  background: var(--accent-soft);
+  border: var(--stroke-width) solid transparent;
+  border-radius: var(--radius-pill);
 }
 
 /* 任务：条目本体（图标 / 名称 / 周期 / 说明 / 进度条 / 奖励 / 按钮）见
@@ -735,5 +854,51 @@ onMounted(async () => {
 .tasks-claimable {
   margin: 0;
   color: var(--accent);
+}
+
+@media (max-width: 767px) {
+  .points-hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: calc(var(--space-unit) * 1.5);
+    padding: calc(var(--space-unit) * 2);
+  }
+
+  .points-hero__aside {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: calc(var(--space-unit) * 1);
+    min-width: 0;
+    padding-top: calc(var(--space-unit) * 1.5);
+    padding-left: 0;
+    border-top: var(--stroke-width) dashed var(--divider);
+    border-left: 0;
+    text-align: left;
+  }
+
+  .points-hero__mult-label {
+    flex: 1 1 160px;
+    max-width: none;
+    text-align: left;
+  }
+
+  .points-hero__stats {
+    width: 100%;
+    justify-content: space-between;
+    margin: 0;
+  }
+
+  .points-hero__stats div {
+    align-items: flex-start;
+  }
+
+  .points-shortcuts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .history-filter-btn {
+    padding: calc(var(--space-unit) * 0.75) calc(var(--space-unit) * 1);
+  }
 }
 </style>

@@ -688,6 +688,38 @@ const handleGatewayReturn = async () => {
   margin-top: calc(var(--space-unit) * 2.5);
 }
 
+/* 平板窄宽（768-991）：商品行不再换行，金额与按钮压窄后仍保持右对齐，
+ * 避免按钮掉到第二行后把卡片撑高并留下下方整行空白。 */
+@media (min-width: 768px) and (max-width: 991px) {
+  .order-row {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: calc(var(--space-unit) * 1.25);
+  }
+
+  .order-product {
+    min-width: 0;
+  }
+
+  .order-side {
+    flex-wrap: nowrap;
+    gap: calc(var(--space-unit) * 0.75);
+    margin-left: 0;
+  }
+
+  .order-actions {
+    flex-wrap: nowrap;
+  }
+
+  .order-actions .u-btn-primary,
+  .order-actions .u-btn-secondary {
+    min-height: calc(var(--space-unit) * 3.25);
+    padding-inline: calc(var(--space-unit) * 0.75);
+    font-size: var(--fs-label);
+    white-space: nowrap;
+  }
+}
+
 /* ── 响应式：断点统一 1199 / 991 / 767 / 575 ────────────────── */
 @media (max-width: 767px) {
   .orders-tabs {
@@ -715,6 +747,24 @@ const handleGatewayReturn = async () => {
   .order-actions {
     width: 100%;
     margin-left: 0;
+  }
+
+  /* global.css 在 <=767 把 .page-actions 改成整列；订单卡例外：三个操作
+   * 保持同一行、等宽分配，只有文字极长时才收缩字号，不再一按钮一行。 */
+  .page-actions.order-actions {
+    flex-direction: row;
+    align-items: stretch;
+    flex-wrap: nowrap;
+    gap: calc(var(--space-unit) * 0.5);
+  }
+
+  .order-actions > * {
+    flex: 1 1 0;
+    min-width: 0;
+    justify-content: center;
+    padding-inline: calc(var(--space-unit) * 0.5);
+    font-size: var(--fs-label);
+    white-space: nowrap;
   }
 }
 </style>

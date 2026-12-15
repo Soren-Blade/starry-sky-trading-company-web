@@ -80,7 +80,6 @@
   /* 描边宽度是结构量，不是风格量：EC 全域 1px */
   --stroke-width: 1px;
   --stroke-color: var(--ec-border-default);
-  --card-hover-border: var(--ec-border-default);
   --divider: var(--ec-border-subtle);
   --disabled-bg: var(--ec-bg-sunken);
   --disabled-text: var(--ec-text-disabled);

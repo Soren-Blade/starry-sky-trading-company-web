@@ -255,7 +255,11 @@
 .u-mm-asset-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--grid-gap);
+  gap: 0;
+  padding: calc(var(--space-unit) * 0.5);
+  background: var(--bg-surface);
+  border: var(--stroke-width) solid var(--border);
+  border-radius: var(--radius-card);
 }
 
 .u-mm-asset {
@@ -267,21 +271,16 @@
     'hint hint';
   align-items: center;
   gap: calc(var(--space-unit) * 1) calc(var(--space-unit) * 1.25);
-  padding: var(--card-padding);
+  padding: calc(var(--space-unit) * 1.5);
   min-width: 0;
-  background: var(--bg-surface);
-  border: var(--stroke-width) solid var(--border);
-  border-radius: var(--radius-card);
-  transition:
-    transform var(--transition-surface),
-    border-color var(--transition-surface),
-    box-shadow var(--transition-surface);
+  background: transparent;
+  border: 0;
+  border-radius: calc(var(--radius-card) - var(--space-unit) * 0.5);
+  transition: background var(--transition-surface);
 }
 
 .u-mm-asset:hover {
-  transform: var(--card-hover-transform);
-  border-color: var(--card-hover-border);
-  box-shadow: var(--shadow-card-hover);
+  background: var(--accent-soft);
 }
 
 .u-mm-asset:focus-visible {
@@ -351,8 +350,16 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: calc(var(--space-unit) * 1);
+}
+
+.u-mm-growth-head > * {
+  min-width: 0;
+}
+
+.u-mm-growth-head > :first-child {
+  flex: 1 1 auto;
 }
 
 .u-mm-growth-num {
@@ -715,9 +722,42 @@
   margin-top: calc(var(--space-unit) * 0.25);
 }
 
-/* 已用 / 已过期：整体降对比度。用 opacity 而不是换色 ——
- * 换色在明暗两套主题下要各调一次，opacity 是主题无关的。 */
-.u-mm-coupon.is-used,
+/* 已核销：做成票根存根，不整卡降透明度（整卡发灰会像"不可用"，
+ * 用户回来找的是"那张券去哪了"，金额和订单号仍要可读）。 */
+.u-mm-coupon.is-used {
+  background: var(--bg-soft);
+  border-style: dashed;
+  border-color: var(--divider);
+}
+
+.u-mm-coupon.is-used .u-mm-coupon-amount {
+  color: var(--text-muted);
+  border-right-color: var(--divider);
+}
+
+.u-mm-coupon.is-used .u-mm-coupon-name {
+  color: var(--text-secondary);
+  text-decoration: line-through;
+  text-decoration-color: var(--divider);
+  text-decoration-thickness: 1px;
+}
+
+.u-mm-coupon.is-used .u-mm-coupon-scope {
+  color: var(--text-muted);
+}
+
+.u-mm-coupon.is-used .coupon-used {
+  margin-top: auto;
+  padding-top: calc(var(--space-unit) * 0.5);
+  border-top: var(--stroke-width) dashed var(--divider);
+  font-family: var(--font-mono);
+  font-size: var(--fs-label);
+  color: var(--text-muted);
+  letter-spacing: 0.02em;
+  overflow-wrap: anywhere;
+}
+
+/* 已过期只降一点对比度，保留券面与金额的层级。 */
 .u-mm-coupon.is-expired {
   opacity: var(--state-disabled-opacity);
 }
@@ -912,21 +952,28 @@
 }
 
 .u-mm-task {
+  position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--grid-gap);
-  padding: var(--card-padding);
+  gap: calc(var(--grid-gap) * 1.25);
+  padding: calc(var(--space-unit) * 2);
   background: var(--bg-surface);
   border: var(--stroke-width) solid var(--border);
   border-radius: var(--radius-card);
+  overflow: hidden;
 }
 
 .u-mm-task-icon {
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
+  width: calc(var(--space-unit) * 5);
+  height: calc(var(--space-unit) * 5);
   color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: var(--radius-media);
 }
 
 .u-mm-task-main {
@@ -949,6 +996,13 @@
   color: var(--text-muted);
 }
 
+.u-mm-task-period {
+  padding: calc(var(--space-unit) * 0.125) calc(var(--space-unit) * 0.75);
+  background: var(--bg-soft);
+  border: var(--stroke-width) solid var(--divider);
+  border-radius: var(--radius-pill);
+}
+
 .u-mm-task-bar {
   position: relative;
   height: var(--progress-height);
@@ -965,10 +1019,13 @@
 }
 
 .u-mm-task-reward {
+  padding: calc(var(--space-unit) * 0.125) calc(var(--space-unit) * 0.75);
   font-family: var(--font-mono);
   font-size: var(--fs-label);
   font-variant-numeric: tabular-nums;
-  color: var(--text-muted);
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: var(--radius-pill);
 }
 
 .u-mm-task-action {
@@ -994,11 +1051,12 @@
  * 只要按钮还必须和积分同一行，它就只能对齐那一行。 */
 .u-mm-mall-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(calc(var(--space-unit) * 40), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--space-unit) * 36), 1fr));
   gap: var(--grid-gap);
 }
 
 .u-mm-mall {
+  position: relative;
   display: flex;
   /* ★ 两列结构：左列 = 整块文字（图标 / 名称 / 描述 / 积分 / 提示），右列 = 按钮。
    * 二者平级，所以 align-items 才能让它们**相互垂直居中** —— 按钮对齐的是
@@ -1009,12 +1067,23 @@
    * 要改基准，就必须改**层级**：把按钮提上来与文字列平级。布局问题常常不是
    * 「对齐属性写错了」，而是「被对齐的两个东西根本不在同一层」。 */
   align-items: center;
-  column-gap: var(--grid-gap);
-  padding: var(--card-padding);
+  column-gap: calc(var(--grid-gap) * 1.25);
+  padding: calc(var(--space-unit) * 2) calc(var(--space-unit) * 2)
+    calc(var(--space-unit) * 2) calc(var(--space-unit) * 2.75);
   min-width: 0;
   background: var(--bg-surface);
   border: var(--stroke-width) solid var(--border);
   border-radius: var(--radius-card);
+  overflow: hidden;
+}
+
+.u-mm-mall::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--space-unit) * 0.5);
+  background: var(--accent);
+  opacity: 0.75;
 }
 
 /* 左列：整块文字。flex:1 吃掉除按钮外的全部宽度；min-width:0 允许它收缩而不撑破卡片。
@@ -1036,6 +1105,7 @@
   display: flex;
   align-items: center;
   gap: calc(var(--space-unit) * 1);
+  min-width: 0;
 }
 
 .u-mm-mall-icon {
@@ -1043,12 +1113,16 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  width: calc(var(--space-unit) * 4.5);
+  height: calc(var(--space-unit) * 4.5);
   color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: var(--radius-media);
 }
 
 .u-mm-mall-name {
   font-size: var(--fs-body);
-  font-weight: var(--fw-label);
+  font-weight: var(--fw-heading);
   color: var(--text-primary);
 }
 
@@ -1064,7 +1138,8 @@
  * 绑死在样式里 —— 换按钮变体不该改这条规则。 */
 .u-mm-mall > button {
   flex: none;
-  align-self: center;
+  align-self: flex-end;
+  min-width: calc(var(--space-unit) * 11);
 }
 
 .u-mm-mall-cost {
@@ -1181,20 +1256,28 @@
 .u-mm-mail-list {
   display: flex;
   flex-direction: column;
-  gap: var(--grid-gap);
+  gap: calc(var(--space-unit) * 0.75);
 }
 
 .u-mm-mail-item {
-  display: flex;
-  flex-direction: column;
-  gap: calc(var(--space-unit) * 0.75);
-  padding: var(--card-padding);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: calc(var(--space-unit) * 1.25);
+  padding: calc(var(--space-unit) * 1.25) calc(var(--space-unit) * 1.5);
   min-width: 0;
   background: var(--bg-surface);
   border: var(--stroke-width) solid var(--border);
   border-radius: var(--radius-card);
   box-shadow: inset calc(var(--space-unit) * 0.5) 0 0 0 transparent;
-  transition: box-shadow var(--transition-surface);
+  cursor: pointer;
+  transition: box-shadow var(--transition-surface), border-color var(--transition-surface),
+    background-color var(--transition-surface);
+}
+
+.u-mm-mail-item:hover {
+  background: var(--bg-surface-2);
+  border-color: var(--accent);
 }
 
 .u-mm-mail-item--unread {
@@ -1204,8 +1287,9 @@
 .u-mm-mail-head {
   display: flex;
   align-items: center;
-  gap: calc(var(--space-unit) * 1);
-  flex-wrap: wrap;
+  gap: calc(var(--space-unit) * 0.75);
+  min-width: 0;
+  overflow: hidden;
 }
 
 .u-mm-mail-type {
@@ -1221,6 +1305,7 @@
 
 .u-mm-mail-time {
   margin-left: auto;
+  flex-shrink: 0;
   font-family: var(--font-mono);
   font-size: var(--fs-label);
   font-variant-numeric: tabular-nums;
@@ -1236,10 +1321,18 @@
 }
 
 .u-mm-mail-title {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--space-unit) * 0.5);
+  min-width: 0;
+  margin: 0;
   font-size: var(--fs-body);
-  font-weight: var(--fw-body);
+  font-weight: var(--fw-label);
   line-height: var(--leading-body);
   color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .u-mm-mail-item--unread .u-mm-mail-title {
@@ -1247,17 +1340,24 @@
 }
 
 .u-mm-mail-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
   font-size: var(--fs-sm);
   line-height: var(--leading-body);
-  color: var(--text-secondary);
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .u-mm-mail-foot {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--grid-gap);
-  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: calc(var(--space-unit) * 1);
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .u-mm-mail-link {
@@ -1468,6 +1568,35 @@
 
   .u-mm-matrix-cards {
     display: flex;
+    flex-direction: row;
+    gap: calc(var(--space-unit) * 1.5);
+    margin-inline: calc(var(--space-unit) * -1);
+    padding: calc(var(--space-unit) * 0.5) var(--space-unit) calc(var(--space-unit) * 1.5);
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+  }
+
+  .u-mm-matrix-card {
+    flex: 0 0 min(80vw, calc(var(--space-unit) * 36));
+    scroll-snap-align: start;
+  }
+
+  /* 通知列表：手机上只保留「类型标签 + 标题 + 时间」一行，正文与操作进抽屉 */
+  .u-mm-mail-item {
+    gap: calc(var(--space-unit) * 0.75);
+    padding: calc(var(--space-unit) * 1) calc(var(--space-unit) * 1.25);
+  }
+
+  .u-mm-mail-body,
+  .u-mm-mail-type,
+  .u-mm-mail-foot {
+    display: none;
+  }
+
+  .u-mm-mail-title {
+    font-size: var(--fs-sm);
   }
 
   .u-mm-identity {

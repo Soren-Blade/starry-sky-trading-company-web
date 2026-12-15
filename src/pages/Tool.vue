@@ -842,8 +842,9 @@ watch(
   }
 
   .rail-item--active .rail-count {
-    color: var(--accent);
-    background: var(--text-on-accent);
+    color: var(--bg-surface);
+    background: var(--text-primary);
+    font-weight: var(--fw-label);
   }
 
   /* 移动端把「全部工具」作为第一个筛选项；桌面端仍由「分类」组把它放在第一个 */
