@@ -937,6 +937,11 @@
   color: var(--text-primary);
 }
 
+/* 退款返还：用语义成功色而不是正文色，流水里一眼能和扣减区分 */
+.u-mm-ledger-type--refund {
+  color: var(--success);
+}
+
 .u-mm-ledger-sub {
   display: flex;
   align-items: center;

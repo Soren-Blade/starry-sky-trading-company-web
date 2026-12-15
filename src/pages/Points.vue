@@ -177,7 +177,12 @@
             <ul class="ui-card u-mm-ledger">
               <li v-for="row in pointsStore.history" :key="row.id" class="u-mm-ledger-row">
                 <div class="u-mm-ledger-main">
-                  <span class="u-mm-ledger-type">{{ row.type_text }}</span>
+                  <span
+                    class="u-mm-ledger-type"
+                    :class="{ 'u-mm-ledger-type--refund': row.type === 'refund' }"
+                  >
+                    {{ row.type_text }}
+                  </span>
                   <span class="u-mm-ledger-sub">
                     <span>{{ formatTime(row.created_at) }}</span>
                     <span v-if="row.remark">{{ row.remark }}</span>
