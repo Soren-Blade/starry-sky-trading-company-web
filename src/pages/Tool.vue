@@ -73,7 +73,10 @@
               :key="category.class"
               type="button"
               class="rail-item"
-              :class="{ 'rail-item--active': activeCategory === category.class }"
+              :class="[
+                { 'rail-item--active': activeCategory === category.class },
+                { 'rail-item--all': category.class === 'all' },
+              ]"
               :aria-pressed="activeCategory === category.class"
               @click="showFavorites = false; toolStore.setActiveCategory(category.class)"
             >
@@ -406,6 +409,9 @@ watch(
 
 .workspace-body {
   display: grid;
+  /* 第一行永远只放工具条；左轨跨两行时，多余高度不能把工具条所在行撑高，
+     否则工具很少时 main 会被推到 rail 的垂直中间，和工具条之间空出一截。 */
+  grid-template-rows: max-content minmax(0, 1fr);
   /* 左轨比 --dropdown-width(200px) 宽一档：分类名是「转换工具 / 网络工具」这种四字词，
    * 200px 减去两侧内边距只剩 160px，图标 + 名称 + 计数挤在一行里必须各自压缩，
    * 于是文字被截断、计数贴到边缘。240px 是「四字名 + 两位数计数」刚好不挤的宽度。 */
@@ -837,7 +843,12 @@ watch(
 
   .rail-item--active .rail-count {
     color: var(--accent);
-    background: var(--bg-surface);
+    background: var(--text-on-accent);
+  }
+
+  /* 移动端把「全部工具」作为第一个筛选项；桌面端仍由「分类」组把它放在第一个 */
+  .rail-item--all {
+    order: -1;
   }
 
   .rail-favorites {

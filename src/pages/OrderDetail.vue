@@ -96,6 +96,12 @@
               {{ TRADE.orderPayNow }}
               <AppIcon name="chevron-right" />
             </button>
+            <!-- 支付时间：已支付显示实付时间；待支付显示 24h 自动关单的截止时刻。
+                 二维码本身的 30 分钟有效期由右侧支付台在二维码下方展示。 -->
+            <p v-if="heroTime" class="od-hero__time">
+              <span class="od-hero__time-label">{{ heroTime.label }}</span>
+              {{ heroTime.value }}
+            </p>
           </div>
         </div>
       </section>
@@ -360,7 +366,7 @@ import PageBreadcrumb from '@/components/PageBreadcrumb.vue'
 import PaymentPanel from '@/components/PaymentPanel.vue'
 import SmartImage from '@/components/SmartImage.vue'
 import { notify } from '@/hooks/useToast/index.js'
-import { toDate } from '@/hooks/useSimpleTimeFormatter/index.js'
+import { formatISOTime, toDate } from '@/hooks/useSimpleTimeFormatter/index.js'
 import { useThemeStore } from '@/stores/theme'
 import { copyText } from '@/utils/clipboard.js'
 import { maskCode } from '@/utils/mask.js'
@@ -579,6 +585,29 @@ const payableAmount = computed(() => {
   const value = order.value?.payable_amount ?? order.value?.total_amount
   return value === null || value === undefined ? null : Number(value)
 })
+const heroTime = computed(() => {
+  const current = order.value
+  if (!current) return null
+  if (current.paid_at) {
+    return {
+      label: TRADE.orderPaidAt,
+      value: formatISOTime(current.paid_at, 'YYYY-MM-DD HH:mm'),
+    }
+  }
+  if (current.status === 'pending' && current.created_at) {
+    const created = new Date(current.created_at)
+    if (!Number.isNaN(created.getTime())) {
+      return {
+        label: TRADE.orderPayDeadline,
+        value: formatISOTime(
+          new Date(created.getTime() + 24 * 60 * 60 * 1000).toISOString(),
+          'MM-DD HH:mm'
+        ),
+      }
+    }
+  }
+  return null
+})
 const amountFen = computed(() =>
   payableAmount.value === null ? 0 : Math.round(payableAmount.value * 100)
 )
@@ -786,17 +815,32 @@ watch(orderNo, (value) => {
 }
 
 .od-hero {
+  position: relative;
   margin-top: 18px;
-  padding: 18px 0 34px;
-  border-top: 1px solid var(--ec-border-strong);
-  border-bottom: 1px solid var(--ec-border-default);
+  border: 1px solid var(--ec-border-default);
+  border-radius: var(--ec-radius-sm);
+  background: var(--ec-bg-surface);
+}
+
+/* 档案票根：顶部一枚短强调条，作为整页唯一的重音 */
+.od-hero::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 24px;
+  width: 56px;
+  height: 3px;
+  border-radius: 0 0 2px 2px;
+  background: var(--ec-action-primary);
 }
 
 .od-hero__top {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
+  padding: 15px 24px 13px;
+  border-bottom: 1px dashed var(--ec-border-default);
 }
 
 .od-kicker {
@@ -817,23 +861,25 @@ watch(orderNo, (value) => {
 }
 
 .od-hero__body {
-  display: flex;
-  align-items: flex-end;
-  gap: clamp(24px, 4vw, 56px);
-  margin-top: 22px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
+  align-items: stretch;
 }
 
 .od-hero__identity {
-  flex: 0 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   min-width: 0;
+  padding: 26px 24px 28px;
 }
 
 .od-hero__title {
-  margin: 10px 0 0;
-  font-size: clamp(34px, 4vw, 52px);
-  font-weight: 500;
-  line-height: 1;
-  letter-spacing: -0.02em;
+  margin: 0;
+  font-size: clamp(48px, 6vw, 76px);
+  font-weight: 600;
+  line-height: 0.88;
+  letter-spacing: -0.045em;
   color: var(--ec-text-primary);
 }
 
@@ -888,11 +934,36 @@ watch(orderNo, (value) => {
 }
 
 .od-hero__amount {
-  flex: 0 1 320px;
-  min-width: 220px;
-  margin-left: auto;
-  padding-left: 0;
-  border-left: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding: 26px 24px 26px 32px;
+  border-left: 1px dashed var(--ec-border-strong);
+  border-radius: 0 var(--ec-radius-sm) var(--ec-radius-sm) 0;
+  background: var(--ec-bg-muted);
+}
+
+/* 撕票口／骑缝孔：只用两枚与页面底色同色的圆点，不增加任何内容 */
+.od-hero__amount::before,
+.od-hero__amount::after {
+  content: '';
+  position: absolute;
+  left: -10px;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--ec-border-default);
+  border-radius: 50%;
+  background: var(--ec-bg-base);
+}
+
+.od-hero__amount::before {
+  top: -10px;
+}
+
+.od-hero__amount::after {
+  bottom: -10px;
 }
 
 .od-price {
@@ -900,7 +971,7 @@ watch(orderNo, (value) => {
   align-items: flex-start;
   margin: 8px 0 0;
   font-family: var(--ec-font-num);
-  font-size: clamp(44px, 5vw, 64px);
+  font-size: clamp(42px, 4.6vw, 60px);
   font-weight: 600;
   line-height: 1;
   letter-spacing: -0.03em;
@@ -953,6 +1024,19 @@ watch(orderNo, (value) => {
 
 .od-pay-cta:hover {
   background: var(--ec-action-primary-hover);
+}
+
+.od-hero__time {
+  align-self: flex-end;
+  margin: 14px 0 0;
+  font-family: var(--ec-font-mono);
+  font-size: 11px;
+  color: var(--ec-text-tertiary);
+}
+
+.od-hero__time-label {
+  margin-right: 4px;
+  color: var(--ec-text-secondary);
 }
 
 /*
@@ -1531,19 +1615,29 @@ a.od-item__title:hover {
 
 @media (max-width: 767px) {
   .od-hero__body {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 24px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .od-hero__top {
+    padding: 13px 18px 12px;
+  }
+
+  .od-hero__identity {
+    padding: 20px 18px 22px;
   }
 
   .od-hero__amount {
-    flex: none;
+    margin-top: 0;
+    padding: 20px 18px;
     max-width: none;
-    margin-left: 0;
-    padding-top: 24px;
-    padding-left: 0;
-    border-top: 1px solid var(--ec-border-default);
+    border-top: 1px dashed var(--ec-border-strong);
     border-left: 0;
+    border-radius: 0 0 var(--ec-radius-sm) var(--ec-radius-sm);
+  }
+
+  .od-hero__amount::before,
+  .od-hero__amount::after {
+    display: none;
   }
 
   .od-price {
@@ -1581,12 +1675,8 @@ a.od-item__title:hover {
     margin-left: 44px;
   }
 
-  .od-hero {
-    padding-bottom: 24px;
-  }
-
   .od-hero__title {
-    font-size: 40px;
+    font-size: 44px;
   }
 
   .od-hero__no {

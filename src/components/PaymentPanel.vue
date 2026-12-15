@@ -56,6 +56,7 @@ const qrDataUrl = ref('')
 const errorText = ref('')
 const paid = ref(false)
 const polling = ref(false)
+const now = ref(Date.now())
 /** 服务端下发的手续费口径（分）。首屏用订单接口的报价，建单后再用支付单校准 */
 const feeInfo = ref({
   rate: Number(props.feeRate) || 0,
@@ -64,6 +65,7 @@ const feeInfo = ref({
 })
 
 let timer = null
+let clock = null
 
 const ua = typeof navigator === 'undefined' ? '' : String(navigator.userAgent || '')
 const isWechat = /MicroMessenger/i.test(ua)
@@ -86,6 +88,30 @@ const totalText = computed(() =>
 /** 0.01 元订单手续费四舍五入为 0，但费率行仍要说明，不能按金额隐藏 */
 const hasFee = computed(() => (Number(feeInfo.value.rate) || 0) > 0)
 const feeRateText = computed(() => feePercent(feeInfo.value.rate))
+/** 支付单的有效期来自服务端 create/status 返回的 expires_at；30 分钟前不得由前端臆造 */
+const expiresAtMs = computed(() => {
+  const raw = payload.value && payload.value.expires_at
+  if (!raw) return 0
+  const value = typeof raw === 'number' ? raw : new Date(raw).getTime()
+  return Number.isFinite(value) ? value : 0
+})
+const hasExpiry = computed(() => expiresAtMs.value > 0)
+const paymentExpired = computed(
+  () =>
+    Boolean(payload.value && payload.value.status === 'closed') ||
+    (hasExpiry.value && now.value >= expiresAtMs.value)
+)
+const expiryText = computed(() => {
+  const left = Math.max(0, expiresAtMs.value - now.value)
+  const minutes = Math.floor(left / 60000)
+  const seconds = Math.floor((left % 60000) / 1000)
+  return `${minutes}:${String(seconds).padStart(2, '0')}`
+})
+const expiresAtText = computed(() => {
+  if (!hasExpiry.value) return ''
+  const date = new Date(expiresAtMs.value)
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
+})
 const methods = computed(() =>
   (props.payMethods || []).map((value) => ({
     value,
@@ -127,6 +153,13 @@ const refreshStatus = async () => {
     const payment = res && res.data ? res.data.payment : null
     applyFee(payment)
     const status = payment ? payment.status : ''
+    if (payload.value && payment) {
+      payload.value = {
+        ...payload.value,
+        ...(payment.expires_at ? { expires_at: payment.expires_at } : {}),
+        ...(payment.status ? { status: payment.status } : {}),
+      }
+    }
     if (status === 'paid' || status === 'refunded') {
       paid.value = true
       stopPolling()
@@ -144,6 +177,7 @@ const refreshStatus = async () => {
         await applyPayload(payment)
       }
     }
+    if (status === 'closed') stopPolling()
   } catch (error) {
     // 401 = 会话过期：停表，别把用户刷成一片红字
     if (error && error.status === 401) stopPolling()
@@ -183,7 +217,8 @@ const applyPayload = async (data) => {
       qrDataUrl.value = ''
     }
   }
-  startPolling()
+  if (paymentExpired.value) stopPolling()
+  else startPolling()
 }
 
 /**
@@ -271,14 +306,25 @@ watch(
   }
 )
 
+watch(paymentExpired, (expired) => {
+  if (expired) stopPolling()
+})
+
 onMounted(() => {
   if (typeof document !== 'undefined') document.addEventListener('visibilitychange', handleVisibility)
+  clock = setInterval(() => {
+    now.value = Date.now()
+  }, 1000)
   // 进来先查一次：可能用户已经在上一页付过款
   bootstrap()
 })
 
 onBeforeUnmount(() => {
   stopPolling()
+  if (clock) {
+    clearInterval(clock)
+    clock = null
+  }
   if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', handleVisibility)
 })
 </script>
@@ -346,22 +392,42 @@ onBeforeUnmount(() => {
       </div>
 
       <div v-else class="pay-panel-body pay-panel-body--qr">
-        <p v-if="qrDataUrl" class="pay-panel-scan-tip">请使用{{ payTypeText }}扫码完成支付</p>
-        <div v-if="qrDataUrl" class="pay-panel-qr">
-          <img :src="qrDataUrl" alt="支付二维码" width="220" height="220" />
-        </div>
-        <div class="pay-panel-actions">
-          <button v-if="payload.pay_url" type="button" class="u-btn-primary" @click="openPayUrl">
-            打开收银台
-          </button>
-          <button v-if="payload.urlscheme" type="button" class="u-btn-secondary" @click="openUrlScheme">
-           打开 App 支付
-          </button>
-        </div>
-        <p v-if="qrDataUrl" class="pay-panel-wait" role="status">
-          <span class="u-spinner u-spinner--sm" aria-hidden="true"></span>
-          正在等待支付结果，付款成功后本页会自动更新
+        <p
+          v-if="hasExpiry"
+          class="pay-panel-expiry"
+          :class="{ 'pay-panel-expiry--over': paymentExpired }"
+          role="timer"
+          aria-live="off"
+        >
+          <AppIcon name="clock" :size="14" aria-hidden="true" />
+          <template v-if="paymentExpired">支付单已过期</template>
+          <template v-else>支付二维码剩余 <strong>{{ expiryText }}</strong></template>
+          <span class="pay-panel-expiry__at">有效至 {{ expiresAtText }}</span>
         </p>
+        <div v-if="paymentExpired" class="pay-panel-expired" role="status">
+          <p>二维码已过期，请重新生成后继续支付。</p>
+          <button type="button" class="u-btn-primary" :disabled="creating" @click="handlePay">
+            {{ creating ? '正在创建支付单…' : '重新生成二维码' }}
+          </button>
+        </div>
+        <template v-else>
+          <p v-if="qrDataUrl" class="pay-panel-scan-tip">请使用{{ payTypeText }}扫码完成支付</p>
+          <div v-if="qrDataUrl" class="pay-panel-qr">
+            <img :src="qrDataUrl" alt="支付二维码" width="220" height="220" />
+          </div>
+          <div class="pay-panel-actions">
+            <button v-if="payload.pay_url" type="button" class="u-btn-primary" @click="openPayUrl">
+              打开收银台
+            </button>
+            <button v-if="payload.urlscheme" type="button" class="u-btn-secondary" @click="openUrlScheme">
+              打开 App 支付
+            </button>
+          </div>
+          <p v-if="qrDataUrl" class="pay-panel-wait" role="status">
+            <span class="u-spinner u-spinner--sm" aria-hidden="true"></span>
+            正在等待支付结果，付款成功后本页会自动更新
+          </p>
+        </template>
         <p v-if="hasFee" class="pay-panel-fee-note">
           已含支付通道手续费（{{ feeRateText }}%），金额与收银台一致
         </p>
@@ -559,6 +625,52 @@ onBeforeUnmount(() => {
   font-size: var(--fs-sm);
   color: var(--text-secondary);
   text-align: center;
+}
+
+.pay-panel-expiry {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(var(--space-unit) * 0.5);
+  padding: calc(var(--space-unit) * 0.5) calc(var(--space-unit) * 1.25);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--bg-soft);
+  color: var(--text-secondary);
+  font-size: var(--fs-label);
+  line-height: 1.5;
+}
+
+.pay-panel-expiry strong {
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.pay-panel-expiry__at {
+  color: var(--text-muted);
+}
+
+.pay-panel-expiry--over {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+  background: var(--danger-bg);
+}
+
+.pay-panel-expired {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--space-unit) * 1.5);
+  padding: calc(var(--space-unit) * 2) 0;
+  text-align: center;
+}
+
+.pay-panel-expired p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
 }
 
 .pay-panel-wait {

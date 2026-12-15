@@ -295,6 +295,8 @@ export default {
     orderItems: 'Items',
     orderAmount: 'Order total',
     orderCreatedAt: 'Placed at',
+    orderPaidAt: 'Paid at',
+    orderPayDeadline: 'Pay by',
     orderNo: 'Order number',
     orderCopyNo: 'Copy order number',
     orderCopied: 'Order number copied',

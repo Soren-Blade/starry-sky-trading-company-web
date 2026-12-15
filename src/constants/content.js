@@ -780,6 +780,8 @@ const TRADE_RAW = {
   orderItems: '商品明细',
   orderAmount: '订单金额',
   orderCreatedAt: '下单时间',
+  orderPaidAt: '支付时间',
+  orderPayDeadline: '支付截止',
   orderNo: '订单号',
   orderCopyNo: '复制订单号',
   orderCopied: '订单号已复制',
